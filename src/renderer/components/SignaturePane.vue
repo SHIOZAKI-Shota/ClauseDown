@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { BlockResult } from '@mdsig/core'
+import { describeRequirement, localizeMessage, type BlockResult, type Requirement } from '@mdsig/core'
+import { locale } from '@shared/i18n'
 import { overallStatus, type MdVerifyReport } from '@shared/mdsig'
 import { FINDING_ORDER, type Finding, type FindingKind } from '@shared/mdsig-layout'
+import { SIG_ICON } from '~/composables/useSignatureVerify'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
@@ -10,17 +12,11 @@ const props = defineProps<{ report: MdVerifyReport | null; busy: boolean; embedd
 const emit = defineEmits<{ line: [number]; trust: [string, string]; recheck: []; close: [] }>()
 const t = useT()
 const p = computed(() => t.value.mdsig.pane)
+const lang = computed(() => (void t.value, locale()))
 
 const { height, dragging, down, move, up, reset } = useVerticalResize('clausedown.pane.signatures', 220, { min: 80, max: () => 600, grow: 'up' })
 
 const overall = computed(() => overallStatus(props.report))
-const OVERALL_ICON = {
-	none: 'i-lucide-pen-off',
-	verified: 'i-lucide-shield-check',
-	pending: 'i-lucide-shield-ellipsis',
-	unresolved: 'i-lucide-shield-question',
-	failed: 'i-lucide-shield-x',
-}
 const STATUS_ICON: Record<BlockResult['status'], string> = {
 	valid: 'i-lucide-circle-check',
 	invalid: 'i-lucide-circle-x',
@@ -29,22 +25,27 @@ const STATUS_ICON: Record<BlockResult['status'], string> = {
 	unresolved: 'i-lucide-circle-help',
 }
 
-const who = (r: { method: string; signer: string; role?: string }) => `${r.method}:${r.signer}${r.role ? ` ${r.role}` : ''}`
+const who = (r: Requirement) => describeRequirement(r, lang.value)
+const msg = (m: string) => localizeMessage(m, lang.value)
 
 function details(s: BlockResult): string[] {
 	const f = s.fields
 	const out: string[] = []
+	if (f.display_name && s.status === 'valid') out.push(p.value.displayName(f.display_name))
 	if (f.ts) out.push(p.value.ts(f.ts))
 	if (s.webauthn?.rpId ?? f.rp_id) out.push(p.value.rpId(s.webauthn?.rpId ?? f.rp_id!))
 	if (s.partial) out.push(p.value.partial(s.partial.sections.join(', ')))
+	if (s.time) out.push(p.value.time(s.time.at, s.time.block))
 	if (s.tsa) {
 		if (s.tsa.status === 'ok' && s.tsa.verified && s.tsa.genTime) out.push(p.value.tsaOk(s.tsa.genTime))
 		else if (s.tsa.status === 'ok') out.push(p.value.tsaUnchecked)
-		else out.push(p.value.tsaBad(s.tsa.detail))
+		else out.push(p.value.tsaBad(msg(s.tsa.detail)))
 	}
 	if (s.revocation?.status === 'not-checked' && f.revocation_url) out.push(p.value.revocationUnchecked)
 	if (s.resources?.some((r) => r.status === 'not-checked')) out.push(p.value.remoteUnchecked)
 	if (s.tofu?.status === 'known') out.push(p.value.tofuKnown)
+	if (s.tofu?.status === 'replaced') out.push(p.value.tofuReplaced)
+	for (const w of s.warnings) out.push(msg(w))
 	return out
 }
 
@@ -72,7 +73,7 @@ const findings = computed(() => {
 		<div class="cd-pane-bar">
 			<span class="cd-pane-title">{{ p.title }}</span>
 			<span class="overall" :class="overall">
-				<UIcon :name="busy ? 'i-lucide-loader-circle' : OVERALL_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
+				<UIcon :name="busy ? 'i-lucide-loader-circle' : SIG_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
 					busy ? t.mdsig.status.checking : p.overall[overall]
 				}}
 			</span>
@@ -96,7 +97,7 @@ const findings = computed(() => {
 		<div class="list">
 			<p v-if="!report || (!report.result.signatures.length && !report.result.error)" class="cd-empty">{{ p.empty }}</p>
 			<template v-else>
-				<p v-if="report.result.error" class="cd-empty bad">{{ report.result.error }}</p>
+				<p v-if="report.result.error" class="cd-empty bad">{{ msg(report.result.error) }}</p>
 				<button v-for="s in report.result.signatures" :key="s.index" class="row" :class="s.status" @click="emit('line', s.line)">
 					<UIcon :name="STATUS_ICON[s.status]" class="mark" />
 					<span class="main">
@@ -106,7 +107,7 @@ const findings = computed(() => {
 							<span class="state">{{ p.statuses[s.status] }}<template v-if="s.code">（{{ p.codes[s.code] ?? s.code }}）</template></span>
 						</span>
 						<span v-for="d in details(s)" :key="d" class="sub">{{ d }}</span>
-						<span v-if="s.message && s.status !== 'valid'" class="sub msg">{{ s.message }}</span>
+						<span v-if="s.message && s.status !== 'valid'" class="sub msg">{{ msg(s.message) }}</span>
 						<span v-if="s.tofu?.status === 'new'" class="sub tofu">
 							{{ p.tofuNew(s.tofu.fingerprint) }}
 							<UButton size="xs" variant="soft" :label="p.trust" @click.stop="emit('trust', s.fields.signer!, s.fields.pubkey!)" />
@@ -117,14 +118,32 @@ const findings = computed(() => {
 				<div class="agree" :class="report.result.agreement.status">
 					<span class="label">{{ p.agreement.title }}</span>
 					<span>{{ p.agreement[report.result.agreement.status] }}</span>
+					<ul v-for="d in report.result.agreement.declarations" :key="`d${d.declaredBy}`" class="steps">
+						<li v-for="st in d.steps" :key="st.step" :class="{ done: st.complete }">
+							{{ p.agreement.stepCount(st.step, st.count, st.need) }}
+						</li>
+						<li v-if="d.detail" class="detail">{{ msg(d.detail) }}</li>
+					</ul>
 					<ul v-if="report.result.agreement.missing.length">
 						<li v-for="(m, i) in report.result.agreement.missing" :key="i">
 							{{ p.agreement.step(m.step) }}　{{ p.agreement.missing(who(m), m.need) }}
+							<span v-for="r in m.rejected" :key="r.index" class="sub">{{ p.agreement.rejected(r.index, p.agreement.reasons[r.reason]) }}</span>
 						</li>
 					</ul>
+					<template v-for="n in report.result.agreement.next" :key="`n${n.declaredBy}`">
+						<span class="label">{{ p.agreement.next }}</span>
+						<ul>
+							<li v-for="(c, i) in n.candidates" :key="i">{{ p.agreement.step(n.step) }}　{{ p.agreement.missing(who(c), n.need) }}</li>
+							<li v-for="l in n.later" :key="`l${l.step}`">{{ p.agreement.later(l.step, l.need) }}</li>
+						</ul>
+					</template>
 					<ul v-if="report.result.agreement.violations.length">
-						<li v-for="(v, i) in report.result.agreement.violations" :key="i">{{ p.agreement.violation(who(v)) }}</li>
+						<li v-for="(v, i) in report.result.agreement.violations" :key="i">{{ p.agreement.violation(`${v.method}:${v.signer}`) }}</li>
 					</ul>
+				</div>
+				<div v-if="report.result.warnings.length" class="warnings">
+					<span class="label">{{ p.warnings }}</span>
+					<span v-for="(w, i) in report.result.warnings" :key="i" class="sub">{{ msg(w) }}</span>
 				</div>
 			</template>
 			<div v-if="findings.length" class="findings">
@@ -280,6 +299,7 @@ const findings = computed(() => {
 }
 
 .agree,
+.warnings,
 .findings {
 	display: flex;
 	flex-direction: column;
@@ -293,12 +313,23 @@ const findings = computed(() => {
 	color: var(--ui-success);
 }
 
-.agree.pending {
+.agree.pending,
+.agree.undetermined,
+.warnings {
 	color: var(--ui-warning);
 }
 
-.agree.violated {
+.agree.violated,
+.agree.unsupported {
 	color: var(--ui-error);
+}
+
+.agree li .sub {
+	display: block;
+}
+
+.agree .steps li.done {
+	color: var(--ui-success);
 }
 
 .agree ul {

@@ -1,4 +1,4 @@
-import { parseDocument } from '@mdsig/core'
+import { findSignatureMarker, parseDocument, SIGNATURE_MARKER } from '@mdsig/core'
 
 export interface SignatureChain {
 	line: number
@@ -8,6 +8,12 @@ export interface SignatureChain {
 const SECTION_MARKER_RE = /^<!--\s*\/?mdsig:section\b[^\n]*-->\s*$/
 
 export const isSectionMarker = (html: string): boolean => SECTION_MARKER_RE.test(html.trim())
+
+export const isSignaturesMarker = (html: string): boolean => html.replace(/[ \t]*\r?\n?$/, '') === SIGNATURE_MARKER
+
+export const signaturesMarkerLine = (text: string): number | undefined => (text.includes(SIGNATURE_MARKER) ? findSignatureMarker(text).line : undefined)
+
+export const SIGNATURE_TABLE_SLOT = '<div class="cd-mdsig-table" data-mdsig-table></div>'
 
 export function blankChain(input: string): { text: string; chain?: SignatureChain } {
 	if (!input.includes('<!-- md-signature')) return { text: input }

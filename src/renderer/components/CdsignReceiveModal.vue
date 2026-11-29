@@ -46,7 +46,9 @@ async function save() {
 						<UIcon :name="file.check.ownKey ? 'i-lucide-circle-check' : 'i-lucide-triangle-alert'" />{{ file.check.ownKey ? c.ownOk : c.ownBad }}
 					</li>
 					<li v-if="file.check.oid && !file.check.deliveryOid" class="warn"><UIcon name="i-lucide-triangle-alert" />{{ c.otherDelivery }}</li>
-					<li v-if="agreement === 'pending'" class="warn"><UIcon name="i-lucide-triangle-alert" />{{ c.pendingNote }}</li>
+					<li v-if="agreement === 'pending' || agreement === 'undetermined'" class="warn">
+						<UIcon name="i-lucide-triangle-alert" />{{ c.pendingNote }}
+					</li>
 				</ul>
 				<div class="pane">
 					<SignaturePane :report="file.report" :busy="false" embedded />

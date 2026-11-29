@@ -2,7 +2,7 @@ import { BrowserWindow, dialog } from 'electron'
 import { remember } from './memo'
 import { localYmd } from '../shared/date'
 import { PDF } from '@libpdf/core'
-import { t } from '../shared/i18n'
+import { messagesOf, t } from '../shared/i18n'
 import { promises as fsp } from 'node:fs'
 import { join } from 'node:path'
 import type { DeliverInput, DeliveryRecord, DocBase, ExportRequest } from '../shared/api'
@@ -26,6 +26,8 @@ import { listFolderStyles } from './folder-style'
 import { resolveStyle } from '../shared/folder-style'
 import { scheduleIcs } from './schedule'
 import { openSignSession, type SignSession } from './sign-service'
+import { verifyDocText, verifyMd } from './mdsig'
+import { fillSignatureTable, signatureTableCells, signatureTableHtml } from '../shared/mdsig-table'
 
 const HIDDEN_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`
 function hiddenWindow(width?: number, height?: number) {
@@ -94,9 +96,16 @@ async function linkToc(bytes: Uint8Array, doc: LegalDoc, spots: Map<number, TocS
 	return pdf.save()
 }
 
-async function docToPdf(doc: LegalDoc, style: DocStyle, css: string, base: DocBase | undefined, marks = false): Promise<Uint8Array> {
+async function tableFor(src: string, doc: LegalDoc, base: DocBase | undefined): Promise<string | undefined> {
+	if (!doc.signatureTable) return undefined
+	const lang = doc.lang === 'en' ? 'en' : 'ja'
+	const report = await (base ? verifyDocText(base.dir, base.docPath, src) : verifyMd(src)).catch(() => null)
+	return signatureTableHtml(report?.result, lang, messagesOf(lang).mdsig.pane.overall.unsigned)
+}
+
+async function docToPdf(doc: LegalDoc, style: DocStyle, css: string, base: DocBase | undefined, marks = false, table?: string): Promise<Uint8Array> {
 	const render = async (opts: RenderOptions, s: DocStyle, withMarks: boolean) => {
-		const body = renderDoc(doc, opts)
+		const body = fillSignatureTable(renderDoc(doc, opts), table)
 		return toPdf(await inlineImages(page(withMarks ? withLineMarks(body) : body, doc.title, s, false, css, doc.lang), base), false, s)
 	}
 	const part = doc.cover ? 'body' : 'all'
@@ -247,10 +256,11 @@ export function makeBuilders(style: DocStyle, css = '', base?: DocBase, signer?:
 	const compared = new Map<string, ReturnType<typeof compareSources>>()
 	const compare = (o: string, n: string) => compared.get(`${o}\0${n}`) ?? remember(compared, `${o}\0${n}`, compareSources(o, n), 4)
 	return {
-		docPdf: async (src) => sign(await docToPdf(parse(src), style, css, base)),
+		docPdf: async (src) => sign(await docToPdf(parse(src), style, css, base, false, await tableFor(src, parse(src), base))),
 		docDocx: async (src) => {
 			const doc = parse(src)
-			return docToDocx(doc, await rasterizeFigures(doc), style, await loadImages(src, base))
+			const table = await tableFor(src, doc, base)
+			return docToDocx(doc, await rasterizeFigures(doc), style, await loadImages(src, base), table === undefined ? undefined : signatureTableCells(table))
 		},
 		cmpPdf: async (o, n, title) =>
 			sign(
@@ -279,7 +289,8 @@ const screenCss = (margin: number) =>
 
 async function docHtml(source: string, style: DocStyle, css: string, base?: DocBase): Promise<string> {
 	const doc = parseLegal(source)
-	return inlineImages(page(screenCss(style.margin) + renderDoc(doc), doc.title, style, false, css, doc.lang), base)
+	const body = fillSignatureTable(renderDoc(doc), await tableFor(source, doc, base))
+	return inlineImages(page(screenCss(style.margin) + body, doc.title, style, false, css, doc.lang), base)
 }
 
 const baseOf = (req: { dir?: string; docPath?: string }): DocBase | undefined =>
@@ -288,7 +299,9 @@ const baseOf = (req: { dir?: string; docPath?: string }): DocBase | undefined =>
 export async function previewPdf(source: string, style: DocStyle, base?: DocBase): Promise<Uint8Array> {
 	const { prefs } = await loadSettings()
 	const s = cleanStyle(style ?? DEFAULT_STYLE)
-	return docToPdf(parseLegal(String(source)), s, prefs.typesetCss, baseOf(base ?? {}), true)
+	const doc = parseLegal(String(source))
+	const b = baseOf(base ?? {})
+	return docToPdf(doc, s, prefs.typesetCss, b, true, await tableFor(String(source), doc, b))
 }
 
 async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Array> {

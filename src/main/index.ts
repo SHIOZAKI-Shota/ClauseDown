@@ -180,6 +180,7 @@ function assertPicked(dir: unknown) {
 
 const DIR_FIRST = new Set<ApiMethod>([
 	'verifyMd',
+	'cdsignFindings',
 	'pickCdsign',
 	'exportAllowedSigners',
 	'verifyCommits',
@@ -540,11 +541,17 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	trustMdKey: (signer, pubkey) => mdsig.trustMdKey(String(signer), String(pubkey)),
 	addMdKey: (input) => mdsig.addMdKey(input),
 	removeMdKey: (id) => mdsig.removeMdKey(String(id)),
+	registerMdDirectoryKey: (id) => mdsig.registerMdDirectoryKey(String(id)),
+	removeMdDirectoryKey: (id) => mdsig.removeMdDirectoryKey(String(id)),
 	setMdSigning: (patch) => mdsig.setMdSettings(patch),
 	exportCdsign: async (input) => {
 		await assertAllowedDir(input?.dir)
 		git.assertDocPath(input.path)
 		return mdsig.exportCdsign(win, input)
+	},
+	cdsignFindings: (dir, path, oid) => {
+		git.assertDocPath(path)
+		return mdsig.cdsignFindings(dir, path, typeof oid === 'string' ? oid : undefined)
 	},
 	pickCdsign: (dir, deliveryId) => mdsig.pickCdsign(win, dir, String(deliveryId)),
 	saveCdsign: async (input) => {

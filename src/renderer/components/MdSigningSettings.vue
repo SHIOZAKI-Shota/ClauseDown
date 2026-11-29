@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { useConfirm } from '~/composables/useConfirm'
 import type { SegmentItem } from '~/components/SegmentSwitch.vue'
-import { isHttpsUrl, MD_METHODS, validSelector, validSigner, type MdKeyEntry, type MdKeyKind, type MdMethod, type MdSigningSettings } from '@shared/mdsig'
+import {
+	canonicalSigner,
+	cleanDisplayName,
+	isHttpsUrl,
+	MD_METHODS,
+	validRole,
+	validSelector,
+	validSigner,
+	type MdKeyEntry,
+	type MdKeyKind,
+	type MdMethod,
+	type MdSigningSettings,
+} from '@shared/mdsig'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 
@@ -20,7 +32,7 @@ const methodItems = computed<SegmentItem<MdMethod>[]>(() => MD_METHODS.map((valu
 
 const adding = ref(false)
 const waiting = ref(false)
-const form = reactive({ kind: 'passkey' as MdKeyKind, label: '', method: 'directory' as MdMethod, signer: '', selector: '', page: '' })
+const form = reactive({ kind: 'passkey' as MdKeyKind, label: '', method: 'directory' as MdMethod, signer: '', displayName: '', selector: '', page: '' })
 watch(
 	() => props.appKey,
 	(has) => (form.kind = has ? 'app' : 'passkey'),
@@ -35,7 +47,8 @@ watch(
 )
 const formOk = computed(
 	() =>
-		validSigner(form.method, form.signer.trim()) &&
+		validSigner(form.method, canonicalSigner(form.method, form.signer)) &&
+		(!form.displayName.trim() || !!cleanDisplayName(form.displayName)) &&
 		(!form.selector || (form.method === 'dns' && validSelector(form.selector))) &&
 		(form.kind === 'app' ? props.appKey : !!form.page),
 )
@@ -47,7 +60,8 @@ async function add() {
 			kind: form.kind,
 			label: form.label.trim(),
 			method: form.method,
-			signer: form.signer.trim(),
+			signer: canonicalSigner(form.method, form.signer),
+			...(form.displayName.trim() ? { displayName: form.displayName } : {}),
 			...(form.method === 'dns' && form.selector ? { selector: form.selector } : {}),
 			...(form.kind === 'passkey' ? { page: form.page } : {}),
 		}),
@@ -57,6 +71,7 @@ async function add() {
 	adding.value = false
 	form.label = ''
 	form.signer = ''
+	form.displayName = ''
 	form.selector = ''
 	emit('changed')
 }
@@ -65,6 +80,26 @@ async function remove(k: MdKeyEntry) {
 	if (!(await ask({ title: m.value.confirmRemove, confirmLabel: t.value.common.delete, color: 'error' }))) return
 	await app.run(() => window.api.removeMdKey(k.id))
 	emit('changed')
+}
+
+async function registerToDirectory(k: MdKeyEntry) {
+	await app.run(() => window.api.registerMdDirectoryKey(k.id), m.value.dirRegistered(k.signer))
+}
+
+async function removeFromDirectory(k: MdKeyEntry) {
+	if (!(await ask({ title: m.value.confirmDirRemove, description: m.value.confirmDirRemoveDesc, confirmLabel: m.value.removeFromDirectory, color: 'error' })))
+		return
+	await app.run(() => window.api.removeMdDirectoryKey(k.id), m.value.dirRemoved)
+}
+
+function setDisplayName(k: MdKeyEntry, v: string) {
+	if (v.trim() && !cleanDisplayName(v)) return app.notify(t.value.mdsig.errors.badDisplayName, true)
+	void set({ key: { id: k.id, displayName: v } })
+}
+
+function setRole(v: string) {
+	if (v && !validRole(v)) return app.notify(m.value.roleDesc, true)
+	void set({ role: v })
 }
 
 async function set(patch: Parameters<typeof window.api.setMdSigning>[0]) {
@@ -113,6 +148,17 @@ const repoKey = computed(() => (app.repoDir ? (props.md.repoKeys[app.repoDir] ??
 			<dd>{{ k.method }}</dd>
 			<dt>signer</dt>
 			<dd>{{ k.signer }}</dd>
+			<dt>display_name</dt>
+			<dd>
+				<UInput
+					:model-value="k.displayName ?? ''"
+					size="xs"
+					:placeholder="m.displayName"
+					:aria-label="m.displayName"
+					class="cd-w-input"
+					@change="(e: Event) => setDisplayName(k, (e.target as HTMLInputElement).value)"
+				/>
+			</dd>
 			<template v-if="k.selector">
 				<dt>selector</dt>
 				<dd>{{ k.selector }}</dd>
@@ -132,6 +178,25 @@ const repoKey = computed(() => (app.repoDir ? (props.md.repoKeys[app.repoDir] ??
 		<div v-else-if="k.method === 'directory'" class="record">
 			<span class="cd-muted">{{ m.directoryNote }}</span>
 			<UButton :label="m.copy" size="xs" color="neutral" variant="outline" icon="i-lucide-copy" @click="copy(keyValue(k))" />
+			<UButton
+				v-if="k.kind === 'app'"
+				:label="m.registerToDirectory"
+				size="xs"
+				color="neutral"
+				variant="outline"
+				icon="i-lucide-mail-check"
+				@click="registerToDirectory(k)"
+			/>
+			<UButton
+				v-if="k.kind === 'app'"
+				:label="m.removeFromDirectory"
+				size="xs"
+				color="error"
+				variant="ghost"
+				icon="i-lucide-trash-2"
+				@click="removeFromDirectory(k)"
+			/>
+			<span v-else class="cd-muted">{{ m.passkeyDirNote }}</span>
 		</div>
 	</div>
 	<p v-if="!md.keys.length" class="cd-muted note">{{ m.noKeys }}</p>
@@ -147,6 +212,7 @@ const repoKey = computed(() => (app.repoDir ? (props.md.repoKeys[app.repoDir] ??
 				<SegmentSwitch v-model="form.method" :items="methodItems" size="sm" />
 			</UFormField>
 			<UFormField :label="m.signer"><UInput v-model="form.signer" :placeholder="m.signerHint[form.method]" class="cd-w-input" /></UFormField>
+			<UFormField :label="m.displayName" :help="m.displayNameHint"><UInput v-model="form.displayName" class="cd-w-input" /></UFormField>
 			<UFormField v-if="form.method === 'dns'" :label="m.selector" :help="m.selectorHint"
 				><UInput v-model="form.selector" class="cd-w-small"
 			/></UFormField>
@@ -170,7 +236,7 @@ const repoKey = computed(() => (app.repoDir ? (props.md.repoKeys[app.repoDir] ??
 		/>
 	</SettingRow>
 	<SettingRow :label="m.role" :description="m.roleDesc">
-		<UInput :model-value="md.role" class="cd-w-small" @change="(e: Event) => set({ role: (e.target as HTMLInputElement).value.trim() })" />
+		<UInput :model-value="md.role" class="cd-w-small" @change="(e: Event) => setRole((e.target as HTMLInputElement).value.trim())" />
 	</SettingRow>
 	<SettingRow :label="m.reason" :description="m.reasonDesc">
 		<UInput :model-value="md.reason" class="cd-w-input" @change="(e: Event) => set({ reason: (e.target as HTMLInputElement).value })" />

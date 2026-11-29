@@ -9,6 +9,7 @@ import type { HouritsuConversion } from './houritsu'
 import type { DueEvent, DueEventInput, EventKind, Occurrence, Period, RepoSchedule, ScheduleItem } from './schedule'
 import type { CertInfo, KeyStorage, PdfCertEntry, SigInfo, SigningSettings } from './signing'
 import type { AddMdKeyInput, ExportCdsignInput, MdKeyEntry, MdSigningPatch, MdVerifyReport, ReceivedCdsign } from './mdsig'
+import type { Finding } from './mdsig-layout'
 import type { PolicyDoc, PolicyDraft } from './policy'
 
 export type { RepoRules, ReviewAction, ReviewEvent, AppPrefs, DocStyle }
@@ -230,7 +231,7 @@ export interface DeliveryRecord {
 		by: string
 		signers: string[]
 		kind?: 'pdf' | 'cdsign'
-		agreement?: 'none' | 'complete' | 'pending' | 'violated' | 'invalid'
+		agreement?: 'none' | 'complete' | 'pending' | 'violated' | 'undetermined' | 'unsupported' | 'invalid'
 	}[]
 	files: string[]
 	folder: string
@@ -469,8 +470,11 @@ export interface Api {
 	trustMdKey(signer: string, pubkey: string): Promise<void>
 	addMdKey(input: AddMdKeyInput): Promise<MdKeyEntry>
 	removeMdKey(id: string): Promise<void>
+	registerMdDirectoryKey(id: string): Promise<void>
+	removeMdDirectoryKey(id: string): Promise<void>
 	setMdSigning(patch: MdSigningPatch): Promise<void>
 	exportCdsign(input: ExportCdsignInput): Promise<string | null>
+	cdsignFindings(dir: string, path: string, oid?: string): Promise<Finding[] | null>
 	pickCdsign(dir: string, deliveryId: string): Promise<ReceivedCdsign | null>
 	saveCdsign(input: { path: string; dir: string; deliveryId: string }): Promise<string | null>
 	listSeals(): Promise<SealMeta[]>

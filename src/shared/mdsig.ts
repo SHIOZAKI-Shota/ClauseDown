@@ -1,4 +1,17 @@
-import type { VerifyResult } from '@mdsig/core'
+import {
+	canonicalSignerInput,
+	checkDisplayName,
+	checkSignerId,
+	documentVerdict,
+	isSelector,
+	nicknameEnforce,
+	ROLE_RE,
+	serializeRequire,
+	type OrderMode,
+	type RequirementAttributes,
+	type VerdictKind,
+	type VerifyResult,
+} from '@mdsig/core'
 import type { Finding, Layout, Locks } from './mdsig-layout'
 
 export type MdKeyKind = 'app' | 'passkey'
@@ -17,6 +30,7 @@ export interface MdKeyEntry {
 	kind: MdKeyKind
 	method: MdMethod
 	signer: string
+	displayName?: string
 	selector?: string
 	publicKey?: string
 	credential?: string
@@ -24,11 +38,24 @@ export interface MdKeyEntry {
 	page?: string
 }
 
-export interface MdRequirement {
+export interface MdRequireLine {
 	method: string
 	signer: string
-	role?: string
+	attributes: RequirementAttributes
 }
+
+export interface MdRequireStep {
+	any: number | null
+	lines: MdRequireLine[]
+}
+
+export interface MdRequire {
+	order: OrderMode
+	steps: MdRequireStep[]
+}
+
+export const ORDER_MODES: OrderMode[] = ['pending', 'guide', 'strict']
+export const EMPTY_REQUIRE: MdRequire = { order: 'pending', steps: [] }
 
 export interface MdSigningSettings {
 	keys: MdKeyEntry[]
@@ -39,7 +66,7 @@ export interface MdSigningSettings {
 	reason: string
 	tsa: boolean
 	tofu: Record<string, string>
-	lastRequire: MdRequirement[]
+	lastRequire: MdRequire
 }
 
 export const DEFAULT_MD_SIGNING: MdSigningSettings = {
@@ -50,7 +77,7 @@ export const DEFAULT_MD_SIGNING: MdSigningSettings = {
 	reason: '',
 	tsa: false,
 	tofu: {},
-	lastRequire: [],
+	lastRequire: EMPTY_REQUIRE,
 }
 
 export interface MdVerifyReport {
@@ -60,25 +87,19 @@ export interface MdVerifyReport {
 	locks: Locks
 }
 
-const DNS_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
-const EMAIL_RE = /^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/
-const SELECTOR_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
-const isControl = (c: number) => c < 0x20 || c === 0x7f
-function validTofu(s: string): boolean {
-	if (s.length < 1 || s.length > 200 || /\s/.test(s)) return false
-	for (let i = 0; i < s.length; i++) if (isControl(s.charCodeAt(i))) return false
-	return true
-}
+export const canonicalSigner = (method: string, signer: string): string => canonicalSignerInput(method, signer.trim())
 
-export function validSigner(method: string, signer: string): boolean {
-	if (signer.includes('--')) return false
-	if (method === 'dns') return DNS_RE.test(signer)
-	if (method === 'directory') return EMAIL_RE.test(signer)
-	if (method === 'tofu') return validTofu(signer)
-	return false
-}
+export const validSigner = (method: string, signer: string): boolean =>
+	MD_METHODS.includes(method as MdMethod) && !!signer && checkSignerId(method, signer) === null
 
-export const validSelector = (s: string): boolean => SELECTOR_RE.test(s)
+export const validSelector = (s: string): boolean => isSelector(s)
+
+export const validRole = (s: string): boolean => ROLE_RE.test(s)
+
+export function cleanDisplayName(v: string): string | null {
+	const n = nicknameEnforce(v)
+	return n && !checkDisplayName(n) ? n : null
+}
 
 export function isHttpsUrl(u: string): boolean {
 	try {
@@ -97,30 +118,73 @@ function cleanKey(v: unknown): MdKeyEntry | null {
 	if (!MD_KEY_ID_RE.test(String(k.id))) return null
 	if (k.kind !== 'app' && k.kind !== 'passkey') return null
 	if (!MD_METHODS.includes(k.method as MdMethod)) return null
-	const signer = str(k.signer)
+	const signer = canonicalSigner(k.method!, str(k.signer))
 	if (!validSigner(k.method!, signer)) return null
 	if (k.kind === 'passkey' && (!k.publicKey || !k.credential || !k.rpId || !k.page || !isHttpsUrl(k.page))) return null
+	const displayName = cleanDisplayName(str(k.displayName, 200))
 	return {
 		id: k.id!,
 		label: str(k.label, 80),
 		kind: k.kind,
 		method: k.method!,
 		signer,
+		...(displayName ? { displayName } : {}),
 		...(k.method === 'dns' && k.selector && validSelector(k.selector) ? { selector: k.selector } : {}),
 		...(k.publicKey ? { publicKey: str(k.publicKey, 400) } : {}),
 		...(k.kind === 'passkey' ? { credential: str(k.credential, 400), rpId: str(k.rpId, 253), page: k.page } : {}),
 	}
 }
 
-function cleanRequirement(v: unknown): MdRequirement | null {
+function cleanAttributes(v: unknown): RequirementAttributes {
+	const a = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+	const out: RequirementAttributes = {}
+	const role = str(a.role, 40)
+	if (role && validRole(role)) out.role = role
+	if (a.user_verified === true) out.user_verified = true
+	const member = str(a.member_of, 400)
+	if (member) out.member_of = member
+	const pubkey = str(a.pubkey, 400)
+	if (pubkey) out.pubkey = pubkey
+	return out
+}
+
+function cleanLine(v: unknown): MdRequireLine | null {
 	if (!v || typeof v !== 'object') return null
-	const r = v as Partial<MdRequirement>
+	const r = v as Record<string, unknown>
 	const method = str(r.method, 20)
 	const signer = str(r.signer)
-	if (!validSigner(method, signer)) return null
-	const role = str(r.role, 40).trim()
-	return role && /^\S+$/.test(role) ? { method, signer, role } : { method, signer }
+	if (!method || !signer || /\s/.test(signer)) return null
+	return { method, signer, attributes: cleanAttributes(r.attributes ?? { role: r.role }) }
 }
+
+const cleanLines = (v: unknown): MdRequireLine[] =>
+	(Array.isArray(v) ? v : [])
+		.map(cleanLine)
+		.filter((l): l is MdRequireLine => !!l)
+		.slice(0, 64)
+
+export function cleanRequire(v: unknown): MdRequire {
+	if (Array.isArray(v)) {
+		const lines = cleanLines(v)
+		return lines.length ? { order: 'pending', steps: [{ any: null, lines }] } : EMPTY_REQUIRE
+	}
+	if (!v || typeof v !== 'object') return EMPTY_REQUIRE
+	const r = v as Partial<MdRequire>
+	const steps = (Array.isArray(r.steps) ? r.steps : [])
+		.slice(0, 16)
+		.map((st): MdRequireStep => {
+			const any = typeof st?.any === 'number' && Number.isInteger(st.any) && st.any >= 1 && st.any <= 9999 ? st.any : null
+			return { any, lines: cleanLines(st?.lines) }
+		})
+		.filter((st) => st.lines.length)
+	return { order: ORDER_MODES.includes(r.order as OrderMode) ? r.order! : 'pending', steps }
+}
+
+export const requireValue = (r: MdRequire): string => serializeRequire(r)
+
+export const requireItems = (r: MdRequire): string[] => (r.steps.some((s) => s.lines.length) ? [serializeRequire(r)] : [])
+
+export const requireLineCount = (r: MdRequire): number => r.steps.reduce((n, s) => n + s.lines.length, 0)
 
 export function cleanMdSigning(v: unknown): MdSigningSettings {
 	const s = (v && typeof v === 'object' ? v : {}) as Partial<MdSigningSettings>
@@ -142,14 +206,11 @@ export function cleanMdSigning(v: unknown): MdSigningSettings {
 		defaultKey: has(s.defaultKey) ? s.defaultKey : undefined,
 		repoKeys,
 		pages: pages.length ? pages : [DEFAULT_SIGN_PAGE],
-		role: typeof s.role === 'string' && /^\S{0,40}$/.test(s.role) ? s.role : DEFAULT_MD_SIGNING.role,
-		reason: str(s.reason).replace(/--/g, '-'),
+		role: typeof s.role === 'string' && (s.role === '' || validRole(s.role)) ? s.role : DEFAULT_MD_SIGNING.role,
+		reason: str(s.reason).replace(/<!--|--!?>/g, ''),
 		tsa: typeof s.tsa === 'boolean' ? s.tsa : false,
 		tofu,
-		lastRequire: (Array.isArray(s.lastRequire) ? s.lastRequire : [])
-			.map(cleanRequirement)
-			.filter((r): r is MdRequirement => !!r)
-			.slice(0, 20),
+		lastRequire: cleanRequire(s.lastRequire),
 	}
 }
 
@@ -163,17 +224,17 @@ export interface AddMdKeyInput {
 	label: string
 	method: MdMethod
 	signer: string
+	displayName?: string
 	selector?: string
 	page?: string
 }
 
 export interface ExportCdsignInput {
-	sequential?: boolean
 	dir: string
 	path: string
 	title: string
 	keyId?: string
-	require: MdRequirement[]
+	require: MdRequire
 	oid?: string
 }
 
@@ -191,30 +252,22 @@ export interface CdsignCheck {
 	deliveryOid: boolean
 }
 
-export type MdSigningPatch = Partial<Pick<MdSigningSettings, 'defaultKey' | 'role' | 'reason' | 'tsa' | 'pages'>> & { repo?: { dir: string; key?: string } }
+export type MdSigningPatch = Partial<Pick<MdSigningSettings, 'defaultKey' | 'role' | 'reason' | 'tsa' | 'pages'>> & {
+	repo?: { dir: string; key?: string }
+	key?: { id: string; displayName?: string }
+}
 
-export type MdOverall = 'none' | 'verified' | 'pending' | 'unresolved' | 'failed'
+export type MdOverall = VerdictKind | 'none'
 
 export function overallStatus(r: MdVerifyReport | null | undefined): MdOverall {
 	if (!r || (!r.layout.blocks.length && !r.result.error)) return 'none'
-	const sigs = r.result.signatures
-	if (sigs.some((s) => s.status === 'invalid' || s.status === 'malformed' || s.status === 'unsupported') || r.result.agreement.status === 'violated')
-		return 'failed'
-	if (r.result.error) return 'failed'
-	if (sigs.some((s) => s.status === 'unresolved')) return 'unresolved'
-	if (!r.result.ok) return 'failed'
-	return r.result.agreement.status === 'pending' ? 'pending' : 'verified'
+	return documentVerdict(r.result).kind
 }
 
 export const sameBody = (body: string, source: string): boolean => normalizeText(body) === normalizeText(source)
 
 export const normalizeText = (s: string): string =>
 	s
-		.replace(/^\uFEFF/, '')
+		.replace(/^﻿/, '')
 		.replace(/\r\n?/g, '\n')
 		.replace(/[\n \t]+$/, '') + '\n'
-
-export function requireLines(list: MdRequirement[], sequential: boolean): (MdRequirement | string)[] {
-	if (!sequential || list.length < 2) return list
-	return list.flatMap((r, i) => [`step ${i + 1}`, r])
-}

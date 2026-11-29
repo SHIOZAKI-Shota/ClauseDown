@@ -52,6 +52,7 @@ export const editor: Messages['editor'] = {
 		supplement: 'Supplementary provisions',
 		closing: 'Closing / signature block',
 		seal: 'Seal or signature',
+		signatureTable: 'Signature table (mdsig:signatures)',
 		appendix: 'Appendix',
 		table: 'Table',
 		mergeRight: 'Merge with right cell (>)',

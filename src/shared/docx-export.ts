@@ -45,6 +45,7 @@ interface Ctx {
 	figures?: Figures
 	images?: Images
 	width: number
+	signatures?: string[][]
 }
 
 const A4_SHORT = 11906
@@ -342,8 +343,12 @@ function richBlocks(raw: string, out: Block[], ctx: Ctx, inherit?: CdProps) {
 	text(raw.slice(last))
 }
 
-function partsBlocks(parts: { md: string; props?: CdProps }[], out: Block[], ctx: Ctx, inherit?: CdProps) {
-	for (const part of parts) richBlocks(part.md, out, ctx, mergeProps(inherit, part.props))
+function partsBlocks(parts: { md: string; props?: CdProps; signatures?: true }[], out: Block[], ctx: Ctx, inherit?: CdProps) {
+	for (const part of parts) {
+		if (part.signatures) {
+			if (ctx.signatures?.length) out.push(tableBlock(ctx.signatures, 0, ctx))
+		} else richBlocks(part.md, out, ctx, mergeProps(inherit, part.props))
+	}
 }
 
 const LT = 720 / EM
@@ -520,10 +525,10 @@ function tocBlocks(doc: LegalDoc, ctx: Ctx): Block[] {
 	return out
 }
 
-export function docToDocx(doc: LegalDoc, figures?: Figures, style?: DocStyle, images?: Images): Promise<Buffer> {
+export function docToDocx(doc: LegalDoc, figures?: Figures, style?: DocStyle, images?: Images, signatures?: string[][]): Promise<Buffer> {
 	const out: Block[] = []
 	basePt = style?.fontSize ?? SIZE / 2
-	const ctx: Ctx = { doc, figures, images, width: A4_SHORT - 2 * marginTwip(style) }
+	const ctx: Ctx = { doc, figures, images, width: A4_SHORT - 2 * marginTwip(style), signatures }
 	const parts = doc.preambleParts ?? []
 	const tocFirst = parts[0]?.toc === true
 	const keys = new Map<unknown, string>()

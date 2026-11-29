@@ -3,6 +3,9 @@ import { useConfirm } from '~/composables/useConfirm'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { parseLegal, articleTitle } from '@shared/legal-parser'
 import { renderDoc } from '@shared/legal-renderer'
+import { fillSignatureTable, signatureTableHtml } from '@shared/mdsig-table'
+import { SIGNATURE_MARKER } from '@mdsig/core'
+import { messagesOf } from '@shared/i18n'
 import { CONTRACT_PRESET, DEFAULT_CONFIG, readConfig, writeConfig, type DocConfig } from '@shared/config'
 import { extOfMime } from '@shared/images'
 import { clauseInsertLine, type ClauseInsert } from '@shared/clauses'
@@ -105,7 +108,12 @@ const PREVIEW_KINDS = computed(() => [
 ])
 const demo = isDemo()
 const showPrint = computed(() => !demo && mode.value !== 'edit' && printKind.value === 'print')
-const html = computed(() => (mode.value === 'edit' || showPrint.value ? '' : withImages(renderDoc(doc.value), app.repoDir, path)))
+const bodyHtml = computed(() => (mode.value === 'edit' || showPrint.value ? '' : withImages(renderDoc(doc.value), app.repoDir, path)))
+const html = computed(() => {
+	if (!doc.value.signatureTable || !bodyHtml.value) return bodyHtml.value
+	const lang = doc.value.lang === 'en' ? 'en' : 'ja'
+	return fillSignatureTable(bodyHtml.value, signatureTableHtml(sigReport.value?.result, lang, messagesOf(lang).mdsig.pane.overall.unsigned))
+})
 const PdfPages = defineAsyncComponent(() => import('~/components/PdfPages.vue'))
 const pdfPages = ref<InstanceType<typeof PdfPagesView>>()
 const { pdfData, pdfBusy, pdfError } = usePrintPreview({ on: showPrint, ready: loaded, source: settled, path })
@@ -180,6 +188,10 @@ function addToc() {
 function addSupplement() {
 	const { body, cursor } = tpl().supplement
 	editor.value?.insertAfterLine(body, body.indexOf(cursor))
+}
+function addSignatureTable() {
+	if (doc.value.signatureTable) return editor.value?.goToLine(doc.value.signatureTable.line)
+	editor.value?.insertAfterLine(SIGNATURE_MARKER, 0)
 }
 function addClosing() {
 	const { body, cursor } = tpl().closing
@@ -451,6 +463,7 @@ const insertMenu = computed<DropdownMenuItem[][]>(() => {
 			{ label: m.supplement, icon: 'i-lucide-book-plus', onSelect: addSupplement },
 			{ label: m.closing, icon: 'i-lucide-pen-line', onSelect: addClosing },
 			{ label: m.seal, icon: 'i-lucide-stamp', onSelect: () => (sealOpen.value = true) },
+			...(cdsign.value ? [{ label: m.signatureTable, icon: 'i-lucide-signature', onSelect: addSignatureTable }] : []),
 			{ label: m.appendix, icon: 'i-lucide-sheet', onSelect: addAppendix },
 		],
 		[

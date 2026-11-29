@@ -6,6 +6,7 @@ import { tableSpans, visibleCells } from './table-span'
 import { mathError, renderMath, useMath } from './math'
 import { useLocalImages } from './images'
 import { t } from './i18n'
+import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
 
 interface CellTokens {
 	open: number
@@ -125,8 +126,8 @@ export function renderRich(raw: string, props?: CdProps): string {
 	return props ? `<div${propsAttrs(props)}>${html}</div>` : html
 }
 
-export function renderRichParts(parts: { md: string; props?: CdProps }[]): string {
-	return parts.map((p) => renderRich(p.md, p.props)).join('')
+export function renderRichParts(parts: { md: string; props?: CdProps; signatures?: true }[]): string {
+	return parts.map((p) => (p.signatures ? SIGNATURE_TABLE_SLOT : renderRich(p.md, p.props))).join('')
 }
 
 export function parseTable(raw: string): string[][] | null {

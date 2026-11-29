@@ -4,31 +4,42 @@ import { promises as fsp } from 'node:fs'
 import { basename, dirname, resolve, sep } from 'node:path'
 import {
 	connectPasskeyViaPage,
+	DEFAULT_KEY_DIRECTORIES,
+	endsInOpenFence,
+	explainRequire,
 	fromBase64,
+	localizeMessage,
 	parseDocument,
+	registerWithDirectory,
+	removeWithKey,
+	sameKeyValue,
 	signDocument,
 	signViaPage,
 	toBase64,
 	verifyDocument,
 	type HandoffRequest,
+	type Signer,
 	type SignResult,
 	type TofuStore,
 } from '@mdsig/core'
-import { t } from '../shared/i18n'
+import { locale, t } from '../shared/i18n'
 import type { DeliveryRecord } from '../shared/api'
-import { layout, locks, scanBody } from '../shared/mdsig-layout'
+import { layout, locks, scanBody, type Finding } from '../shared/mdsig-layout'
 import {
+	canonicalSigner,
+	cleanDisplayName,
 	CDSIGN_EXT,
 	DEFAULT_MD_SIGNING,
 	isHttpsUrl,
 	MAX_MD_KEYS,
 	resolveMdKey,
+	validRole,
 	validSelector,
 	validSigner,
 	X_CLAUSEDOWN,
 	type MdKeyEntry,
 	type MdMethod,
-	type MdRequirement,
+	type MdRequire,
 	type MdSigningSettings,
 	type MdVerifyReport,
 	type AddMdKeyInput,
@@ -37,15 +48,19 @@ import {
 	type CdsignCheck,
 	type MdSigningPatch,
 	sameBody,
-	requireLines,
+	requireItems,
+	requireLineCount,
+	requireValue,
 } from '../shared/mdsig'
 import { loadSettings, updateSettings } from './settings'
 import { appKey } from './signing'
 import { changedPaths, lastChange, readAt, safeJoin } from './git'
 import { findDelivery, pickFile, saveReceived } from './receive'
-import { safeFileName, shortId } from './util'
+import { errText, safeFileName, shortId } from './util'
+import { SYSTEM_DNS, verifierFetch } from './mdsig-fetch'
 
-const fetchFn: typeof fetch = (input, init) => net.fetch(input as string, init)
+const rawFetch: typeof fetch = (input, init) => net.fetch(String(input instanceof Request ? input.url : input), init)
+const fetchFn = verifierFetch(rawFetch)
 const MAX_CDSIGN = 20 * 1024 * 1024
 const HANDOFF_TIMEOUT = 5 * 60 * 1000
 
@@ -79,6 +94,7 @@ function resourceLoader(docDir?: string) {
 export async function verifyMd(text: string, docDir?: string): Promise<MdVerifyReport> {
 	const result = await verifyDocument(text, {
 		fetch: fetchFn,
+		dohEndpoints: [SYSTEM_DNS],
 		tofuStore,
 		confirmNewTofuKeys: true,
 		checkRevocation: true,
@@ -135,6 +151,16 @@ function checkIdentity(method: MdMethod, signer: string, selector?: string) {
 	if (selector && (method !== 'dns' || !validSelector(selector))) throw new Error(t().mdsig.errors.badSelector)
 }
 
+const localized = (e: unknown): Error => new Error(localizeMessage(errText(e), locale()))
+
+async function appSigner(expected?: string): Promise<Signer> {
+	const signer = await appKey()
+	if (!signer || signer.storage === 'chip') throw new Error(t().mdsig.errors.noAppKey)
+	const publicKey = new Uint8Array(signer.blob.subarray(signer.blob.length - 32))
+	if (expected !== undefined && !sameKeyValue(expected, `ed25519:${toBase64(publicKey)}`)) throw new Error(t().mdsig.errors.keyChanged)
+	return { alg: 'ed25519', publicKey, sign: async (d) => new Uint8Array(await signer.sign(d)) }
+}
+
 async function appPublicKey(): Promise<Uint8Array> {
 	const settings = await loadSettings()
 	const info = settings.signing?.commit.key
@@ -145,14 +171,18 @@ async function appPublicKey(): Promise<Uint8Array> {
 }
 
 export async function addMdKey(input: AddMdKeyInput): Promise<MdKeyEntry> {
-	checkIdentity(input.method, input.signer, input.selector)
+	const signer = canonicalSigner(input.method, input.signer)
+	checkIdentity(input.method, signer, input.selector)
+	const displayName = input.displayName?.trim() ? cleanDisplayName(input.displayName) : undefined
+	if (displayName === null) throw new Error(t().mdsig.errors.badDisplayName)
 	const md = await mdSettings()
 	if (md.keys.length >= MAX_MD_KEYS) throw new Error(t().mdsig.errors.tooManyKeys)
 	const base = {
 		id: shortId(),
 		label: input.label.slice(0, 80),
 		method: input.method,
-		signer: input.signer,
+		signer,
+		...(displayName ? { displayName } : {}),
 		...(input.selector ? { selector: input.selector } : {}),
 	}
 	let entry: MdKeyEntry
@@ -176,10 +206,23 @@ export async function setMdSettings(patch: MdSigningPatch): Promise<void> {
 	await updateMd((m) => {
 		const next = { ...m }
 		if (patch.defaultKey !== undefined) next.defaultKey = patch.defaultKey
-		if (patch.role !== undefined) next.role = patch.role
+		if (patch.role !== undefined) {
+			if (patch.role && !validRole(patch.role)) throw new Error(t().mdsig.settings.roleDesc)
+			next.role = patch.role
+		}
 		if (patch.reason !== undefined) next.reason = patch.reason
 		if (patch.tsa !== undefined) next.tsa = patch.tsa
 		if (patch.pages !== undefined) next.pages = patch.pages
+		if (patch.key) {
+			const { id, displayName } = patch.key
+			const name = displayName?.trim() ? cleanDisplayName(displayName) : undefined
+			if (name === null) throw new Error(t().mdsig.errors.badDisplayName)
+			next.keys = m.keys.map((k) => {
+				if (k.id !== id) return k
+				const { displayName: _, ...rest } = k
+				return name ? { ...rest, displayName: name } : rest
+			})
+		}
 		if (patch.repo) {
 			const repoKeys = { ...m.repoKeys }
 			if (patch.repo.key) repoKeys[patch.repo.dir] = patch.repo.key
@@ -188,6 +231,30 @@ export async function setMdSettings(patch: MdSigningPatch): Promise<void> {
 		}
 		return next
 	})
+}
+
+async function directoryAppKey(id: string): Promise<{ key: MdKeyEntry; signer: Signer }> {
+	const key = (await mdSettings()).keys.find((k) => k.id === id)
+	if (!key || key.method !== 'directory' || key.kind !== 'app') throw new Error(t().mdsig.errors.noKey)
+	return { key, signer: await appSigner(key.publicKey) }
+}
+
+export async function registerMdDirectoryKey(id: string): Promise<void> {
+	const { key, signer } = await directoryAppKey(id)
+	try {
+		await registerWithDirectory(DEFAULT_KEY_DIRECTORIES[0], key.signer, signer, { fetch: fetchFn })
+	} catch (e) {
+		throw localized(e)
+	}
+}
+
+export async function removeMdDirectoryKey(id: string): Promise<void> {
+	const { key, signer } = await directoryAppKey(id)
+	try {
+		await removeWithKey(DEFAULT_KEY_DIRECTORIES[0], key.signer, signer, { fetch: fetchFn })
+	} catch (e) {
+		throw localized(e)
+	}
 }
 
 export async function removeMdKey(id: string): Promise<void> {
@@ -204,11 +271,17 @@ async function tsaUrl(md: MdSigningSettings): Promise<string | undefined> {
 	return pdf.tsa.url || undefined
 }
 
+export function checkRequire(r: MdRequire): void {
+	if (!requireLineCount(r)) return
+	const x = explainRequire(requireValue(r), locale())
+	const errors = [...x.errors, ...x.unsupported, ...x.hints]
+	if (errors.length) throw new Error(errors.join('\n'))
+}
+
 export interface SignMdInput {
 	keyId: string
-	require?: (MdRequirement | string)[]
+	require?: MdRequire
 	extra?: Record<string, string>
-	name?: string
 }
 
 export async function signMd(text: string, input: SignMdInput): Promise<SignResult> {
@@ -217,24 +290,28 @@ export async function signMd(text: string, input: SignMdInput): Promise<SignResu
 	if (!key) throw new Error(t().mdsig.errors.noKey)
 	const doc = parseDocument(text)
 	if (!doc.chain.length && doc.strayMarker) throw new Error(t().mdsig.errors.contentAfter)
+	if (endsInOpenFence(doc.body)) throw new Error(t().mdsig.errors.openFence)
+	if (input.require) checkRequire(input.require)
 	const common = {
 		method: key.method,
 		signerId: key.signer,
+		...(key.displayName ? { displayName: key.displayName } : {}),
 		...(key.selector ? { selector: key.selector } : {}),
 		...(md.role ? { role: md.role } : {}),
 		...(md.reason ? { reason: md.reason } : {}),
-		...(input.require?.length ? { require: input.require } : {}),
+		...(input.require && requireLineCount(input.require) ? { require: requireItems(input.require) } : {}),
 		...(input.extra ? { extra: input.extra } : {}),
 		tsaUrl: await tsaUrl(md),
 		embedKey: key.method !== 'tofu',
-		fetch: fetchFn,
+		fetch: rawFetch,
 	}
 	if (key.kind === 'app') {
-		const signer = await appKey()
-		if (!signer || signer.storage === 'chip') throw new Error(t().mdsig.errors.noAppKey)
-		const publicKey = new Uint8Array(signer.blob.subarray(signer.blob.length - 32))
-		if (key.publicKey !== `ed25519:${toBase64(publicKey)}`) throw new Error(t().mdsig.errors.keyChanged)
-		return signDocument(text, { ...common, signer: { alg: 'ed25519', publicKey, sign: async (d) => new Uint8Array(await signer.sign(d)) } })
+		const signer = await appSigner(key.publicKey)
+		try {
+			return await signDocument(text, { ...common, signer })
+		} catch (e) {
+			throw localized(e)
+		}
 	}
 	const lb = loopbackTransport()
 	try {
@@ -243,10 +320,31 @@ export async function signMd(text: string, input: SignMdInput): Promise<SignResu
 			passkey: { page: key.page!, rpId: key.rpId!, key: fromBase64(key.publicKey!.slice('es256:'.length)), credential: key.credential! },
 			returnUrl: await lb.returnUrl,
 			transport: lb.transport,
-			name: input.name,
 		})
+	} catch (e) {
+		throw localized(e)
 	} finally {
 		lb.close()
+	}
+}
+
+async function versionSource(dir: string, path: string, given?: string): Promise<{ oid: string; source: string }> {
+	let oid = given
+	if (!oid) {
+		if ((await changedPaths(dir)).has(path)) throw new Error(t().mdsig.errors.unsaved)
+		oid = (await lastChange(dir, path))?.oid
+	}
+	if (!oid) throw new Error(t().mdsig.errors.unsaved)
+	const source = await readAt(dir, oid, path)
+	if (source === null) throw new Error(t().mdsig.errors.noVersion)
+	return { oid, source }
+}
+
+export async function cdsignFindings(dir: string, path: string, oid?: string): Promise<Finding[] | null> {
+	try {
+		return scanBody((await versionSource(dir, path, oid)).source)
+	} catch {
+		return null
 	}
 }
 
@@ -254,19 +352,11 @@ export async function exportCdsign(parent: BrowserWindow | null, input: ExportCd
 	const md = await mdSettings()
 	const key = input.keyId ? md.keys.find((k) => k.id === input.keyId) : resolveMdKey(md, input.dir)
 	if (!key) throw new Error(t().mdsig.errors.noKey)
-	let oid = input.oid
-	if (!oid) {
-		if ((await changedPaths(input.dir)).has(input.path)) throw new Error(t().mdsig.errors.unsaved)
-		oid = (await lastChange(input.dir, input.path))?.oid
-	}
-	if (!oid) throw new Error(t().mdsig.errors.unsaved)
-	const source = await readAt(input.dir, oid, input.path)
-	if (source === null) throw new Error(t().mdsig.errors.noVersion)
+	const { oid, source } = await versionSource(input.dir, input.path, input.oid)
 	const signed = await signMd(source, {
 		keyId: key.id,
-		require: requireLines(input.require, !!input.sequential),
+		require: input.require,
 		extra: { [X_CLAUSEDOWN]: oid },
-		name: input.title,
 	})
 	const opts = {
 		defaultPath: `${safeFileName(input.title, 'document')}${t().mdsig.export.suffix}.${CDSIGN_EXT}`,
@@ -291,7 +381,10 @@ async function checkCdsign(dir: string, delivery: DeliveryRecord, text: string, 
 		ownKey:
 			!!first &&
 			first.status === 'valid' &&
-			md.keys.some((k) => k.publicKey === first.fields.pubkey && k.signer === first.fields.signer && k.method === first.fields.method),
+			!!first.fields.pubkey &&
+			md.keys.some(
+				(k) => !!k.publicKey && sameKeyValue(k.publicKey, first.fields.pubkey) && k.signer === first.fields.signer && k.method === first.fields.method,
+			),
 		deliveryOid: !!oid && oid === delivery.oid,
 	}
 }
@@ -328,7 +421,7 @@ export async function saveCdsign(parent: BrowserWindow | null, input: { path: st
 		entry: {
 			signers: report.result.signatures.filter((s) => s.fields.method !== 'tsa').map((s) => `${s.fields.method}:${s.fields.signer}`),
 			kind: 'cdsign',
-			agreement: report.result.ok ? report.result.agreement.status : 'invalid',
+			agreement: !report.result.error && report.result.signatures.every((s) => s.status === 'valid') ? report.result.agreement.status : 'invalid',
 		},
 	})
 	if (out) picked.delete(input.path)

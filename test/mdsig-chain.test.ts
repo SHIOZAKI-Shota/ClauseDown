@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { blankChain, isSectionMarker } from '../src/shared/mdsig-chain'
+import { blankChain, isSectionMarker, SIGNATURE_TABLE_SLOT } from '../src/shared/mdsig-chain'
+import { fillSignatureTable, signatureTableCells, signatureTableHtml } from '../src/shared/mdsig-table'
 import { parseLegal } from '../src/shared/legal-parser'
 import { renderDoc } from '../src/shared/legal-renderer'
 import { toHouritsu } from '../src/shared/houritsu'
 
 const block = (signer: string) =>
-	`<!-- md-signature\nv: 0.0.4\nmethod: tofu\nsigner: ${signer}\nts: 2026-11-16T09:00:00Z\nhash: sha256:00\nsig: base64:AAAA\n-->\n`
+	`<!-- md-signature\nv: 0.1\nmethod: tofu\nsigner: ${signer}\nts: 2026-11-16T09:00:00Z\nalg: ed25519\nhash: sha256:00\nsig: base64:AAAA\n-->\n`
 
 const CLOSING = '# 契約書\n\n### 目的\n- 本契約は目的を定める。\n\n## 署名欄 {.closing}\n\n甲　見本 太郎\n\n'
 const ARTICLE = '# 契約書\n\n### 目的\n- 本契約は目的を定める。\n\n'
@@ -65,5 +66,37 @@ describe('セクション署名のマーカー', () => {
 		expect(isSectionMarker('<!-- mdsig:section terms -->')).toBe(true)
 		expect(isSectionMarker('<!-- /mdsig:section -->\n')).toBe(true)
 		expect(isSectionMarker('<!-- clausedown -->')).toBe(false)
+	})
+})
+
+describe('署名欄のマーカー（mdsig:signatures）', () => {
+	const MARK = '<!-- mdsig:signatures -->'
+	const slots = (html: string) => html.split(SIGNATURE_TABLE_SLOT).length - 1
+
+	it('署名欄の章のマーカーの位置に、署名欄の差し込み口を 1 つだけ置く', () => {
+		const src = `${CLOSING}${MARK}\n\n${MARK}\n`
+		const doc = parseLegal(src)
+		expect(doc.signatureTable).toEqual({ line: 10 })
+		const html = renderDoc(doc)
+		expect(slots(html)).toBe(1)
+		expect(html).not.toContain('mdsig:signatures')
+	})
+
+	it('前文のマーカーも差し込み口にし、コードフェンスの中のマーカーは使わない', () => {
+		expect(slots(renderDoc(parseLegal(`# 契約書\n\n${MARK}\n\n### 目的\n- 本契約は目的を定める。\n`)))).toBe(1)
+		const fenced = parseLegal(`${CLOSING}\`\`\`\n${MARK}\n\`\`\`\n`)
+		expect(fenced.signatureTable).toBeUndefined()
+	})
+
+	it('本文に同じ HTML を書いても差し込み口にならない', () => {
+		const html = renderDoc(parseLegal(`${CLOSING}${SIGNATURE_TABLE_SLOT}\n`))
+		expect(slots(html)).toBe(0)
+	})
+
+	it('検証結果がないときは未署名と表示し、署名済みに見える表を出さない', () => {
+		const html = fillSignatureTable(renderDoc(parseLegal(`${CLOSING}${MARK}\n`)), signatureTableHtml(null, 'ja', '署名ブロックなし'))
+		expect(html).toContain('<p class="mdsig-empty">署名ブロックなし</p>')
+		expect(html).not.toContain('<table class="mdsig-signatures"')
+		expect(signatureTableCells(signatureTableHtml(null, 'ja', '署名ブロックなし'))).toEqual([['署名ブロックなし']])
 	})
 })
