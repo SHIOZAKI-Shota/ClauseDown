@@ -50,6 +50,7 @@ export const editor = {
 		supplement: '附則',
 		closing: '後文・署名欄',
 		seal: '印影・署名',
+		signatureTable: '署名欄（mdsig:signatures）',
 		appendix: '別表',
 		table: '表',
 		mergeRight: '右隣のセルと結合（>）',

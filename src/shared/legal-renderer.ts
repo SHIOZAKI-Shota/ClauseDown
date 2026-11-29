@@ -8,6 +8,7 @@ import { useMath } from './math'
 import { useLocalImages } from './images'
 import { t } from './i18n'
 import { tocEntries, tocName, type TocEntry } from './toc'
+import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
 
 const md = useLocalImages(useMath(new MarkdownIt({ html: false, linkify: false, breaks: true })))
 
@@ -150,7 +151,7 @@ function renderBody(doc: LegalDoc, start: string, entries: TocEntry[], opts: Ren
 	if (doc.title) html += `<h1 class="cd-title">${esc(doc.title)}</h1>`
 	const rest = tocFirst ? parts.slice(1) : parts
 	if (rest.length)
-		html += `<section class="cd-preamble">${rest.map((p) => (p.toc ? renderToc(doc, entries, opts.tocPages) : renderRich(p.md, p.props))).join('')}</section>`
+		html += `<section class="cd-preamble">${rest.map((p) => (p.toc ? renderToc(doc, entries, opts.tocPages) : p.signatures ? SIGNATURE_TABLE_SLOT : renderRich(p.md, p.props))).join('')}</section>`
 	else if (!doc.preambleParts && doc.preamble) html += `<section class="cd-preamble">${inlinePropsHtml(md.render(doc.preamble))}</section>`
 	doc.chapters.forEach((ch, ci) => {
 		const chId = doc.toc ? ` id="toc-c${ci}"` : ''

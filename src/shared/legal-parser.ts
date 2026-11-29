@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it'
-import { blankChain, isSectionMarker, type SignatureChain } from './mdsig-chain'
+import { blankChain, isSectionMarker, isSignaturesMarker, signaturesMarkerLine, type SignatureChain } from './mdsig-chain'
 import { readConfig, type DocConfig } from './config'
 import { blockLines } from './blocks'
 import { onLocale, t as tr } from './i18n'
@@ -65,6 +65,7 @@ export interface RawPart {
 	md: string
 	props?: CdProps
 	toc?: true
+	signatures?: true
 }
 
 export interface LegalDoc {
@@ -76,6 +77,7 @@ export interface LegalDoc {
 	cover?: { line: number; end: number; parts: RawPart[] }
 	toc?: { line: number }
 	signatures?: SignatureChain
+	signatureTable?: { line: number }
 	chapters: Chapter[]
 	refs: Record<string, Article>
 	styleId: StyleId
@@ -244,7 +246,8 @@ function parseUncached(input: string): LegalDoc {
 	const { id: styleId, lang } = resolveStyle(config, source)
 	const doc: LegalDoc = { title: '', config, warnings, preamble: '', chapters: [], refs, styleId, lang }
 	if (signed.chain) doc.signatures = signed.chain
-	const preambleRanges: [number, number][] = []
+	const preambleRanges: [number, number, true?][] = []
+	const markerLine = signaturesMarkerLine(source)
 	const propsAt = (line: number) => (line >= 0 ? at[line] : undefined)
 
 	let chapter: Chapter | null = null
@@ -288,6 +291,15 @@ function parseUncached(input: string): LegalDoc {
 		const line = t.map ? t.map[0] : -1
 
 		if (t.level === 0 && t.map && t.nesting !== -1 && t.type !== 'heading_open') {
+			if (t.type === 'html_block' && isSignaturesMarker(t.content)) {
+				if (t.map[0] + 1 === markerLine) {
+					if (!chapter && seenTitle) preambleRanges.push([t.map[0], t.map[1], true])
+					else if (chapter?.kind === 'closing' || chapter?.kind === 'appendix') (chapter.parts ??= []).push({ md: '', signatures: true })
+					else continue
+					doc.signatureTable = { line: markerLine }
+				}
+				continue
+			}
 			if (t.type === 'html_block' && (/<!--\s*clausedown/.test(t.content) || isSectionMarker(t.content))) continue
 			if (!chapter && seenTitle) preambleRanges.push([t.map[0], t.map[1]])
 			if (chapter?.kind === 'closing' || chapter?.kind === 'appendix') {
@@ -400,9 +412,12 @@ function parseUncached(input: string): LegalDoc {
 		}
 	}
 
-	doc.preamble = preambleRanges.map(([a, b]) => lines.slice(a, b).join('\n')).join('\n\n')
-	if (preambleRanges.some(([a]) => at[a]) || front.toc !== undefined)
-		doc.preambleParts = preambleRanges.map(([a, b]) => ({ md: lines.slice(a, b).join('\n'), props: at[a] }))
+	doc.preamble = preambleRanges
+		.filter((r) => !r[2])
+		.map(([a, b]) => lines.slice(a, b).join('\n'))
+		.join('\n\n')
+	if (preambleRanges.some(([a, , s]) => at[a] || s) || front.toc !== undefined)
+		doc.preambleParts = preambleRanges.map(([a, b, s]): RawPart => (s ? { md: '', signatures: true } : { md: lines.slice(a, b).join('\n'), props: at[a] }))
 	if (front.toc !== undefined) {
 		doc.toc = { line: front.toc }
 		const before = preambleRanges.filter(([a]) => a < front.toc!).length

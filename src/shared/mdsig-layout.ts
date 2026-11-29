@@ -1,22 +1,10 @@
 import MarkdownIt from 'markdown-it'
 import type { Token } from 'markdown-it'
-import { findSections, linesWithFence, parseDocument, parseScope } from '@mdsig/core'
+import { documentLayout, findHiddenCharacters, linesWithFence, parseDocument, type DocumentLayout, type LineRange } from '@mdsig/core'
 
-export interface LineRange {
-	from: number
-	to: number
-}
+export type { LineRange, Coverage } from '@mdsig/core'
 
-export interface Coverage {
-	index: number
-	ranges: LineRange[]
-	sections: string[] | null
-}
-
-export interface Layout {
-	blocks: (LineRange & { index: number })[]
-	coverage: Coverage[]
-}
+export type Layout = DocumentLayout
 
 export type LockKind = 'free' | 'scoped' | 'full'
 
@@ -31,42 +19,9 @@ export interface Span {
 	to: number
 }
 
-const lineAt = (text: string, offset: number): number => {
-	let n = 1
-	for (let i = 0; i < offset && i < text.length; i++) if (text.charCodeAt(i) === 10) n++
-	return n
-}
-
-const lastContentLine = (lines: string[], from: number, to: number): number => {
-	let l = to
-	while (l >= from && /^[ \t]*$/.test(lines[l - 1] ?? '')) l--
-	return l
-}
+export const layout = (input: string): Layout => documentLayout(input)
 
 const newlines = (s: string) => s.match(/\n/g)?.length ?? 0
-
-export function layout(input: string): Layout {
-	const doc = parseDocument(input)
-	const text = doc.text
-	const lines = text.split('\n')
-	const blocks = doc.chain.map((b) => ({ index: b.index, from: b.line, to: lineAt(text, b.end - 1) }))
-	const coverage = doc.chain.map((b): Coverage => {
-		const sections = b.fields.scope ? parseScope(b.fields.scope) : null
-		if (sections) {
-			const slice = text.slice(0, b.start)
-			const found = findSections(slice).sections
-			const ranges: LineRange[] = []
-			for (const id of sections) {
-				const s = found.get(id)
-				if (s) ranges.push({ from: s.line, to: s.line + newlines(slice.slice(s.start, s.end)) })
-			}
-			return { index: b.index, ranges, sections }
-		}
-		const to = lastContentLine(lines, 1, b.line - 1)
-		return { index: b.index, ranges: to >= 1 ? [{ from: 1, to }] : [], sections: null }
-	})
-	return { blocks, coverage }
-}
 
 export function locks(l: Layout): Locks {
 	if (!l.blocks.length) return { kind: 'free', lines: [], toEnd: null }
@@ -94,23 +49,8 @@ export interface Finding {
 
 export const FINDING_ORDER: FindingKind[] = ['comment', 'html', 'chars', 'linkdef', 'link', 'image', 'config']
 
-const HIDDEN_RANGES: [number, number][] = [
-	[0x00, 0x08],
-	[0x0b, 0x0c],
-	[0x0e, 0x1f],
-	[0x7f, 0x9f],
-	[0xad, 0xad],
-	[0x61c, 0x61c],
-	[0x180e, 0x180e],
-	[0x200b, 0x200b],
-	[0x200e, 0x200f],
-	[0x2028, 0x202e],
-	[0x2060, 0x2069],
-	[0xfeff, 0xfeff],
-]
-const isHidden = (c: number) => HIDDEN_RANGES.some(([a, b]) => c >= a && c <= b)
 const COMMENT_RE = /<!--([\s\S]*?)-->/g
-const SECTION_RE = /^\/?mdsig:section(\s+[a-z0-9-]+)?$/
+const MARKER_RE = /^(?:\/?mdsig:section(\s+[a-z0-9-]+)?|mdsig:signatures)$/
 const CONFIG_RE = /^clausedown\b/
 const OPEN_TAG_RE = /<([A-Za-z][A-Za-z0-9-]*)\b[^>]*>/g
 const LINKDEF_RE = /^ {0,3}\[[^\]]+\]:\s*\S/
@@ -119,7 +59,6 @@ const REMOTE_RE = /^(?:https?:)?\/\//i
 
 const md = new MarkdownIt({ html: true, linkify: false })
 
-const codePoint = (c: string) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`
 const clip = (s: string, n = 80) => {
 	const one = s.replace(/\s+/g, ' ').trim()
 	return one.length > n ? one.slice(0, n) + '…' : one
@@ -142,7 +81,7 @@ function scanHtml(raw: string, line: number, out: Finding[]) {
 	const at = (i: number) => line + newlines(raw.slice(0, i))
 	for (const m of raw.matchAll(COMMENT_RE)) {
 		const body = m[1].trim()
-		if (SECTION_RE.test(body)) continue
+		if (MARKER_RE.test(body)) continue
 		out.push({ kind: CONFIG_RE.test(body) ? 'config' : 'comment', line: at(m.index), text: clip(body) || '(empty)' })
 	}
 	const rest = raw.replace(COMMENT_RE, (c) => ' '.repeat(c.length))
@@ -169,10 +108,9 @@ export function scanBody(input: string): Finding[] {
 	const doc = parseDocument(input)
 	const body = doc.chain.length ? doc.text.slice(0, doc.chain[0].start) : doc.text
 	const out: Finding[] = []
-	for (const { line, index, inFence } of linesWithFence(body)) {
-		for (const ch of line) if (isHidden(ch.codePointAt(0)!)) out.push({ kind: 'chars', line: index + 1, text: codePoint(ch) })
+	for (const h of findHiddenCharacters(body)) if (!h.context) out.push({ kind: 'chars', line: h.line, text: h.codePoint })
+	for (const { line, index, inFence } of linesWithFence(body))
 		if (!inFence && LINKDEF_RE.test(line)) out.push({ kind: 'linkdef', line: index + 1, text: clip(line) })
-	}
 	for (const t of md.parse(body, {})) {
 		const line = (t.map?.[0] ?? 0) + 1
 		if (t.type === 'html_block') scanHtml(t.content, line, out)

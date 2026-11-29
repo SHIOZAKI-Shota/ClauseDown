@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core'
 import electronPath from 'electron'
-import { createSoftwareAuthenticator, generateEd25519, signDocument } from '@mdsig/core'
+import { createSoftwareAuthenticator, generateEd25519, signDocument, toBase64 } from '@mdsig/core'
 import { content, type Lang } from './manual-shots/content'
 
 const LANG: Lang = process.env.MANUAL_LANG === 'ja' ? 'ja' : 'en'
@@ -1269,7 +1269,7 @@ shot(['setup-signature-md.png', 'editor-signatures.png'], async () => {
 	await signingSetup()
 	await setExperiment('cdsign', true)
 	const key = await win.evaluate<{ id: string }>(
-		`window.api.addMdKey({ kind: 'app', label: ${JSON.stringify(G.mdLabel)}, method: 'dns', signer: ${JSON.stringify(G.mdSigner)}, selector: '2026' })`,
+		`window.api.addMdKey({ kind: 'app', label: ${JSON.stringify(G.mdLabel)}, method: 'dns', signer: ${JSON.stringify(G.mdSigner)}, displayName: ${JSON.stringify(G.mdLabel)}, selector: '2026' })`,
 	)
 	await repoHome(dirs.rules)
 	await store(`s.openSettings('setup', 'signature')`)
@@ -1278,15 +1278,16 @@ shot(['setup-signature-md.png', 'editor-signatures.png'], async () => {
 	await save('setup-signature-md.png')
 
 	const us = await generateEd25519()
+	const passkey = await createSoftwareAuthenticator('sign.clausedown.app')
 	const a = await signDocument(G.text, {
 		signer: us.signer,
 		method: 'tofu',
 		signerId: G.author,
+		displayName: G.mdLabel,
 		role: 'author',
-		require: [{ method: 'tofu', signer: G.approver, role: 'approver' }],
+		require: [{ method: 'tofu', signer: G.approver, attributes: { role: 'approver', pubkey: `es256:${toBase64(passkey.publicKey)}` } }],
 		extra: { x_clausedown: 'a'.repeat(40) },
 	})
-	const passkey = await createSoftwareAuthenticator('sign.clausedown.app')
 	const b = await signDocument(a.text, { signer: passkey, method: 'tofu', signerId: G.approver, role: 'approver' })
 	for (const block of [a, b]) await win.evaluate(([signer, pubkey]) => window.api.trustMdKey(signer, pubkey), [block.fields.signer, block.fields.pubkey])
 	const done = await tempDoc(dirs.contracts, G.file, b.text)
@@ -1301,6 +1302,57 @@ shot(['setup-signature-md.png', 'editor-signatures.png'], async () => {
 		.getByRole('button', { name: new RegExp(`^${esc(L.mdsig.pane.title)}`) })
 		.first()
 		.click()
+	await done()
+	await win.evaluate((id) => window.api.removeMdKey(id), key.id)
+	await setExperiment('cdsign', false)
+})
+
+shot(['cdsign-export.png', 'editor-signature-table.png'], async () => {
+	await signingSetup()
+	await setExperiment('cdsign', true)
+	const key = await win.evaluate<{ id: string }>(
+		`window.api.addMdKey({ kind: 'app', label: ${JSON.stringify(G.mdLabel)}, method: 'dns', signer: ${JSON.stringify(G.mdSigner)}, displayName: ${JSON.stringify(G.mdLabel)}, selector: '2026' })`,
+	)
+	const domain = G.approver.split('@')[1]
+	const E = L.mdsig.export
+	await openDoc(dirs.contracts, MSA)
+	await win.getByRole('button', { name: L.editor.toolbar.export }).first().click()
+	await wait(500)
+	await win.getByRole('menuitem', { name: E.menu }).first().click()
+	const dialog = win.locator('[role="dialog"]').first()
+	await dialog.waitFor()
+	await wait(800)
+	await dialog.getByPlaceholder(E.signerPattern).first().fill(G.approver)
+	await dialog.getByPlaceholder(E.role).first().fill('approver')
+	await dialog.getByRole('button', { name: E.addStep }).click()
+	await wait(300)
+	await dialog.getByPlaceholder(E.signerPattern).nth(1).fill(`ceo@${domain}`)
+	await dialog.getByRole('button', { name: E.addRequire }).nth(1).click()
+	await wait(300)
+	await dialog.getByPlaceholder(E.signerPattern).nth(2).fill(`cfo@${domain}`)
+	await dialog.locator('.step').nth(1).getByText(E.stepAny).click()
+	await wait(800)
+	await save('cdsign-export.png', { locator: dialog })
+	await reset()
+
+	const us = await generateEd25519()
+	const signed = await signDocument(`${G.text.trimEnd()}\n\n<!-- mdsig:signatures -->\n`, {
+		signer: us.signer,
+		method: 'tofu',
+		signerId: G.author,
+		displayName: G.mdLabel,
+		role: 'author',
+		require: [{ method: 'tofu', signer: G.approver, attributes: { role: 'approver' } }],
+	})
+	await win.evaluate(([signer, pubkey]) => window.api.trustMdKey(signer, pubkey), [signed.fields.signer, signed.fields.pubkey])
+	const done = await tempDoc(dirs.contracts, G.file, signed.text)
+	await wait(2500)
+	const closing = (await win.locator('.cd-paper .cd-closing').first().boundingBox())!
+	const table = (await win.locator('.cd-paper .cd-mdsig-table').first().boundingBox())!
+	await save('editor-signature-table.png', {
+		clip: { x: closing.x - 24, y: closing.y - 16, width: closing.width + 48, height: table.y + table.height - closing.y + 32 },
+		hi: true,
+	})
 	await done()
 	await win.evaluate((id) => window.api.removeMdKey(id), key.id)
 	await setExperiment('cdsign', false)

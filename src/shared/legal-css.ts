@@ -67,6 +67,14 @@ export const LEGAL_CSS = `
 .cd-hang-text .cd-lbl { flex: none; white-space: pre; }
 .cd-hang-text .cd-txt { flex: 1; min-width: 0; }
 .cd-closing { margin-top: 2em; }
+.cd-mdsig-table { margin: 1em 0; text-indent: 0; hyphens: manual; }
+.cd-mdsig-table table { width: 100%; border-collapse: collapse; font-size: 0.72em; line-height: 1.4; text-align: left; }
+.cd-mdsig-table caption { text-align: left; font-weight: 700; padding-bottom: 0.3em; }
+.cd-mdsig-table th, .cd-mdsig-table td { border: 1px solid #999; padding: 0.2em 0.4em; vertical-align: top; overflow-wrap: break-word; }
+.cd-mdsig-table th { background: #f2f2f2; font-weight: 600; white-space: nowrap; }
+.cd-mdsig-table .mdsig-unsigned td { color: #777; }
+.cd-mdsig-table .mdsig-invalid td, .cd-mdsig-table .mdsig-malformed td, .cd-mdsig-table .mdsig-unsupported td { color: #b91c1c; }
+.cd-mdsig-table .mdsig-empty { color: #777; }
 
 /* 海外の書式。欧文書体・両端揃え・番号の幅に合わせたぶら下げ */
 .cd-latin { font-family: var(--cd-latin-font, "Times New Roman", Times, var(--cd-font, "Yu Mincho", serif)); line-height: var(--cd-line, 1.5); text-align: justify; hyphens: auto; }
