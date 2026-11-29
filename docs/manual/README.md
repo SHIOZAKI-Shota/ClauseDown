@@ -127,17 +127,18 @@ ClauseDown は内部で Git という版管理の仕組みを使っています�
 
 ### インストール
 
-[公式サイト](https://clausedown.app/#get) からダウンロードして入れるか、次のコマンドで入れます。
+[公式サイト](https://clausedown.app/#get) からダウンロードして入れるか、Microsoft Store か次のコマンドで入れます。
 
 | OS | 方法 | コマンド |
 |---|---|---|
+| Windows | Microsoft Store | [Microsoft Store から ClauseDown を取得する](https://apps.microsoft.com/detail/9p69043hf184) |
 | Windows | PowerShell | `irm https://clausedown.app/install.ps1 \| iex` |
 | Windows | winget | `winget install ShiozakiShota.ClauseDown` |
 | macOS（Apple シリコン） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
 | macOS（Apple シリコン） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
 - Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。
-- ダウンロードしたファイルから入れると、署名がないため初回だけ OS の警告が出ます。Windows では「詳細情報」→「実行」、macOS では「システム設定」→「プライバシーとセキュリティ」の「このまま開く」を押します。コマンドで入れたときは警告は出ません。
+- ダウンロードしたファイルから入れると、署名がないため初回だけ OS の警告が出ます。Windows では「詳細情報」→「実行」、macOS では「システム設定」→「プライバシーとセキュリティ」の「このまま開く」を押します。Microsoft Store かコマンドで入れたときは警告は出ません。
 
 ### 初めて起動したとき
 
@@ -1224,6 +1225,7 @@ ClaudeDesktop から、ClauseDown の文書を読む・チェックする・書�
 | 入れ方 | 更新のしかた |
 |---|---|
 | Windows（ダウンロード・PowerShell・winget） | 上の手順のとおり、アプリの中で更新します。`winget upgrade ShiozakiShota.ClauseDown` でも更新できます |
+| Windows（Microsoft Store） | Microsoft Store が更新します。アプリの「このソフトについて」からは更新しません |
 | macOS（Homebrew） | 「更新する」→「再起動して更新」を押すと、アプリを閉じて Homebrew で新しいバージョンに入れ替え、起動し直します。失敗したときは、次に起動したときに理由と、手で実行するコマンドを出します |
 | macOS（ダウンロード・ターミナルのコマンド） | 「配布ページを開く」から新しいバージョンを入れ直します。ターミナルのコマンドをもう一度実行しても更新できます |
 

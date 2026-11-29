@@ -80,16 +80,19 @@ ClauseDown は法律案・条例・契約書・規約・規程など、「第○
 
 > **[公式サイト clausedown.app からダウンロード](https://clausedown.app/#get)**　OS を選んでそのまま入れられます。
 
-[公式サイト](https://clausedown.app/#get) か [Releases](https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest) からダウンロードするか、次のコマンドで入れます。コマンドで入れたときは、署名がないことによる OS の警告は出ません。
+<a href="https://apps.microsoft.com/detail/9p69043hf184"><picture><source media="(prefers-color-scheme: dark)" srcset="site/images/store/ja-light.svg" /><img src="site/images/store/ja-dark.svg" alt="Microsoft Store から ClauseDown を取得する" width="161" height="44" /></picture></a>
+
+[公式サイト](https://clausedown.app/#get) か [Releases](https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest) からダウンロードするか、Microsoft Store か次のコマンドで入れます。Microsoft Store かコマンドで入れたときは、署名がないことによる OS の警告は出ません。
 
 | OS | 方法 | コマンド |
 |---|---|---|
+| Windows | Microsoft Store | [Microsoft Store から ClauseDown を取得する](https://apps.microsoft.com/detail/9p69043hf184) |
 | Windows | PowerShell | `irm https://clausedown.app/install.ps1 \| iex` |
 | Windows | winget | `winget install ShiozakiShota.ClauseDown` |
 | macOS（Apple シリコン） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
 | macOS（Apple シリコン） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
-Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。新しい版は、アプリの「このソフトについて」から入れられます（[アプリを更新する](docs/manual/README.md#アプリを更新する)）。`winget upgrade ShiozakiShota.ClauseDown`・`brew upgrade --cask shiozaki-shota/tap/clausedown`、またはインストールのコマンドの再実行でも更新できます。
+Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。新しい版は、アプリの「このソフトについて」から入れられます（[アプリを更新する](docs/manual/README.md#アプリを更新する)）。`winget upgrade ShiozakiShota.ClauseDown`・`brew upgrade --cask shiozaki-shota/tap/clausedown`、またはインストールのコマンドの再実行でも更新できます。Microsoft Store で入れたときは、Store が更新します。
 
 ## 使い方
 

@@ -132,17 +132,18 @@ When you start the app, a logo animation plays and then Home opens. Click anywhe
 
 ### Installing
 
-Download the app from the [official website](https://clausedown.app/#get), or install it with one of these commands.
+Download the app from the [official website](https://clausedown.app/#get), or install it from Microsoft Store or with one of these commands.
 
 | OS | Method | Command |
 |---|---|---|
+| Windows | Microsoft Store | [Get ClauseDown from Microsoft Store](https://apps.microsoft.com/detail/9p69043hf184) |
 | Windows | PowerShell | `irm https://clausedown.app/install.ps1 \| iex` |
 | Windows | winget | `winget install ShiozakiShota.ClauseDown` |
 | macOS (Apple silicon) | Terminal | `curl -fsSL https://clausedown.app/install.sh \| sh` |
 | macOS (Apple silicon) | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
 - On Windows, you can also use the same curl command as macOS in Git Bash.
-- If you install from a downloaded file, the OS shows a warning the first time because the app is not signed. On Windows, click "More info" and then "Run anyway". On macOS, open "System Settings" → "Privacy & Security" and click "Open Anyway". No warning appears when you install with a command.
+- If you install from a downloaded file, the OS shows a warning the first time because the app is not signed. On Windows, click "More info" and then "Run anyway". On macOS, open "System Settings" → "Privacy & Security" and click "Open Anyway". No warning appears when you install from Microsoft Store or with a command.
 
 ### The first time you start the app
 
@@ -1242,6 +1243,7 @@ How updating works depends on how you installed the app.
 | Installed with | How to update |
 |---|---|
 | Windows (download, PowerShell, winget) | Update inside the app as described above. You can also update with `winget upgrade ShiozakiShota.ClauseDown` |
+| Windows (Microsoft Store) | Microsoft Store updates the app. The app does not update itself from **About** |
 | macOS (Homebrew) | Click **Update** → **Restart to update** to close the app, replace it with the new version through Homebrew and restart. If this fails, the next time you start the app it shows the reason and the command to run by hand |
 | macOS (download, Terminal command) | Install the new version from **Open download page**. You can also update by running the Terminal command again |
 
