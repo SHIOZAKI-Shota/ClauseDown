@@ -89,8 +89,8 @@ ClauseDown は法律案・条例・契約書・規約・規程など、「第○
 | Windows | Microsoft Store | [Microsoft Store から ClauseDown を取得する](https://apps.microsoft.com/detail/9p69043hf184) |
 | Windows | PowerShell | `irm https://clausedown.app/install.ps1 \| iex` |
 | Windows | winget | `winget install ShiozakiShota.ClauseDown` |
-| macOS（Apple シリコン） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
-| macOS（Apple シリコン） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
+| macOS（Apple シリコン・Intel） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
+| macOS（Apple シリコン・Intel） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
 Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。新しい版は、アプリの「このソフトについて」から入れられます（[アプリを更新する](docs/manual/README.md#アプリを更新する)）。`winget upgrade ShiozakiShota.ClauseDown`・`brew upgrade --cask shiozaki-shota/tap/clausedown`、またはインストールのコマンドの再実行でも更新できます。Microsoft Store で入れたときは、Store が更新します。
 
@@ -186,13 +186,23 @@ npm run typecheck  # main 側（tsconfig.node.json）と Nuxt 側の両方
 npm run build      # out/ に main・preload・画面を出力
 npm run dist       # Windows 用のインストーラと macOS 用の dmg・zip をまとめて作る（release/。macOS で実行する）
 npm run dist:win   # Windows 用（x64）だけを作る。Windows でも実行できる
-npm run dist:mac   # macOS 用（Apple シリコン）だけを作る。macOS で実行する
+npm run dist:mac   # macOS 用（Apple シリコン）だけを作る。macOS で実行する。Intel 用は GitHub Actions で作る
+npm run dist:store # Microsoft Store 用の appx を作る（release/。Windows で実行する）
 npm run release    # dist と同じものを作り、GitHub Releases に公開する（release:win・release:mac もある。GH_TOKEN が必要）
 ```
 
 VS Code のターミナルでは `ELECTRON_RUN_AS_NODE=1` が設定されていることがあります。`npm run dev` は自動で外しますが、`electron .` などを直接実行するときは外してください。
 
 macOS 版は Apple の Developer ID で署名・公証していません（アドホック署名）。そのため、ダウンロードした dmg から入れたアプリは、初回の起動を macOS が止めます。「システム設定」→「プライバシーとセキュリティ」の「このまま開く」で起動できます。また、アプリの中からの自動更新はできないので、macOS では更新の確認だけを行い、配布ページを開きます（`src/main/updater.ts`）。ただし Homebrew で入れたときは、アプリを閉じてから `brew upgrade --cask shiozaki-shota/tap/clausedown` を実行し、起動し直します（`src/main/brew.ts`）。インストールのスクリプト（`site/install.sh`）と Homebrew の cask（`packaging/homebrew/clausedown.rb`）は検疫属性を外すので、「このまま開く」は要りません。
+
+GitHub Actions でもビルドできます（`.github/workflows/release.yml`）。
+
+1. `package.json` の `version` を上げてコミットし、同じ版のタグ（`v0.13.0` など）を push します。
+2. mac（macOS）と Windows の実行環境で、それぞれネイティブモジュールからビルドします。mac は Apple シリコン用と Intel 用（x64）を 1 回で作ります。dmg・zip・exe・`.blockmap`・`latest.yml`・`latest-mac.yml` は、そのタグの下書きのリリースに上がります。
+3. Microsoft Store 用の appx は、実行結果の成果物（`msstore`）に残します。Partner Center の申請にアップロードしてください。
+4. 下書きにリリースノートを書いて公開します。
+
+「Run workflow」から手動で実行したときは、リリースには上げず、成果物だけを残します（試しのビルド用）。
 
 リリースを公開すると、`.github/workflows/distribute.yml` が winget-pkgs への PR と、Homebrew の tap（[SHIOZAKI-Shota/homebrew-tap](https://github.com/SHIOZAKI-Shota/homebrew-tap)）の更新を行います。トークン（public_repo）をシークレット `DISTRIBUTE_TOKEN` に登録しておきます。
 

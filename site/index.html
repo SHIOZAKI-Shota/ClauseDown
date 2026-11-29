@@ -1946,10 +1946,9 @@
                 gap: 16px;
             }
             .dl-card {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) auto;
-                align-items: center;
-                gap: 4px 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
                 padding: 20px 24px;
                 border: 1px solid var(--line);
                 border-radius: 6px;
@@ -1970,14 +1969,37 @@
                 font: 400 13px var(--sans);
                 color: var(--ink-3);
             }
-            .dl-card .btn {
-                grid-column: 2;
-                grid-row: 1 / 3;
+            .dl-opts {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+            .dl-opt {
+                display: grid;
+                grid-template-columns: 300px minmax(0, 1fr);
+                align-items: center;
+                gap: 16px;
+            }
+            .dl-opt .btn {
+                justify-content: center;
+                white-space: nowrap;
+            }
+            .btn.sub {
+                background: transparent;
+                color: var(--ai);
+            }
+            .btn.sub:hover {
+                background: var(--ai-wash);
+            }
+            .dl-desc {
+                font-size: 13px;
+                color: var(--ink-2);
             }
             .store-badge {
-                grid-column: 2;
-                justify-self: end;
-                margin-top: 8px;
+                justify-self: start;
                 line-height: 0;
             }
             .store-badge img {
@@ -1996,18 +2018,11 @@
             }
             @media (max-width: 640px) {
                 .dl-card {
-                    grid-template-columns: minmax(0, 1fr);
                     padding: 20px 16px;
                 }
-                .dl-card .btn {
-                    grid-column: 1;
-                    grid-row: auto;
-                    justify-content: center;
-                    margin-top: 12px;
-                }
-                .store-badge {
-                    grid-column: 1;
-                    justify-self: center;
+                .dl-opt {
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 4px;
                 }
                 .dl-card .cmds li {
                     grid-template-columns: minmax(0, 1fr);
@@ -3079,7 +3094,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                     <p class="intro" data-i18n="features.intro">項や機能にマウスを重ねると表示を切り替えます。マウスが離れている間は、順に次の機能を表示します。右端のアイコンで、操作マニュアルの該当箇所を表示します。</p>
                     <ol class="menu features" id="feature-list">
                         <li class="on">
-                            <button type="button"><span class="no">第一項</span><span class="t" data-i18n="f1.t">条文の作成</span><span class="n" data-i18n="f1.n">9 機能</span></button><a class="go" href="docs/writing/" aria-label="第一項 条文の作成の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a><span class="bar" aria-hidden="true"></span>
+                            <button type="button"><span class="no">第一項</span><span class="t" data-i18n="f1.t">条文の作成</span><span class="n" data-i18n="f1.n">10 機能</span></button><a class="go" href="docs/writing/" aria-label="第一項 条文の作成の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a><span class="bar" aria-hidden="true"></span>
                         </li>
                         <li>
                             <button type="button"><span class="no">第二項</span><span class="t" data-i18n="f2.t">版と改定案</span><span class="n" data-i18n="f2.n">6 機能</span></button><a class="go" href="docs/versions/" aria-label="第二項 版と改定案の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a><span class="bar" aria-hidden="true"></span>
@@ -3094,7 +3109,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                             <button type="button"><span class="no">第五項</span><span class="t" data-i18n="f5.t">書き出し・取り込み・AI</span><span class="n" data-i18n="f5.n">6 機能</span></button><a class="go" href="docs/ai/" aria-label="第五項 書き出し・取り込み・AIの操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a><span class="bar" aria-hidden="true"></span>
                         </li>
                         <li>
-                            <button type="button"><span class="no">第六項</span><span class="t" data-i18n="f6.t">電子署名</span><span class="n" data-i18n="f6.n">6 機能</span></button><a class="go" href="docs/signatures/" aria-label="第六項 電子署名の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a><span class="bar" aria-hidden="true"></span>
+                            <button type="button"><span class="no">第六項</span><span class="t" data-i18n="f6.t">電子署名</span><span class="n" data-i18n="f6.n">7 機能</span></button><a class="go" href="docs/signatures/" aria-label="第六項 電子署名の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a><span class="bar" aria-hidden="true"></span>
                         </li>
                     </ol>
                     </div>
@@ -3110,6 +3125,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                                 <li data-img="docs/manual/images/editor-backref.png" data-fit="fit"><span class="dt" data-i18n-html="fd3"><b>参照元</b><span class="ds">その条を参照している条を、条見出しの横に表示</span></span><a class="go" href="docs/writing/#条参照ほかの条を番号で指す" aria-label="参照元の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/editor-trail.png" data-fit="fit"><span class="dt" data-i18n-html="fd4"><b>条の沿革</b><span class="ds">その条を制定・改正した施行版を、編集画面に表示</span></span><a class="go" href="docs/writing/#条の沿革" aria-label="条の沿革の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/editor-config.png"><span class="dt" data-i18n-html="fd5"><b>番号の書式</b><span class="ds">法令式・契約書式、漢数字・算用数字などを選択</span></span><a class="go" href="docs/writing/#書式設定章や項の番号の付け方を変える" aria-label="番号の書式の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
+                                <li data-img="docs/manual/images/cover-toc.png"><span class="dt" data-i18n-html="fd40"><b>表紙・目次</b><span class="ds">表紙と、ページ番号付きの目次を PDF・Word に</span></span><a class="go" href="docs/writing/#表紙と目次を付ける" aria-label="表紙・目次の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/editor-proofread.png" data-fit="fit"><span class="dt" data-i18n-html="fd6"><b>校正</b><span class="ds">同じ助詞の連続、ら抜き言葉、法令の用字・送り仮名</span></span><a class="go" href="docs/writing/#校閲" aria-label="校正の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/editor-definitions.png" data-fit="fit"><span class="dt" data-i18n-html="fd7"><b>定義語のチェック</b><span class="ds">二重の定義、定義前の使用、未使用の定義を指摘</span></span><a class="go" href="docs/writing/#定義語のチェック" aria-label="定義語のチェックの操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/editor-math.png" data-fit="fit"><span class="dt" data-i18n-html="fd8"><b>表・数式・画像</b><span class="ds">表のセルの結合、LaTeX の数式、画像の挿入</span></span><a class="go" href="docs/writing/#数式を書く" aria-label="表・数式・画像の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
@@ -3183,6 +3199,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                                 <li data-img="docs/manual/images/setup-signature-pdf.png"><span class="dt" data-i18n-html="fd36"><b>PDF の電子署名</b><span class="ds">個人用・法人用の証明書を使い分け。認定タイムスタンプにも対応</span></span><a class="go" href="docs/signatures/#pdf-に電子署名を付与する" aria-label="PDF の電子署名の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/setup-signature-pdf.png"><span class="dt" data-i18n-html="fd37"><b>マイナンバーカード</b><span class="ds">署名用電子証明書で PDF に署名。専用ソフトは不要</span></span><a class="go" href="docs/signatures/#マイナンバーカードで署名する" aria-label="マイナンバーカードの操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/received-modal.png"><span class="dt" data-i18n-html="fd38"><b>署名済み PDF の受領</b><span class="ds">返送された署名済み PDF を、納品の記録とともに保存</span></span><a class="go" href="docs/signatures/#返送された署名済み-pdf-を保存する" aria-label="署名済み PDF の受領の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
+                                <li data-img="docs/manual/images/cdsign-export.png"><span class="dt" data-i18n-html="fd41"><b>Markdown のまま署名（試験中）</b><span class="ds">md-signature で連署を集め、署名欄に描画</span></span><a class="go" href="docs/experimental/#markdown-のまま署名をもらうcdsign" aria-label="Markdown のまま署名（試験中）の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 <li data-img="docs/manual/images/seal-modal.png"><span class="dt" data-i18n-html="fd39"><b>印影・署名</b><span class="ds">丸印の作成、手書きの署名、画像の読み込み</span></span><a class="go" href="docs/signatures/#印影署名の画像を挿入する" aria-label="印影・署名の操作マニュアルを開く" title="操作マニュアルを開く"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg></a></li>
                                 </ul>
                             </figcaption>
@@ -3199,12 +3216,12 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                     <p class="intro" data-i18n="get.intro">無料で利用可能です。MIT ライセンスで、ソースコードを GitHub で公開しています。</p>
                     <div class="install">
                         <h3 data-i18n="get.install">インストール</h3>
-                        <p class="install-note" data-i18n="get.note">コード署名がないため、ダウンロードしたファイルからインストールすると、初回のみ OS が警告を表示します。右のコマンドでインストールした場合は表示されません。</p>
+                        <p class="install-note" data-i18n="get.note">コード署名がないため、ダウンロードしたファイルからインストールすると、初回のみ OS が警告を表示します。Microsoft Store か、右のコマンドでインストールした場合は表示されません。</p>
                         <div class="os">
                             <h4>Windows</h4>
                             <ol data-i18n-html="get.win">
-                                <li>「ClauseDown-Setup-（版）.exe」を開きます。</li>
-                                <li>「PC が保護されました」と表示された場合は、「詳細情報」→「実行」を押します。</li>
+                                <li>Microsoft Store から入れる場合は、「入手」を押すだけで完了します。</li>
+                                <li>インストーラーの場合は「ClauseDown-Setup-（版）.exe」を開きます。「PC が保護されました」と表示された場合は、「詳細情報」→「実行」を押します。</li>
                                 <li>インストール先を選択して完了します。</li>
                             </ol>
                         </div>
@@ -3222,9 +3239,16 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                     <div class="dl-cards">
                         <div class="dl-card" data-os="win">
                             <h3>Windows<span data-i18n="get.bit">64 ビット</span></h3>
-                            <p class="dl-file" data-file="win" data-i18n="get.winFile">ClauseDown-Setup-（版）.exe</p>
-                            <a class="btn" data-get="win" href="https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest" target="_blank" rel="noreferrer noopener" data-i18n="get.winBtn">Windows 版をダウンロード</a>
-                            <a class="store-badge" href="https://apps.microsoft.com/detail/9p69043hf184" target="_blank" rel="noreferrer noopener" aria-label="Microsoft Store から ClauseDown を取得する" data-i18n-attr="aria-label:get.store"><img class="ja on-light" src="images/store/ja-dark.svg" width="161" height="44" alt="" loading="lazy" /><img class="ja on-dark" src="images/store/ja-light.svg" width="161" height="44" alt="" loading="lazy" /><img class="en on-light" src="images/store/en-dark.svg" width="161" height="44" alt="" loading="lazy" /><img class="en on-dark" src="images/store/en-light.svg" width="161" height="44" alt="" loading="lazy" /></a>
+                            <ul class="dl-opts">
+                                <li class="dl-opt">
+                                    <a class="store-badge" href="https://apps.microsoft.com/detail/9p69043hf184" target="_blank" rel="noreferrer noopener" aria-label="Microsoft Store から ClauseDown を取得する" data-i18n-attr="aria-label:get.store"><img class="ja on-light" src="images/store/ja-dark.svg" width="161" height="44" alt="" loading="lazy" /><img class="ja on-dark" src="images/store/ja-light.svg" width="161" height="44" alt="" loading="lazy" /><img class="en on-light" src="images/store/en-dark.svg" width="161" height="44" alt="" loading="lazy" /><img class="en on-dark" src="images/store/en-light.svg" width="161" height="44" alt="" loading="lazy" /></a>
+                                    <span class="dl-desc" data-i18n="get.storeDesc">おすすめ。警告が出ず、更新も Store が行います</span>
+                                </li>
+                                <li class="dl-opt">
+                                    <a class="btn sub" data-get="win" href="https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest" target="_blank" rel="noreferrer noopener" data-i18n="get.winBtn">インストーラーをダウンロード</a>
+                                    <span class="dl-file" data-file="win" data-i18n="get.winFile">ClauseDown-Setup-（版）.exe</span>
+                                </li>
+                            </ul>
                             <ul class="cmds">
                                 <li><span class="cl">PowerShell</span><span class="cc"><code>irm https://clausedown.app/install.ps1 | iex</code><button class="copy" type="button" aria-label="コマンドをコピー" title="コピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></button></span></li>
                                 <li class="soon"><span class="cl">winget</span><span class="cc"><code>winget install ShiozakiShota.ClauseDown</code><button class="copy" type="button" aria-label="コマンドをコピー" title="コピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></button></span></li>
@@ -3232,9 +3256,17 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                             </ul>
                         </div>
                         <div class="dl-card" data-os="mac">
-                            <h3>macOS<span data-i18n="get.silicon">Apple シリコン</span></h3>
-                            <p class="dl-file" data-file="mac" data-i18n="get.macFile">ClauseDown-（版）-arm64.dmg</p>
-                            <a class="btn" data-get="mac" href="https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest" target="_blank" rel="noreferrer noopener" data-i18n="get.macBtn">macOS 版をダウンロード</a>
+                            <h3>macOS<span data-i18n="get.silicon">Apple シリコン・Intel</span></h3>
+                            <ul class="dl-opts">
+                                <li class="dl-opt">
+                                    <a class="btn" data-get="mac" href="https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest" target="_blank" rel="noreferrer noopener" data-i18n="get.macBtn">Apple シリコン用をダウンロード</a>
+                                    <span class="dl-file" data-file="mac" data-i18n="get.macFile">ClauseDown-（版）-arm64.dmg</span>
+                                </li>
+                                <li class="dl-opt">
+                                    <a class="btn sub" data-get="mac-intel" href="https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest" target="_blank" rel="noreferrer noopener" data-i18n="get.intel">Intel 用をダウンロード</a>
+                                    <span class="dl-file" data-file="mac-intel" data-i18n="get.intelFile">ClauseDown-（版）-x64.dmg</span>
+                                </li>
+                            </ul>
                             <ul class="cmds">
                                 <li><span class="cl" data-i18n="get.terminal">ターミナル</span><span class="cc"><code>curl -fsSL https://clausedown.app/install.sh | sh</code><button class="copy" type="button" aria-label="コマンドをコピー" title="コピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></button></span></li>
                                 <li><span class="cl">Homebrew</span><span class="cc"><code>brew install --cask shiozaki-shota/tap/clausedown</code><button class="copy" type="button" aria-label="コマンドをコピー" title="コピー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></button></span></li>
@@ -3276,7 +3308,15 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                         </details>
                         <details>
                             <summary data-i18n="faq.q6">Intel の Mac で使用可能ですか？</summary>
-                            <p data-i18n="faq.a6">現在は Apple シリコンの Mac 用の版のみを配布しています。</p>
+                            <p data-i18n="faq.a6">使用可能です。ダウンロードの欄の「Intel 用をダウンロード」から入れてください。ターミナル・Homebrew のコマンドは、Mac に合った版を自動で選びます。</p>
+                        </details>
+                        <details>
+                            <summary data-i18n="faq.q7">Windows で「PC が保護されました」と表示されます</summary>
+                            <p data-i18n="faq.a7">コード署名がないためです。「詳細情報」→「実行」で起動できます。Microsoft Store から入れると表示されず、更新も Store が行います。</p>
+                        </details>
+                        <details>
+                            <summary data-i18n="faq.q8">相手が ClauseDown を持っていなくても、署名をもらえますか？</summary>
+                            <p data-i18n="faq.a8">もらえます。PDF の電子署名なら、相手は PDF に署名できるソフトで署名します。Markdown のまま署名をもらう機能（試験中）では、相手はブラウザーの ClauseDown Sign（準備中）か、md-signature に対応した道具で連署します。</p>
                         </details>
                     </div>
                     </div>
@@ -3716,12 +3756,12 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                 'f4.t': 'Sharing and issues',
                 'f5.t': 'Export, import and AI',
                 'f6.t': 'Digital signatures',
-                'f1.n': '9 features',
+                'f1.n': '10 features',
                 'f2.n': '6 features',
                 'f3.n': '6 features',
                 'f4.n': '6 features',
                 'f5.n': '6 features',
-                'f6.n': '6 features',
+                'f6.n': '7 features',
                 'f1.h': '5.1 Writing articles',
                 'f2.h': '5.2 Versions and drafts',
                 'f3.h': '5.3 Effective dates, due dates and delivery',
@@ -3773,20 +3813,25 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                 fd37: fd('My Number Card', 'Sign PDFs with the card\'s signing certificate; no extra software needed'),
                 fd38: fd('Receiving signed PDFs', 'Save the signed PDF the other party returns with the delivery record'),
                 fd39: fd('Seals and signatures', 'Make a round seal, draw a signature or import an image'),
+                fd40: fd('Cover page and table of contents', 'Add a cover page and a table of contents with page numbers to PDF and Word'),
+                fd41: fd('Signatures on Markdown (experimental)', 'Collect co-signatures with md-signature and show them in a signature table'),
 
                 'get.h2': ch(6, 'Download'),
                 'get.intro': 'ClauseDown is free. The source code is published on GitHub under the MIT License.',
                 'get.install': 'Installing',
-                'get.note': 'The app is not code-signed, so the first time you open a downloaded installer your operating system shows a warning. Installing with the commands on the right avoids it.',
-                'get.win': points('Open "ClauseDown-Setup-(version).exe".', 'If "Windows protected your PC" appears, click "More info", then "Run anyway".', 'Choose where to install it and finish.'),
+                'get.note': 'The app is not code-signed, so the first time you open a downloaded installer your operating system shows a warning. Installing from Microsoft Store or with the commands on the right avoids it.',
+                'get.win': points('From Microsoft Store, just click "Get".', 'For the installer, open "ClauseDown-Setup-(version).exe". If "Windows protected your PC" appears, click "More info", then "Run anyway".', 'Choose where to install it and finish.'),
                 'get.mac': points('Open the dmg and drag ClauseDown to Applications.', 'If macOS says the app cannot be opened, go to System Settings, Privacy &amp; Security, and click "Open Anyway".'),
                 'get.links': `<a data-changelog href="https://github.com/SHIOZAKI-Shota/ClauseDown/releases/latest" ${ext}>What's new in the latest version</a>&emsp;<a href="docs/en/">User manual</a>&emsp;<a href="https://github.com/SHIOZAKI-Shota/ClauseDown/issues" ${ext}>Questions and bug reports</a>`,
                 'get.bit': '64-bit',
-                'get.silicon': 'Apple silicon',
+                'get.silicon': 'Apple silicon, Intel',
                 'get.winFile': 'ClauseDown-Setup-(version).exe',
                 'get.macFile': 'ClauseDown-(version)-arm64.dmg',
-                'get.winBtn': 'Download for Windows',
-                'get.macBtn': 'Download for macOS',
+                'get.winBtn': 'Download the installer',
+                'get.macBtn': 'Download for Apple silicon',
+                'get.intel': 'Download for Intel',
+                'get.intelFile': 'ClauseDown-(version)-x64.dmg',
+                'get.storeDesc': 'Recommended. No warning, and Microsoft Store keeps it up to date',
                 'get.terminal': 'Terminal',
                 'get.store': 'Get ClauseDown from Microsoft Store',
 
@@ -3803,7 +3848,11 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                 'faq.q5': 'Does it cost anything?',
                 'faq.a5': 'No. It is open-source software released under the MIT License.',
                 'faq.q6': 'Does it run on Intel Macs?',
-                'faq.a6': 'At the moment only a build for Macs with Apple silicon is available.',
+                'faq.a6': 'Yes. Download it with "Download for Intel" in the download section. The Terminal and Homebrew commands pick the right build for your Mac automatically.',
+                'faq.q7': 'Windows says "Windows protected your PC"',
+                'faq.a7': 'This is because the app is not code-signed. Click "More info", then "Run anyway". Installing from Microsoft Store avoids the warning, and the Store keeps the app up to date.',
+                'faq.q8': 'Can I get a signature from someone who does not use ClauseDown?',
+                'faq.a8': 'Yes. With PDF digital signatures, the other party signs with any software that can sign PDFs. With signatures on Markdown (experimental), they co-sign in their browser with ClauseDown Sign (coming soon) or with a tool that supports md-signature.',
 
                 'footer.h': 'Supplementary Provisions',
                 'footer.manual': 'Docs',
@@ -3846,7 +3895,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                     ],
                     osLabel: { win: 'Windows 版', mac: 'macOS 版' },
                     dlMain: (os, tag) => `${os}をダウンロード${tag ? `（${tag}）` : ''}`,
-                    dlAlt: (os) => (os === 'win' ? 'macOS（Apple シリコン）版はこちら' : 'Windows 版はこちら'),
+                    dlAlt: (os) => (os === 'win' ? 'macOS 版はこちら' : 'Windows 版はこちら'),
                     fileSize: (name, mb) => `${name}（${mb} MB）`,
                     released: (tag, d) => `最新版 ${tag}（${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日公開）`,
                     changelog: (tag) => `${tag} の変更点`,
@@ -3876,7 +3925,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                     ],
                     osLabel: { win: 'Windows', mac: 'macOS' },
                     dlMain: (os, tag) => `Download for ${os}${tag ? ` (${tag})` : ''}`,
-                    dlAlt: (os) => (os === 'win' ? 'Get the macOS (Apple silicon) version' : 'Get the Windows version'),
+                    dlAlt: (os) => (os === 'win' ? 'Get the macOS version' : 'Get the Windows version'),
                     fileSize: (name, mb) => `${name} (${mb} MB)`,
                     released: (tag, d) => `Latest version ${tag}, released ${d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}`,
                     changelog: (tag) => `What's new in ${tag}`,
@@ -3884,6 +3933,8 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
             }
             const S = () => STR[LANG]
             const DOCS_EN = {
+                'docs/writing/#表紙と目次を付ける': 'docs/en/writing/#cover-page-and-table-of-contents',
+                'docs/experimental/#markdown-のまま署名をもらうcdsign': 'docs/en/experimental/#getting-signatures-on-markdown-cdsign',
                 'docs/ai/': 'docs/en/ai/',
                 'docs/ai/#claude-desktopclaude-code-から使う': 'docs/en/ai/#using-claude-desktop-or-claude-code',
                 'docs/comparison/': 'docs/en/comparison/',
@@ -4439,14 +4490,15 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                 lastDownloads = [assets, rel]
                 for (const a of document.querySelectorAll('[data-dl="main"]')) if (myOs) a.textContent = S().dlMain(S().osLabel[myOs], rel?.tag_name)
                 for (const a of document.querySelectorAll('[data-dl="alt"]')) if (myOs) a.textContent = S().dlAlt(myOs)
-                for (const os of ['win', 'mac']) {
+                for (const os of ['win', 'mac', 'mac-intel']) {
                     const f = assets[os]
                     if (!f) continue
                     const a = document.querySelector(`[data-get="${os}"]`)
                     a.href = f.browser_download_url
                     a.removeAttribute('target')
                     a.removeAttribute('rel')
-                    document.querySelector(`[data-file="${os}"]`).textContent = S().fileSize(f.name, Math.round(f.size / 1048576))
+                    const file = document.querySelector(`[data-file="${os}"]`)
+                    if (file) file.textContent = S().fileSize(f.name, Math.round(f.size / 1048576))
                 }
                 if (!rel) return
                 const d = new Date(rel.published_at)
@@ -4465,7 +4517,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                 .then((rel) => {
                     if (!rel) return
                     const find = (re) => rel.assets?.find((x) => re.test(x.name))
-                    setDownloads({ win: find(/^ClauseDown-Setup-[\d.]+\.exe$/), mac: find(/-arm64\.dmg$/) }, rel)
+                    setDownloads({ win: find(/^ClauseDown-Setup-[\d.]+\.exe$/), mac: find(/-arm64\.dmg$/), 'mac-intel': find(/-x64\.dmg$/) }, rel)
                 })
                 .catch(() => {})
             const copied = document.querySelector('.copied')

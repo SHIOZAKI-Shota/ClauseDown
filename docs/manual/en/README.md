@@ -139,8 +139,8 @@ Download the app from the [official website](https://clausedown.app/#get), or in
 | Windows | Microsoft Store | [Get ClauseDown from Microsoft Store](https://apps.microsoft.com/detail/9p69043hf184) |
 | Windows | PowerShell | `irm https://clausedown.app/install.ps1 \| iex` |
 | Windows | winget | `winget install ShiozakiShota.ClauseDown` |
-| macOS (Apple silicon) | Terminal | `curl -fsSL https://clausedown.app/install.sh \| sh` |
-| macOS (Apple silicon) | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
+| macOS (Apple silicon, Intel) | Terminal | `curl -fsSL https://clausedown.app/install.sh \| sh` |
+| macOS (Apple silicon, Intel) | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
 - On Windows, you can also use the same curl command as macOS in Git Bash.
 - If you install from a downloaded file, the OS shows a warning the first time because the app is not signed. On Windows, click "More info" and then "Run anyway". On macOS, open "System Settings" → "Privacy & Security" and click "Open Anyway". No warning appears when you install from Microsoft Store or with a command.

@@ -38,20 +38,26 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   version="${TAG#v}"
-                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "ClauseDown-${version}-arm64.dmg" --dir dl
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "ClauseDown-${version}-*.dmg" --dir dl
                   echo "version=$version" >> "$GITHUB_OUTPUT"
-                  echo "sha256=$(sha256sum "dl/ClauseDown-${version}-arm64.dmg" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+                  for arch in arm64 x64; do
+                      file="dl/ClauseDown-${version}-${arch}.dmg"
+                      [ -f "$file" ] || { echo "${file##*/} がリリースにありません"; exit 1; }
+                      echo "${arch}=$(sha256sum "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+                  done
 
             - name: tap の cask を更新する
               env:
                   TOKEN: ${{ secrets.DISTRIBUTE_TOKEN }}
                   VERSION: ${{ steps.dmg.outputs.version }}
-                  SHA256: ${{ steps.dmg.outputs.sha256 }}
+                  SHA_ARM: ${{ steps.dmg.outputs.arm64 }}
+                  SHA_INTEL: ${{ steps.dmg.outputs.x64 }}
               run: |
                   git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/SHIOZAKI-Shota/homebrew-tap.git" tap
                   mkdir -p tap/Casks
                   sed -e "s/^  version \".*\"/  version \"${VERSION}\"/" \
-                      -e "s/^  sha256 \".*\"/  sha256 \"${SHA256}\"/" \
+                      -e "s/^  sha256 arm:   \".*\",/  sha256 arm:   \"${SHA_ARM}\",/" \
+                      -e "s/^         intel: \".*\"/         intel: \"${SHA_INTEL}\"/" \
                       packaging/homebrew/clausedown.rb > tap/Casks/clausedown.rb
                   cd tap
                   git config user.name "github-actions[bot]"

@@ -15,8 +15,12 @@ asset_url() {
 }
 
 install_mac() {
-    [ "$(uname -m)" = "arm64" ] || fail "Intel Mac 版はありません。Apple シリコンの Mac で実行してください。"
-    url=$(asset_url '-arm64-mac\.zip$') || true
+    case "$(uname -m)" in
+    arm64) arch=arm64 ;;
+    x86_64) [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ] && arch=arm64 || arch=x64 ;;
+    *) fail "この Mac の CPU（$(uname -m)）用の版はありません。" ;;
+    esac
+    url=$(asset_url "-${arch}-mac\\.zip\$") || true
     [ -n "$url" ] || fail "最新版の macOS 版が見つかりませんでした。"
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT

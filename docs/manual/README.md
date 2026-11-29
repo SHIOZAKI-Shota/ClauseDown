@@ -134,8 +134,8 @@ ClauseDown は内部で Git という版管理の仕組みを使っています�
 | Windows | Microsoft Store | [Microsoft Store から ClauseDown を取得する](https://apps.microsoft.com/detail/9p69043hf184) |
 | Windows | PowerShell | `irm https://clausedown.app/install.ps1 \| iex` |
 | Windows | winget | `winget install ShiozakiShota.ClauseDown` |
-| macOS（Apple シリコン） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
-| macOS（Apple シリコン） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
+| macOS（Apple シリコン・Intel） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
+| macOS（Apple シリコン・Intel） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
 - Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。
 - ダウンロードしたファイルから入れると、署名がないため初回だけ OS の警告が出ます。Windows では「詳細情報」→「実行」、macOS では「システム設定」→「プライバシーとセキュリティ」の「このまま開く」を押します。Microsoft Store かコマンドで入れたときは警告は出ません。
