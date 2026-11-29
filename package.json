@@ -179,6 +179,7 @@
 			"icon": "build/icon.png"
 		},
 		"nsis": {
+			"artifactName": "${productName}-Setup-${version}.${ext}",
 			"oneClick": false,
 			"allowToChangeInstallationDirectory": true
 		},
@@ -207,14 +208,14 @@
 					"from": "native/myna",
 					"to": "native/myna",
 					"filter": [
-						"clausedown-myna.darwin-*.node"
+						"clausedown-myna.darwin-${arch}.node"
 					]
 				},
 				{
 					"from": "native/keychip",
 					"to": "native/keychip",
 					"filter": [
-						"clausedown-keychip.darwin-*.node"
+						"clausedown-keychip.darwin-${arch}.node"
 					]
 				}
 			],
