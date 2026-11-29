@@ -184,6 +184,9 @@ export const mdsig: Messages['mdsig'] = {
 		reason: 'reason',
 		reasonDesc: 'The reason of the signature block (free text)',
 		tsa: 'Add a timestamp',
+		fetchLists: 'Fetch revocation lists and rosters',
+		fetchListsDesc:
+			'Fetches the revocation lists (revocation_url) and rosters (member_of) named in signature blocks to check them. The server at that URL learns when you verified and your IP address. When off, revocation is shown as not checked and roster requirements become undetermined (SPEC 9.8)',
 		tsaDesc:
 			'Gets a timestamp from the time-stamping authority chosen for PDF signatures and appends a tsa block after the signature block (SPEC 4.6). Authorities that need an ID and password are not supported',
 		pages: 'Signing pages',
@@ -264,7 +267,7 @@ export const mdsig: Messages['mdsig'] = {
 		done: (path: string) => `Exported the signature request: ${path}`,
 		message: 'Copy a message for the other party',
 		messageText: (title: string, url: string) =>
-			`Please sign "${title}".\n\nOpen the attached .cdsign file on the page below, review it and sign. The file never leaves your browser.\n${url}\n\nPlease send back the signed file (_signed.cdsign).`,
+			`Please sign "${title}".\n\nOpen the attached .cdsign file on the page below, review it and sign. The file never leaves your browser.\n${url}\n\nYou can also sign with another tool that supports md-signature (https://mdsig.dev/), such as the mdsig command. In that case, review the file and add your co-signature to the end of it.\n\nPlease send back the signed file.`,
 		suffix: '_signature-request',
 		filter: 'ClauseDown signature request',
 	},

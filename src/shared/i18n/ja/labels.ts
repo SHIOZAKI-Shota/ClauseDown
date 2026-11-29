@@ -95,7 +95,7 @@ export const labels = {
 				'設定の「GitHub/GitLab」でログインした GitHub アカウントで使用します。無料枠があり、回数に制限があります。文書の内容は GitHub（Microsoft）に送られます。',
 		},
 	},
-	lmStudioLocal: 'LM Studio（ローカル）',
+	lmStudioLocal: 'LM Studio（この PC）',
 	openaiCompatible: 'OpenAI 互換',
 	ics: {
 		wholeRepo: 'リポジトリ全体',

@@ -180,6 +180,9 @@ export const mdsig = {
 		reason: 'reason',
 		reasonDesc: '署名ブロックの reason（自由記述）',
 		tsa: 'タイムスタンプを付ける',
+		fetchLists: '撤回リスト・名簿を取得する',
+		fetchListsDesc:
+			'署名ブロックに書かれた撤回リスト（revocation_url）と名簿（member_of）を取得して確かめます。取得すると、その URL のサーバーに、検証した時刻と IP アドレスが伝わります。オフにすると、撤回は「未検査」、名簿の要件は undetermined になります（SPEC 9.8）',
 		tsaDesc:
 			'PDF の署名で選んだ時刻認証局から時刻証明を取得し、署名ブロックの後ろに tsa ブロックを追記します（SPEC 4.6）。ID・パスワードが必要な時刻認証局には対応していません',
 		pages: '署名ページ',
@@ -259,7 +262,7 @@ export const mdsig = {
 		done: (path: string) => `署名依頼を書き出しました：${path}`,
 		message: '相手に送る文面をコピー',
 		messageText: (title: string, url: string) =>
-			`「${title}」の署名をお願いします。\n\n添付の .cdsign ファイルを、次のページで開いて内容を確認し、署名してください。ファイルはブラウザーの外へは送られません。\n${url}\n\n署名したファイル（_署名済み.cdsign）を返送してください。`,
+			`「${title}」の署名をお願いします。\n\n添付の .cdsign ファイルを、次のページで開いて内容を確認し、署名してください。ファイルはブラウザーの外へは送られません。\n${url}\n\nmd-signature（https://mdsig.dev/）に対応したほかの道具（mdsig コマンドなど）でも署名できます。その場合は、ファイルの内容を確認してから、ファイルの末尾に連署を追記してください。\n\n署名したファイルを返送してください。`,
 		suffix: '_署名依頼',
 		filter: 'ClauseDown 署名依頼',
 	},

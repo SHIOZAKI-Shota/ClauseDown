@@ -534,9 +534,9 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 		return sign.saveReceivedPdf(win, input)
 	},
 	exportAllowedSigners: (dir) => verify.exportAllowedSigners(win, dir),
-	verifyMd: async (dir, path, text) => {
+	verifyMd: async (dir, path, text, fresh) => {
 		git.assertDocPath(path)
-		return mdsig.verifyDocText(dir, path, String(text))
+		return mdsig.verifyDocText(dir, path, String(text), fresh === true)
 	},
 	trustMdKey: (signer, pubkey) => mdsig.trustMdKey(String(signer), String(pubkey)),
 	addMdKey: (input) => mdsig.addMdKey(input),

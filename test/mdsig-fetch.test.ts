@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateEd25519, MemoryTofuStore, signDocument, toBase64, verifyDocument } from '@mdsig/core'
-import { privateAddress, SYSTEM_DNS, systemTxt, verifierFetch } from '../src/main/mdsig-fetch'
+import { blockingFetch, cachedFetch, privateAddress, rosterBlocker, SYSTEM_DNS, systemTxt, verifierFetch } from '../src/main/mdsig-fetch'
+import { keySourceJa } from '../src/shared/mdsig-table'
 
 const err = (code: string) => Object.assign(new Error(code), { code })
 
@@ -74,5 +75,63 @@ describe('検証の通信', () => {
 		])
 			expect(privateAddress(ip)).toBe(true)
 		for (const ip of ['8.8.8.8', '172.32.0.1', '2001:4860:4860::8888']) expect(privateAddress(ip)).toBe(false)
+	})
+})
+
+describe('取得結果の記憶と取得の停止', () => {
+	it('同じ URL は 5 分間覚え、DNS の一時的な失敗は覚えない', async () => {
+		let t = 0
+		let calls = 0
+		const f = cachedFetch(
+			async () => {
+				calls++
+				return new Response('body')
+			},
+			() => t,
+		)
+		expect(await (await f('https://keys.mdsig.dev/a')).text()).toBe('body')
+		expect(await (await f('https://keys.mdsig.dev/a')).text()).toBe('body')
+		expect(calls).toBe(1)
+		t += 5 * 60 * 1000
+		await f('https://keys.mdsig.dev/a')
+		expect(calls).toBe(2)
+		f.clear()
+		await f('https://keys.mdsig.dev/a')
+		expect(calls).toBe(3)
+		let dnsCalls = 0
+		const dnsF = cachedFetch(async () => {
+			dnsCalls++
+			return systemTxt('x', () => Promise.reject(err('ESERVFAIL')))
+		})
+		await dnsF(`${SYSTEM_DNS}?name=x`)
+		await dnsF(`${SYSTEM_DNS}?name=x`)
+		expect(dnsCalls).toBe(2)
+	})
+
+	it('名簿の URL と DNS の名簿レコードだけを止める', async () => {
+		const us = await generateEd25519()
+		const text = (
+			await signDocument('# 契約書\n\n本文\n', {
+				signer: us.signer,
+				method: 'tofu',
+				signerId: 'a',
+				require: ['directory:*@shoji.example member_of=https://roster.shoji.example/members.md'],
+			})
+		).text
+		const blocked = rosterBlocker(text)
+		expect(blocked(new URL('https://roster.shoji.example/members.md'))).toBe(true)
+		expect(blocked(new URL(`${SYSTEM_DNS}?name=abc._member._mdsig.shoji.example`))).toBe(true)
+		expect(blocked(new URL('https://keys.mdsig.dev/v1/keys'))).toBe(false)
+		expect(blocked(new URL(`${SYSTEM_DNS}?name=_mdsig.shoji.example`))).toBe(false)
+		await expect(blockingFetch(async () => new Response(''), blocked)('https://roster.shoji.example/members.md')).rejects.toThrow()
+	})
+
+	it('署名欄の「身元の確認」を日本語にする', () => {
+		expect(keySourceJa('embedded pubkey')).toBe('署名ブロックの公開鍵')
+		expect(keySourceJa('DNS TXT 2026._mdsig.mihon.example')).toBe('DNS の TXT レコード 2026._mdsig.mihon.example')
+		expect(keySourceJa('key directory https://keys.mdsig.dev (trusted list)')).toBe('鍵ディレクトリ https://keys.mdsig.dev（既定の一覧）')
+		expect(keySourceJa('key directory https://dir.example (named by _mdsig.example.com)')).toBe(
+			'鍵ディレクトリ https://dir.example（_mdsig.example.com で指定）',
+		)
 	})
 })

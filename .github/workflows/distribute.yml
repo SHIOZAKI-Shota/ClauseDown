@@ -20,7 +20,20 @@ jobs:
         if: github.event_name == 'release'
         runs-on: ubuntu-latest
         steps:
+            - name: winget-pkgs に載っているかを確かめる
+              id: listed
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if gh api repos/microsoft/winget-pkgs/contents/manifests/s/ShiozakiShota/ClauseDown >/dev/null 2>&1; then
+                      echo "listed=true" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "::notice::ShiozakiShota.ClauseDown はまだ winget-pkgs に載っていないため、winget への配布を飛ばします"
+                      echo "listed=false" >> "$GITHUB_OUTPUT"
+                  fi
+
             - uses: vedantmgoyal9/winget-releaser@v2
+              if: steps.listed.outputs.listed == 'true'
               with:
                   identifier: ShiozakiShota.ClauseDown
                   installers-regex: 'ClauseDown-Setup-[\d.]+\.exe$'

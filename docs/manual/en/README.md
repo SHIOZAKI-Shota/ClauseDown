@@ -1549,6 +1549,7 @@ Register the keys to sign with on the **Markdown (experimental)** tab of **Digit
 | selector | `dns` only. Optional. With a selector, the TXT record at `<selector>._mdsig.<domain>` is used, so a new key can be published next to the old one |
 | role, reason | Defaults for `role` (such as author; one word of lowercase letters, digits, `.`, `_` and `-`) and `reason` in the signature block |
 | Add a timestamp | Gets a timestamp from the time-stamping authority chosen on the **PDF** tab and appends a `tsa` block after the signature block. Authorities that need an ID and password are not supported |
+| Fetch revocation lists and rosters | Fetches the revocation lists (`revocation_url`) and rosters (`member_of`) named in signature blocks to check them. On by default. The server at that URL learns when you verified and your IP address. When off, revocation is shown as not checked and roster requirements become `undetermined` |
 | Signing pages | Pages opened to sign with a passkey. You can add and remove `https://` URLs |
 
 Choose the method by how you want to show who you are.
@@ -1656,7 +1657,7 @@ When you open a document with signature blocks, a **Signatures** button appears 
 
 ![Signature verification](images/editor-signatures.png)
 
-The color and icon of the button show the verdict on the whole document. Having signature blocks alone never makes it "Verified".
+The color and icon of the button show the verdict on the whole document. Having signature blocks alone never makes it "Verified". Fetched public keys, DNS records, revocation lists and so on are kept for 5 minutes and are not fetched again on every edit. **Verify again** in the pane fetches them again.
 
 | Verdict | Meaning | What to do |
 |---|---|---|

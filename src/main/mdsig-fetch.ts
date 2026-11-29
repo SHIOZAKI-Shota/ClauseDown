@@ -1,6 +1,6 @@
 import { promises as dns } from 'node:dns'
 import { isIP } from 'node:net'
-import { publicHostFetch } from '@mdsig/core'
+import { parseDocument, parseRequire, publicHostFetch } from '@mdsig/core'
 
 export const SYSTEM_DNS = 'https://system-dns.invalid/dns-query'
 
@@ -15,7 +15,7 @@ export async function systemTxt(name: string, resolve: (n: string) => Promise<st
 		const code = (e as NodeJS.ErrnoException).code
 		if (code === 'ENOTFOUND') return json({ Status: 3 })
 		if (code === 'ENODATA') return json({ Status: 0, Answer: [] })
-		return json({ Status: 2 })
+		return new Response(JSON.stringify({ Status: 2 }), { headers: { 'Content-Type': 'application/dns-json', 'Cache-Control': 'no-store' } })
 	}
 }
 
@@ -50,10 +50,60 @@ export function publicAddressFetch(base: typeof fetch, lookup: Lookup = lookupAl
 	}
 }
 
-export function verifierFetch(base: typeof fetch, resolve?: (n: string) => Promise<string[][]>, lookup?: Lookup): typeof fetch {
+export function verifierFetch(base: typeof fetch, resolve?: (n: string) => Promise<string[][]>, lookup?: Lookup): CachedFetch {
 	const outside = publicHostFetch(publicAddressFetch(base, lookup))
-	return async (input, init) => {
+	return cachedFetch(async (input, init) => {
 		const url = new URL(input instanceof Request ? input.url : String(input))
 		return url.origin + url.pathname === SYSTEM_DNS ? systemTxt(url.searchParams.get('name') ?? '', resolve) : outside(input, init)
+	})
+}
+
+interface Cached {
+	at: number
+	status: number
+	headers: [string, string][]
+	body: ArrayBuffer
+}
+
+const CACHE_MS = 5 * 60 * 1000
+const CACHE_MAX = 200
+const CACHE_BODY_MAX = 2 * 1024 * 1024
+
+export type CachedFetch = typeof fetch & { clear: () => void }
+
+export function cachedFetch(base: typeof fetch, now: () => number = Date.now): CachedFetch {
+	const memo = new Map<string, Cached>()
+	const f = async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = input instanceof Request ? input.url : String(input)
+		const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+		if (method !== 'GET' || init?.body) return base(input, init)
+		const hit = memo.get(url)
+		if (hit && now() - hit.at < CACHE_MS) return new Response(hit.body.slice(0), { status: hit.status, headers: hit.headers })
+		const res = await base(input, init)
+		if (res.status >= 500 || /no-store/i.test(res.headers.get('cache-control') ?? '')) return res
+		const body = await res.arrayBuffer()
+		if (body.byteLength <= CACHE_BODY_MAX) {
+			memo.delete(url)
+			memo.set(url, { at: now(), status: res.status, headers: [...res.headers], body })
+			if (memo.size > CACHE_MAX) memo.delete(memo.keys().next().value!)
+		}
+		return new Response(body.slice(0), { status: res.status, headers: res.headers })
 	}
+	return Object.assign(f, { clear: () => memo.clear() })
+}
+
+export function blockingFetch(base: typeof fetch, blocked: (url: URL) => boolean): typeof fetch {
+	return async (input, init) => {
+		const url = new URL(input instanceof Request ? input.url : String(input))
+		if (blocked(url)) throw new TypeError(`not fetched: ${url.hostname}`)
+		return base(input, init)
+	}
+}
+
+export function rosterBlocker(text: string): (url: URL) => boolean {
+	const rosters = new Set<string>()
+	for (const b of parseDocument(text).chain)
+		if (b.fields.require)
+			for (const r of parseRequire(b.fields.require).requirements) if (r.attributes.member_of?.startsWith('https://')) rosters.add(r.attributes.member_of)
+	return (url) => rosters.has(url.href) || (url.origin + url.pathname === SYSTEM_DNS && (url.searchParams.get('name') ?? '').includes('._member._mdsig.'))
 }

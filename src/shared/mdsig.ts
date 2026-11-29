@@ -65,6 +65,7 @@ export interface MdSigningSettings {
 	role: string
 	reason: string
 	tsa: boolean
+	fetchLists: boolean
 	tofu: Record<string, string>
 	lastRequire: MdRequire
 }
@@ -76,6 +77,7 @@ export const DEFAULT_MD_SIGNING: MdSigningSettings = {
 	role: 'author',
 	reason: '',
 	tsa: false,
+	fetchLists: true,
 	tofu: {},
 	lastRequire: EMPTY_REQUIRE,
 }
@@ -209,6 +211,7 @@ export function cleanMdSigning(v: unknown): MdSigningSettings {
 		role: typeof s.role === 'string' && (s.role === '' || validRole(s.role)) ? s.role : DEFAULT_MD_SIGNING.role,
 		reason: str(s.reason).replace(/<!--|--!?>/g, ''),
 		tsa: typeof s.tsa === 'boolean' ? s.tsa : false,
+		fetchLists: typeof s.fetchLists === 'boolean' ? s.fetchLists : true,
 		tofu,
 		lastRequire: cleanRequire(s.lastRequire),
 	}
@@ -252,7 +255,7 @@ export interface CdsignCheck {
 	deliveryOid: boolean
 }
 
-export type MdSigningPatch = Partial<Pick<MdSigningSettings, 'defaultKey' | 'role' | 'reason' | 'tsa' | 'pages'>> & {
+export type MdSigningPatch = Partial<Pick<MdSigningSettings, 'defaultKey' | 'role' | 'reason' | 'tsa' | 'fetchLists' | 'pages'>> & {
 	repo?: { dir: string; key?: string }
 	key?: { id: string; displayName?: string }
 }

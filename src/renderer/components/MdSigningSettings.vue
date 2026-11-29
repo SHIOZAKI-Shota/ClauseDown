@@ -244,6 +244,9 @@ const repoKey = computed(() => (app.repoDir ? (props.md.repoKeys[app.repoDir] ??
 	<SettingRow :label="m.tsa" :description="m.tsaDesc">
 		<USwitch :model-value="md.tsa" @update:model-value="(v: boolean) => set({ tsa: v })" />
 	</SettingRow>
+	<SettingRow :label="m.fetchLists" :description="m.fetchListsDesc">
+		<USwitch :model-value="md.fetchLists" @update:model-value="(v: boolean) => set({ fetchLists: v })" />
+	</SettingRow>
 	<SettingRow :label="m.pages" :description="m.pagesDesc">
 		<div class="pages">
 			<div v-for="p in md.pages" :key="p" class="page">

@@ -887,7 +887,7 @@ const viewModes = computed(() => [
 					:busy="sigBusy"
 					@line="(n) => editor?.goToLine(n - 1)"
 					@trust="trustSignature"
-					@recheck="verifySignatures"
+					@recheck="verifySignatures(true)"
 					@close="sigOpen = false"
 				/>
 				<IssuePane

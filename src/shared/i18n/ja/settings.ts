@@ -152,7 +152,7 @@ export const settings = {
 		empty: 'リポジトリがありません。下の「リポジトリを追加する」から追加してください。',
 		addHeading: 'リポジトリを追加する',
 		addMethod: '追加方法',
-		modes: { new: '新しく作る（ローカル）', open: 'この PC にあるフォルダを開く', clone: 'GitHub・GitLab から取得' },
+		modes: { new: '新しく作る（この PC）', open: 'この PC にあるフォルダを開く', clone: 'GitHub・GitLab から取得' },
 		url: 'リポジトリの URL',
 		urlDesc: '例：https://github.com/組織名/リポジトリ名、https://gitlab.com/組織名/リポジトリ名',
 		urlPlaceholder: 'https://github.com/組織名/リポジトリ名',

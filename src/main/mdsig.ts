@@ -57,7 +57,7 @@ import { appKey } from './signing'
 import { changedPaths, lastChange, readAt, safeJoin } from './git'
 import { findDelivery, pickFile, saveReceived } from './receive'
 import { errText, safeFileName, shortId } from './util'
-import { SYSTEM_DNS, verifierFetch } from './mdsig-fetch'
+import { blockingFetch, rosterBlocker, SYSTEM_DNS, verifierFetch } from './mdsig-fetch'
 
 const rawFetch: typeof fetch = (input, init) => net.fetch(String(input instanceof Request ? input.url : input), init)
 const fetchFn = verifierFetch(rawFetch)
@@ -91,13 +91,15 @@ function resourceLoader(docDir?: string) {
 	}
 }
 
-export async function verifyMd(text: string, docDir?: string): Promise<MdVerifyReport> {
+export async function verifyMd(text: string, docDir?: string, o: { fresh?: boolean } = {}): Promise<MdVerifyReport> {
+	if (o.fresh) fetchFn.clear()
+	const { fetchLists } = await mdSettings()
 	const result = await verifyDocument(text, {
-		fetch: fetchFn,
+		fetch: fetchLists ? fetchFn : blockingFetch(fetchFn, rosterBlocker(text)),
 		dohEndpoints: [SYSTEM_DNS],
 		tofuStore,
 		confirmNewTofuKeys: true,
-		checkRevocation: true,
+		checkRevocation: fetchLists,
 		fetchResources: false,
 		loadResource: resourceLoader(docDir),
 	})
@@ -105,8 +107,8 @@ export async function verifyMd(text: string, docDir?: string): Promise<MdVerifyR
 	return { result, findings: scanBody(text), layout: l, locks: locks(l) }
 }
 
-export async function verifyDocText(dir: string, path: string, text: string): Promise<MdVerifyReport> {
-	return verifyMd(text, dirname(safeJoin(dir, path)))
+export async function verifyDocText(dir: string, path: string, text: string, fresh = false): Promise<MdVerifyReport> {
+	return verifyMd(text, dirname(safeJoin(dir, path)), { fresh })
 }
 
 export async function trustMdKey(signer: string, pubkey: string): Promise<void> {
@@ -212,6 +214,7 @@ export async function setMdSettings(patch: MdSigningPatch): Promise<void> {
 		}
 		if (patch.reason !== undefined) next.reason = patch.reason
 		if (patch.tsa !== undefined) next.tsa = patch.tsa
+		if (patch.fetchLists !== undefined) next.fetchLists = patch.fetchLists
 		if (patch.pages !== undefined) next.pages = patch.pages
 		if (patch.key) {
 			const { id, displayName } = patch.key

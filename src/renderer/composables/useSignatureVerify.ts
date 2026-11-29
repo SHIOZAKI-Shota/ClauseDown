@@ -44,7 +44,7 @@ export function useSignatureVerify(o: { doc: Ref<LegalDoc>; source: Ref<string>;
 	const sigCount = computed(() => o.doc.value.signatures?.count ?? 0)
 	const sigFull = computed(() => cdsign.value && !!o.doc.value.signatures && locks(layout(o.source.value)).kind === 'full')
 	let seq = 0
-	async function verifySignatures() {
+	async function verifySignatures(fresh = false) {
 		const n = ++seq
 		if (!cdsign.value || !app.repoDir || !o.doc.value.signatures) {
 			sigReport.value = null
@@ -53,7 +53,7 @@ export function useSignatureVerify(o: { doc: Ref<LegalDoc>; source: Ref<string>;
 		}
 		sigBusy.value = true
 		try {
-			const r = await window.api.verifyMd(app.repoDir, o.path, o.source.value)
+			const r = await window.api.verifyMd(app.repoDir, o.path, o.source.value, fresh)
 			if (n === seq) sigReport.value = r
 		} catch (e) {
 			if (n === seq) app.notify(ipcError(e), true)

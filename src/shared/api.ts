@@ -466,7 +466,7 @@ export interface Api {
 	pickReceivedPdf(): Promise<ReceivedPdf | null>
 	saveReceivedPdf(input: ReceivedPdfInput): Promise<string | null>
 	exportAllowedSigners(dir: string): Promise<string | null>
-	verifyMd(dir: string, path: string, text: string): Promise<MdVerifyReport>
+	verifyMd(dir: string, path: string, text: string, fresh?: boolean): Promise<MdVerifyReport>
 	trustMdKey(signer: string, pubkey: string): Promise<void>
 	addMdKey(input: AddMdKeyInput): Promise<MdKeyEntry>
 	removeMdKey(id: string): Promise<void>

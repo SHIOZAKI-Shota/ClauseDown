@@ -2,7 +2,7 @@ export const sync = {
 	status: {
 		remote: 'リモート',
 		remoteWith: (text: string) => `リモート・${text}`,
-		local: 'ローカル',
+		local: 'この PC だけ',
 		localTitle: 'リモートがなく、この PC だけで管理しています',
 		unknown: '未確認',
 		unknownTitle: 'まだ同期していません',
