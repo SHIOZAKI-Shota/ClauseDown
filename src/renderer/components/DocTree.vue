@@ -82,11 +82,11 @@ const menu = computed<ContextMenuItem[][]>(() => {
 	color: var(--ui-text-muted);
 	padding-left: 4px;
 	border-radius: 6px;
-}
 
-.head.drop {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
-	outline: 1px dashed var(--ui-color-primary-500);
+	&.drop {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
+		outline: 1px dashed var(--ui-color-primary-500);
+	}
 }
 
 .empty {

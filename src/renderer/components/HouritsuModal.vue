@@ -89,10 +89,10 @@ async function convert() {
 	flex-direction: column;
 	gap: 8px;
 	font-size: 13px;
-}
 
-.warns li {
-	display: flex;
-	flex-direction: column;
+	li {
+		display: flex;
+		flex-direction: column;
+	}
 }
 </style>

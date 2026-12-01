@@ -161,10 +161,10 @@ function update(key: ConfigKey, value: string | undefined) {
 	flex-direction: column;
 	min-width: 0;
 	padding: 0 20px;
-}
 
-.col + .col {
-	border-left: 1px solid var(--ui-border);
+	& + .col {
+		border-left: 1px solid var(--ui-border);
+	}
 }
 
 .group {
@@ -172,10 +172,10 @@ function update(key: ConfigKey, value: string | undefined) {
 	flex-direction: column;
 	gap: 10px;
 	padding: 14px 0;
-}
 
-.group + .group {
-	border-top: 1px solid var(--ui-border);
+	& + .group {
+		border-top: 1px solid var(--ui-border);
+	}
 }
 
 h3 {
@@ -215,15 +215,15 @@ h3 {
 	color: var(--ui-text);
 	text-align: left;
 	cursor: pointer;
-}
 
-.preset:hover {
-	border-color: var(--ui-border-accented);
-}
+	&:hover {
+		border-color: var(--ui-border-accented);
+	}
 
-.preset.on {
-	border-color: var(--ui-color-primary-500);
-	background: color-mix(in oklab, var(--ui-color-primary-500) 6%, var(--ui-bg));
+	&.on {
+		border-color: var(--ui-color-primary-500);
+		background: color-mix(in oklab, var(--ui-color-primary-500) 6%, var(--ui-bg));
+	}
 }
 
 .p-head {
@@ -257,7 +257,7 @@ h3 {
 	font-size: 12px;
 }
 
-@media (max-width: 1100px) {
+@media (width <= 1100px) {
 	.scroll {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}

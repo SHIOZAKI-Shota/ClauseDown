@@ -213,26 +213,26 @@ async function act(action: ReviewAction) {
 	flex: 0 1 auto;
 	min-height: 60px;
 	overflow: auto;
-}
 
-.timeline li {
-	display: flex;
-	gap: 8px;
-	font-size: 13px;
+	li {
+		display: flex;
+		gap: 8px;
+		font-size: 13px;
+	}
 }
 
 .ev-icon {
 	margin-top: 2px;
 	flex-shrink: 0;
 	color: var(--ui-text-muted);
-}
 
-.ev-icon.approve {
-	color: var(--ui-color-success-500);
-}
+	&.approve {
+		color: var(--ui-color-success-500);
+	}
 
-.ev-icon.changes {
-	color: var(--ui-color-warning-500);
+	&.changes {
+		color: var(--ui-color-warning-500);
+	}
 }
 
 .text {
@@ -271,15 +271,15 @@ async function act(action: ReviewAction) {
 	padding: 0 8px 8px;
 	background: var(--cd-paper);
 	color: var(--cd-ink);
-}
 
-.diff-body :deep(.cd-compare thead th) {
-	position: sticky;
-	top: 0;
-	z-index: 1;
-	box-shadow:
-		inset 0 -1px 0 var(--cd-rule),
-		inset 0 1px 0 var(--cd-rule),
-		0 -8px 0 var(--cd-paper);
+	& :deep(.cd-compare thead th) {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		box-shadow:
+			inset 0 -1px 0 var(--cd-rule),
+			inset 0 1px 0 var(--cd-rule),
+			0 -8px 0 var(--cd-paper);
+	}
 }
 </style>

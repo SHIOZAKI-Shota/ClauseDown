@@ -178,13 +178,16 @@ function chipsOf(c: CommitInfo): Chip[] {
 	margin: 0 2px;
 	vertical-align: -2px;
 	color: var(--ui-text-muted);
+
+	&.verified {
+		color: var(--ui-success);
+	}
+
+	&.bad {
+		color: var(--ui-error);
+	}
 }
-.sig.verified {
-	color: var(--ui-success);
-}
-.sig.bad {
-	color: var(--ui-error);
-}
+
 .graph {
 	position: relative;
 }
@@ -205,27 +208,27 @@ function chipsOf(c: CommitInfo): Chip[] {
 	border-bottom: 1px solid var(--ui-border);
 	padding-right: 12px;
 	transition: background-color 0.12s;
-}
 
-.row:hover {
-	background: var(--ui-bg-elevated);
-}
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 
-.row.on {
-	background: var(--cd-selected);
-}
+	&.on {
+		background: var(--cd-selected);
+	}
 
-.row.dim .msg .text {
-	color: var(--ui-text-muted);
-}
+	&.dim .msg .text {
+		color: var(--ui-text-muted);
+	}
 
-.row.work {
-	cursor: default;
-}
+	&.work {
+		cursor: default;
 
-.row.work .msg .text {
-	color: var(--cd-draft);
-	font-style: italic;
+		.msg .text {
+			color: var(--cd-draft);
+			font-style: italic;
+		}
+	}
 }
 
 .msg {
@@ -262,22 +265,22 @@ function chipsOf(c: CommitInfo): Chip[] {
 	white-space: nowrap;
 	overflow: hidden;
 	min-width: 0;
-}
 
-.meta > * {
-	flex-shrink: 0;
+	& > * {
+		flex-shrink: 0;
+	}
 }
 
 .branch {
 	max-width: 160px;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
 
-.branch.more {
-	color: var(--ui-text-muted);
-	background: var(--ui-bg-elevated);
-	border-color: var(--ui-border);
+	&.more {
+		color: var(--ui-text-muted);
+		background: var(--ui-bg-elevated);
+		border-color: var(--ui-border);
+	}
 }
 
 .avatar {
@@ -299,12 +302,12 @@ function chipsOf(c: CommitInfo): Chip[] {
 	color: var(--cd-draft);
 	background: var(--cd-draft-bg);
 	border: 1px solid var(--cd-draft-border);
-}
 
-.branch.main {
-	color: var(--ui-color-primary-600);
-	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
-	border-color: color-mix(in oklab, var(--ui-color-primary-500) 30%, transparent);
+	&.main {
+		color: var(--ui-color-primary-600);
+		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
+		border-color: color-mix(in oklab, var(--ui-color-primary-500) 30%, transparent);
+	}
 }
 
 .dark .branch.main {

@@ -40,30 +40,34 @@ async function removeSeal(id: string) {
 	font-size: 12px;
 	margin: 4px 0 8px;
 }
+
 .seals {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 12px;
 	margin: 4px 0 12px;
 }
+
 .seal {
 	margin: 0;
 	width: 112px;
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
 	padding: 8px;
-}
-.seal img {
-	display: block;
-	width: 100%;
-	height: 72px;
-	object-fit: contain;
-}
-.seal figcaption {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	font-size: 12px;
-	margin-top: 4px;
+
+	img {
+		display: block;
+		width: 100%;
+		height: 72px;
+		object-fit: contain;
+	}
+
+	figcaption {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 12px;
+		margin-top: 4px;
+	}
 }
 </style>

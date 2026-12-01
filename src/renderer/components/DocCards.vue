@@ -95,26 +95,26 @@ const { dragging, onDragStart, onDragEnd } = props.actions
 	display: flex;
 	flex-direction: column;
 	transition: box-shadow 0.15s;
-}
 
-.doc:hover {
-	outline: 1px solid var(--ui-primary);
-	box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+	&:hover {
+		outline: 1px solid var(--ui-primary);
+		box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+
+		.preview :deep(.sheet) {
+			transform: translateY(-3px);
+		}
+	}
 }
 
 .preview {
 	position: relative;
 	height: 240px;
 	border-bottom: 1px solid var(--ui-border);
-}
 
-.preview :deep(.sheet) {
-	transition: transform 0.2s;
-	box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
-}
-
-.doc:hover .preview :deep(.sheet) {
-	transform: translateY(-3px);
+	& :deep(.sheet) {
+		transition: transform 0.2s;
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+	}
 }
 
 .flag {
@@ -143,12 +143,12 @@ const { dragging, onDragStart, onDragEnd } = props.actions
 	margin-top: 6px;
 	font-size: 12px;
 	color: var(--ui-text-toned);
-}
 
-.stats span {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
+	span {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+	}
 }
 
 .next {

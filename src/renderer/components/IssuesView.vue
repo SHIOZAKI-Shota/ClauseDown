@@ -146,16 +146,16 @@ onMounted(async () => {
 	align-items: center;
 	gap: 12px;
 	padding: 16px 24px 12px;
-}
 
-.head h2 {
-	margin: 0;
-	font-size: 20px;
-}
+	h2 {
+		margin: 0;
+		font-size: 20px;
+	}
 
-.head p {
-	margin: 2px 0 0;
-	font-size: 12px;
+	p {
+		margin: 2px 0 0;
+		font-size: 12px;
+	}
 }
 
 .banner {
@@ -204,27 +204,27 @@ onMounted(async () => {
 	text-align: left;
 	border-bottom: 1px solid var(--ui-border);
 	cursor: pointer;
-}
 
-.row:hover {
-	background: var(--ui-bg-elevated);
-}
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 
-.row.on {
-	background: var(--cd-selected);
+	&.on {
+		background: var(--cd-selected);
+	}
 }
 
 .st {
 	grid-row: span 2;
 	margin-top: 3px;
-}
 
-.st.open {
-	color: var(--ui-success);
-}
+	&.open {
+		color: var(--ui-success);
+	}
 
-.st.closed {
-	color: var(--ui-text-muted);
+	&.closed {
+		color: var(--ui-text-muted);
+	}
 }
 
 .num {

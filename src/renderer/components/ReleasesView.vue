@@ -541,11 +541,11 @@ const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.ef
 	height: 6px;
 	margin: -3px 0;
 	cursor: row-resize;
-}
 
-.strip-grip:hover,
-.strip-grip.dragging {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	&:hover,
+	&.dragging {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	}
 }
 
 .releases {
@@ -577,10 +577,10 @@ const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.ef
 
 .bar {
 	flex-wrap: nowrap;
-}
 
-.bar :deep(button) {
-	flex-shrink: 0;
+	& :deep(button) {
+		flex-shrink: 0;
+	}
 }
 
 .what {
@@ -590,12 +590,12 @@ const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.ef
 	gap: 8px;
 	min-width: 0;
 	font-size: 13px;
-}
 
-.what > strong,
-.what > :deep(span:not(.msg)) {
-	flex-shrink: 0;
-	white-space: nowrap;
+	& > strong,
+	& > :deep(span:not(.msg)) {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
 }
 
 .msg {

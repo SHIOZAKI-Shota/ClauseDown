@@ -317,11 +317,11 @@ function addRepo() {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--ui-text-muted);
-}
 
-.repo-sec .n {
-	font-weight: 400;
-	color: var(--ui-text-dimmed);
+	.n {
+		font-weight: 400;
+		color: var(--ui-text-dimmed);
+	}
 }
 
 .top {
@@ -400,11 +400,11 @@ function addRepo() {
 	transition:
 		border-color 0.15s,
 		box-shadow 0.15s;
-}
 
-.search:hover {
-	border-color: var(--ui-color-primary-500);
-	box-shadow: 0 0 0 3px color-mix(in oklab, var(--ui-color-primary-500) 15%, transparent);
+	&:hover {
+		border-color: var(--ui-color-primary-500);
+		box-shadow: 0 0 0 3px color-mix(in oklab, var(--ui-color-primary-500) 15%, transparent);
+	}
 }
 
 .quick {
@@ -442,7 +442,7 @@ function addRepo() {
 	border-left: 1px solid var(--ui-border);
 }
 
-@media (max-width: 1000px) {
+@media (width <= 1000px) {
 	.side {
 		flex-basis: 300px;
 	}
@@ -491,19 +491,19 @@ function addRepo() {
 	flex-direction: column;
 	gap: 6px;
 	max-width: 640px;
-}
 
-.steps li {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 10px 12px;
-	border: 1px solid var(--ui-border);
-	border-radius: 10px;
-}
+	li {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 10px 12px;
+		border: 1px solid var(--ui-border);
+		border-radius: 10px;
 
-.steps li.done {
-	opacity: 0.6;
+		&.done {
+			opacity: 0.6;
+		}
+	}
 }
 
 .num {

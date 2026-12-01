@@ -152,14 +152,16 @@ watch(
 	align-items: stretch;
 }
 
-.seg.main {
-	border-radius: 999px 0 0 999px;
-}
+.seg {
+	&.main {
+		border-radius: 999px 0 0 999px;
+	}
 
-.seg.more {
-	border-radius: 0 999px 999px 0;
-	padding-left: 4px;
-	padding-right: 6px;
-	margin-left: 1px;
+	&.more {
+		border-radius: 0 999px 999px 0;
+		padding-left: 4px;
+		padding-right: 6px;
+		margin-left: 1px;
+	}
 }
 </style>

@@ -110,15 +110,15 @@ async function copy(text: string, what: string) {
 	display: flex;
 	gap: 8px;
 	align-items: flex-start;
-}
 
-.cmd code {
-	flex: 1;
-	min-width: 0;
-	font-size: 12px;
-	padding: 6px 8px;
-	border-radius: 6px;
-	background: var(--ui-bg-elevated);
-	overflow-wrap: anywhere;
+	code {
+		flex: 1;
+		min-width: 0;
+		font-size: 12px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		background: var(--ui-bg-elevated);
+		overflow-wrap: anywhere;
+	}
 }
 </style>

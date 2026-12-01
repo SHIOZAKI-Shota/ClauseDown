@@ -284,13 +284,13 @@ defineExpose({ reveal, follow })
 	margin-inline: auto;
 	background: #fff;
 	box-shadow: var(--cd-paper-shadow);
-}
 
-.sheet :deep(canvas) {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
+	& :deep(canvas) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
 }
 
 .band {
@@ -301,48 +301,50 @@ defineExpose({ reveal, follow })
 	pointer-events: none;
 }
 
-.sheet :deep(.textLayer) {
-	--min-font-size: 1;
-	--text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
-	--min-font-size-inv: calc(1 / var(--min-font-size));
-	position: absolute;
-	inset: 0;
-	z-index: 2;
-	overflow: clip;
-	text-align: initial;
-	line-height: 1;
-	letter-spacing: normal;
-	word-spacing: normal;
-	text-size-adjust: none;
-	forced-color-adjust: none;
-	transform-origin: 0 0;
-	caret-color: CanvasText;
-}
+.sheet {
+	& :deep(.textLayer) {
+		--min-font-size: 1;
+		--text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+		--min-font-size-inv: calc(1 / var(--min-font-size));
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		overflow: clip;
+		text-align: initial;
+		line-height: 1;
+		letter-spacing: normal;
+		word-spacing: normal;
+		text-size-adjust: none;
+		forced-color-adjust: none;
+		transform-origin: 0 0;
+		caret-color: CanvasText;
+	}
 
-.sheet :deep(.textLayer :is(span, br)) {
-	color: transparent;
-	position: absolute;
-	white-space: pre;
-	cursor: text;
-	transform-origin: 0% 0%;
-	user-select: text;
-}
+	& :deep(.textLayer :is(span, br)) {
+		color: transparent;
+		position: absolute;
+		white-space: pre;
+		cursor: text;
+		transform-origin: 0% 0%;
+		user-select: text;
+	}
 
-.sheet :deep(.textLayer > :not(.markedContent)),
-.sheet :deep(.textLayer .markedContent span:not(.markedContent)) {
-	--font-height: 0;
-	--scale-x: 1;
-	--rotate: 0deg;
-	font-size: calc(var(--text-scale-factor) * var(--font-height));
-	transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
-}
+	& :deep(.textLayer > :not(.markedContent)),
+	& :deep(.textLayer .markedContent span:not(.markedContent)) {
+		--font-height: 0;
+		--scale-x: 1;
+		--rotate: 0deg;
+		font-size: calc(var(--text-scale-factor) * var(--font-height));
+		transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+	}
 
-.sheet :deep(.textLayer .markedContent) {
-	display: contents;
-}
+	& :deep(.textLayer .markedContent) {
+		display: contents;
+	}
 
-.sheet :deep(.textLayer ::selection) {
-	background: rgb(0 90 255 / 0.25);
-	color: transparent;
+	& :deep(.textLayer ::selection) {
+		background: rgb(0 90 255 / 0.25);
+		color: transparent;
+	}
 }
 </style>

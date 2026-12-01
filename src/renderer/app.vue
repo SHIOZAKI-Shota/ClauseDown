@@ -102,12 +102,11 @@ defineShortcuts({
 /* UDashboardGroup は画面いっぱいに広がるので、タイトルバーの下から始める */
 .cd-group {
 	top: 40px !important;
-}
-
-/* Nuxt UI の枠は min-h-svh なので、そのままではタイトルバーの分だけはみ出す */
-.cd-group > * {
-	min-height: 0 !important;
-	height: 100%;
+	/* Nuxt UI の枠は min-h-svh なので、そのままではタイトルバーの分だけはみ出す */
+	& > * {
+		min-height: 0 !important;
+		height: 100%;
+	}
 }
 
 .cd-palette {

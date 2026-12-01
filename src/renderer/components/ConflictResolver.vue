@@ -400,35 +400,37 @@ const plain = (lines: string[]) => (lines.length ? escHtml(lines.join('\n')) : `
 	white-space: nowrap;
 }
 
-.side-list button {
-	display: flex;
-	gap: 6px;
-	align-items: center;
-	width: 100%;
-	text-align: left;
-	padding: 4px 8px;
-	border-radius: 6px;
-	font-size: 12px;
-	color: var(--ui-text-toned);
-	cursor: pointer;
-}
+.side-list {
+	button {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		width: 100%;
+		text-align: left;
+		padding: 4px 8px;
+		border-radius: 6px;
+		font-size: 12px;
+		color: var(--ui-text-toned);
+		cursor: pointer;
 
-.side-list button:hover {
-	background: var(--ui-bg-accented);
-}
+		&:hover {
+			background: var(--ui-bg-accented);
+		}
 
-.side-list button.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
+		&.on {
+			background: var(--cd-selected);
+			color: var(--ui-text-highlighted);
+		}
+	}
 }
 
 .mark {
 	flex-shrink: 0;
 	color: var(--cd-draft);
-}
 
-.mark.done {
-	color: var(--ui-text-dimmed);
+	&.done {
+		color: var(--ui-text-dimmed);
+	}
 }
 
 .label {
@@ -464,25 +466,25 @@ const plain = (lines: string[]) => (lines.length ? escHtml(lines.join('\n')) : `
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
-}
 
-.cmp th,
-.cmp td {
-	border: 1px solid var(--ui-border-accented);
-	padding: 6px 10px;
-	vertical-align: top;
-	text-align: left;
-}
+	th,
+	td {
+		border: 1px solid var(--ui-border-accented);
+		padding: 6px 10px;
+		vertical-align: top;
+		text-align: left;
+	}
 
-.cmp th {
-	font-weight: 400;
-	font-size: 12px;
-	color: var(--ui-text-muted);
-	background: var(--ui-bg-elevated);
-}
+	th {
+		font-weight: 400;
+		font-size: 12px;
+		color: var(--ui-text-muted);
+		background: var(--ui-bg-elevated);
+	}
 
-.cmp td.base {
-	color: var(--ui-text-muted);
+	td.base {
+		color: var(--ui-text-muted);
+	}
 }
 
 pre {
@@ -492,16 +494,16 @@ pre {
 	line-height: 1.8;
 	white-space: pre-wrap;
 	word-break: break-all;
-}
 
-pre :deep(u) {
-	text-decoration: underline;
-	text-underline-offset: 0.2em;
-	background: var(--cd-chg-app);
-}
+	& :deep(u) {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		background: var(--cd-chg-app);
+	}
 
-pre :deep(.none) {
-	color: var(--ui-text-dimmed);
+	& :deep(.none) {
+		color: var(--ui-text-dimmed);
+	}
 }
 
 .sub {
@@ -536,10 +538,10 @@ pre :deep(.none) {
 	font-size: 13px;
 	line-height: 1.8;
 	outline: none;
-}
 
-.out:focus {
-	border-color: var(--ui-color-primary-500);
+	&:focus {
+		border-color: var(--ui-color-primary-500);
+	}
 }
 
 .deleted {
@@ -547,26 +549,26 @@ pre :deep(.none) {
 	flex-direction: column;
 	gap: 12px;
 	font-size: 13px;
-}
 
-.deleted p {
-	margin: 0;
+	p {
+		margin: 0;
+	}
 }
 
 .right-body {
 	flex: 1;
 	overflow: auto;
-}
 
-.right-body.cd-canvas {
-	padding: 20px 16px;
-}
+	&.cd-canvas {
+		padding: 20px 16px;
+	}
 
-.right-body.text {
-	padding: 12px;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+	&.text {
+		padding: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
 }
 
 .out.full {
@@ -576,18 +578,20 @@ pre :deep(.none) {
 
 .paper {
 	padding: 14mm 12mm;
+
+	& :deep(.cd-active) {
+		background: var(--cd-highlight);
+		border-radius: 2px;
+	}
 }
 
-.paper :deep(.cd-active) {
-	background: var(--cd-highlight);
-	border-radius: 2px;
-}
+.status {
+	.left {
+		color: var(--cd-draft);
+	}
 
-.status .left {
-	color: var(--cd-draft);
-}
-
-.status .done {
-	color: var(--ui-color-success-500);
+	.done {
+		color: var(--ui-color-success-500);
+	}
 }
 </style>

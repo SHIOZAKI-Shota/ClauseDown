@@ -69,12 +69,12 @@ async function retry() {
 	flex-direction: column;
 	align-items: flex-start;
 	gap: 10px;
-}
 
-.missing.compact {
-	margin: 0;
-	padding: 0;
-	max-width: none;
+	&.compact {
+		margin: 0;
+		padding: 0;
+		max-width: none;
+	}
 }
 
 .big {
@@ -100,17 +100,17 @@ h2 {
 .why {
 	font-size: 13px;
 	color: var(--ui-text-toned);
-}
 
-.why p {
-	margin: 4px 0;
-	font-weight: 600;
-}
+	p {
+		margin: 4px 0;
+		font-weight: 600;
+	}
 
-.why ul {
-	margin: 0;
-	padding-left: 20px;
-	line-height: 1.8;
+	ul {
+		margin: 0;
+		padding-left: 20px;
+		line-height: 1.8;
+	}
 }
 
 .actions {

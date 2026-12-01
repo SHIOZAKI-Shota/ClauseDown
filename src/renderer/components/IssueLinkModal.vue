@@ -95,14 +95,14 @@ async function save() {
 	border-radius: 6px;
 	text-align: left;
 	cursor: pointer;
-}
 
-.row:hover {
-	background: var(--ui-bg-elevated);
-}
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 
-.row.on {
-	background: var(--cd-selected);
+	&.on {
+		background: var(--cd-selected);
+	}
 }
 
 .num {

@@ -434,19 +434,19 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 	min-height: 0;
 	border-right: 1px solid var(--ui-border);
 	background: var(--cd-sidebar);
-}
 
-.ed-left .ed-docs {
-	flex: 1 1 0;
-	margin-top: 0;
-	padding: 8px 8px 0;
-	border-bottom: 1px solid var(--ui-border);
-}
+	.ed-docs {
+		flex: 1 1 0;
+		margin-top: 0;
+		padding: 8px 8px 0;
+		border-bottom: 1px solid var(--ui-border);
+	}
 
-.ed-left .ed-outline-pane {
-	flex: 1 1 0;
-	height: auto;
-	border-right: none;
+	.ed-outline-pane {
+		flex: 1 1 0;
+		height: auto;
+		border-right: none;
+	}
 }
 
 .pane {
@@ -465,11 +465,11 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 	min-width: 240px;
 	border-left: 1px solid var(--ui-border);
 	container: preview / inline-size;
-}
 
-@container preview (max-width: 420px) {
-	.preview-col .cd-pane-title {
-		display: none;
+	.cd-pane-title {
+		@container preview (width <= 420px) {
+			display: none;
+		}
 	}
 }
 
@@ -511,16 +511,16 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 	margin: 0 auto;
 	padding: var(--cd-margin, 20mm);
 	min-height: 100%;
-}
 
-.paper :deep([data-line]) {
-	cursor: pointer;
-	border-radius: 2px;
-	transition: background-color 0.15s;
-}
+	& :deep([data-line]) {
+		cursor: pointer;
+		border-radius: 2px;
+		transition: background-color 0.15s;
+	}
 
-.paper :deep(.cd-active) {
-	background: var(--cd-highlight);
+	& :deep(.cd-active) {
+		background: var(--cd-highlight);
+	}
 }
 
 .sheet-enter-active,

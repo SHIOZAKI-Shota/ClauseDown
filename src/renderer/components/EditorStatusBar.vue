@@ -95,15 +95,15 @@ const saveState = computed(() => {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
 
-.trail-btn:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text);
+	}
 
-.trail-btn.pending {
-	color: var(--cd-draft);
+	&.pending {
+		color: var(--cd-draft);
+	}
 }
 
 .issue-note {
@@ -112,14 +112,14 @@ const saveState = computed(() => {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
 
-.issue-note.error {
-	color: var(--cd-syn-ref-bad);
-}
+	&.error {
+		color: var(--cd-syn-ref-bad);
+	}
 
-.issue-note.warning {
-	color: var(--ui-text);
+	&.warning {
+		color: var(--ui-text);
+	}
 }
 
 .hint {
@@ -128,19 +128,19 @@ const saveState = computed(() => {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
 
-@container editor (max-width: 1180px) {
-	.hint {
+	@container editor (width <= 1180px) {
 		display: none;
 	}
 }
 
-.save.dirty {
-	color: var(--cd-draft);
-}
+.save {
+	&.dirty {
+		color: var(--cd-draft);
+	}
 
-.save.clean {
-	color: var(--ui-color-success-500);
+	&.clean {
+		color: var(--ui-color-success-500);
+	}
 }
 </style>

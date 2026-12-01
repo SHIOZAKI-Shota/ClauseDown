@@ -286,6 +286,7 @@ const tipOf = (it: TimelineItem) =>
 	position: relative;
 	flex: 1;
 	overflow: hidden;
+	cursor: pointer;
 }
 
 .major,
@@ -329,18 +330,20 @@ const tipOf = (it: TimelineItem) =>
 	pointer-events: none;
 }
 
-.minor .tick {
-	justify-content: center;
-	font-variant-numeric: tabular-nums;
-	border-left-color: color-mix(in oklab, var(--ui-border) 60%, transparent);
-}
+.minor {
+	.tick {
+		justify-content: center;
+		font-variant-numeric: tabular-nums;
+		border-left-color: color-mix(in oklab, var(--ui-border) 60%, transparent);
 
-.minor .tick.strong {
-	border-left-color: var(--ui-border-accented);
-}
+		&.strong {
+			border-left-color: var(--ui-border-accented);
+		}
 
-.minor .tick.weekend {
-	color: var(--ui-text-dimmed);
+		&.weekend {
+			color: var(--ui-text-dimmed);
+		}
+	}
 }
 
 .today-tag {
@@ -370,10 +373,6 @@ const tipOf = (it: TimelineItem) =>
 	pointer-events: none;
 }
 
-.axis-track {
-	cursor: pointer;
-}
-
 .asof {
 	position: absolute;
 	top: 0;
@@ -390,20 +389,20 @@ const tipOf = (it: TimelineItem) =>
 	background: color-mix(in oklab, var(--ui-color-primary-500) 35%, var(--ui-bg));
 	border-left: 2px solid var(--ui-color-primary-500);
 	cursor: pointer;
-}
 
-.band.odd {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 20%, var(--ui-bg));
-}
+	&.odd {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 20%, var(--ui-bg));
+	}
 
-.band.open {
-	border-top-right-radius: 0;
-	border-bottom-right-radius: 0;
-}
+	&.open {
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
 
-.band:hover,
-.band.on {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 60%, var(--ui-bg));
+	&:hover,
+	&.on {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 60%, var(--ui-bg));
+	}
 }
 
 .rows {
@@ -412,10 +411,7 @@ const tipOf = (it: TimelineItem) =>
 
 .bg {
 	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: var(--label-w);
-	right: 0;
+	inset: 0 0 0 var(--label-w);
 	overflow: hidden;
 	pointer-events: none;
 }
@@ -425,14 +421,14 @@ const tipOf = (it: TimelineItem) =>
 	top: 0;
 	bottom: 0;
 	border-left: 1px solid color-mix(in oklab, var(--ui-border) 55%, transparent);
-}
 
-.line.strong {
-	border-left-color: var(--ui-border);
-}
+	&.strong {
+		border-left-color: var(--ui-border);
+	}
 
-.line.weekend {
-	background: color-mix(in oklab, var(--ui-bg-elevated) 70%, transparent);
+	&.weekend {
+		background: color-mix(in oklab, var(--ui-bg-elevated) 70%, transparent);
+	}
 }
 
 .today {
@@ -463,10 +459,10 @@ const tipOf = (it: TimelineItem) =>
 	border-right: 1px solid var(--ui-border);
 	cursor: pointer;
 	min-width: 0;
-}
 
-.rlabel:hover .rname {
-	color: var(--ui-color-primary-500);
+	&:hover .rname {
+		color: var(--ui-color-primary-500);
+	}
 }
 
 .rname,
@@ -492,10 +488,10 @@ const tipOf = (it: TimelineItem) =>
 	overflow: hidden;
 	cursor: grab;
 	touch-action: none;
-}
 
-.track:active {
-	cursor: grabbing;
+	&:active {
+		cursor: grabbing;
+	}
 }
 
 .item {
@@ -511,16 +507,16 @@ const tipOf = (it: TimelineItem) =>
 	white-space: nowrap;
 	cursor: pointer;
 	color: var(--ui-text);
-}
 
-.item:hover,
-.item:focus-visible {
-	background: color-mix(in oklab, var(--k) 12%, transparent);
-	outline: none;
-}
+	&:hover,
+	&:focus-visible {
+		background: color-mix(in oklab, var(--k) 12%, transparent);
+		outline: none;
+	}
 
-.item.movable {
-	cursor: ew-resize;
+	&.movable {
+		cursor: ew-resize;
+	}
 }
 
 .mark {
@@ -538,15 +534,21 @@ const tipOf = (it: TimelineItem) =>
 	border-radius: 50%;
 }
 
-.item.range {
-	padding: 0 6px;
-	overflow: hidden;
-	background: color-mix(in oklab, var(--k) 20%, var(--ui-bg));
-	border-left: 3px solid var(--k);
-}
+.item {
+	&.range {
+		padding: 0 6px;
+		overflow: hidden;
+		background: color-mix(in oklab, var(--k) 20%, var(--ui-bg));
+		border-left: 3px solid var(--k);
 
-.item.range:hover {
-	background: color-mix(in oklab, var(--k) 30%, var(--ui-bg));
+		&:hover {
+			background: color-mix(in oklab, var(--k) 30%, var(--ui-bg));
+		}
+	}
+
+	&.done {
+		opacity: 0.55;
+	}
 }
 
 .name {
@@ -561,34 +563,34 @@ const tipOf = (it: TimelineItem) =>
 	color: var(--ui-color-success-500);
 }
 
-.item.done {
-	opacity: 0.55;
-}
+.item {
+	&.done .name {
+		text-decoration: line-through;
+	}
 
-.item.done .name {
-	text-decoration: line-through;
-}
+	&.overdue {
+		.name {
+			color: var(--ui-color-error-500);
+			font-weight: 700;
+		}
 
-.item.overdue .name {
-	color: var(--ui-color-error-500);
-	font-weight: 700;
-}
+		.mark {
+			box-shadow:
+				0 0 0 2px var(--ui-bg),
+				0 0 0 3.5px var(--ui-color-error-500);
+		}
+	}
 
-.item.overdue .mark {
-	box-shadow:
-		0 0 0 2px var(--ui-bg),
-		0 0 0 3.5px var(--ui-color-error-500);
-}
+	&.on {
+		outline: 2px solid var(--ui-color-primary-500);
+		outline-offset: 1px;
+		z-index: 1;
+	}
 
-.item.on {
-	outline: 2px solid var(--ui-color-primary-500);
-	outline-offset: 1px;
-	z-index: 1;
-}
-
-.item.dragging {
-	z-index: 2;
-	opacity: 0.85;
+	&.dragging {
+		z-index: 2;
+		opacity: 0.85;
+	}
 }
 
 .drag-date {

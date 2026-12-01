@@ -76,24 +76,24 @@ function key(e: KeyboardEvent) {
 	cursor: col-resize;
 	touch-action: none;
 	outline: none;
-}
 
-.cd-resizer::after {
-	content: '';
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 3px;
-	width: 1px;
-	transition:
-		background-color 0.15s,
-		box-shadow 0.15s;
-}
+	&::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 3px;
+		width: 1px;
+		transition:
+			background-color 0.15s,
+			box-shadow 0.15s;
+	}
 
-.cd-resizer:hover::after,
-.cd-resizer:focus-visible::after,
-.cd-resizer.dragging::after {
-	background: var(--ui-color-primary-500);
-	box-shadow: 0 0 0 1px var(--ui-color-primary-500);
+	&:hover::after,
+	&:focus-visible::after,
+	&.dragging::after {
+		background: var(--ui-color-primary-500);
+		box-shadow: 0 0 0 1px var(--ui-color-primary-500);
+	}
 }
 </style>

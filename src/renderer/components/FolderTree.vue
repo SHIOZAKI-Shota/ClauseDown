@@ -187,26 +187,26 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 14}px` })
 	color: var(--ui-text-toned);
 	text-align: left;
 	cursor: pointer;
-}
 
-.row:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 
-.row.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
-	font-weight: 600;
-}
+	&.on {
+		background: var(--cd-selected);
+		color: var(--ui-text-highlighted);
+		font-weight: 600;
+	}
 
-.row.drop {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
-	outline: 1px dashed var(--ui-color-primary-500);
-}
+	&.drop {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
+		outline: 1px dashed var(--ui-color-primary-500);
+	}
 
-.row.dragging {
-	opacity: 0.5;
+	&.dragging {
+		opacity: 0.5;
+	}
 }
 
 .chev,
@@ -222,20 +222,20 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 14}px` })
 	border-radius: 4px;
 	color: var(--ui-text-dimmed);
 	cursor: pointer;
-}
 
-.chev:hover {
-	background: var(--ui-bg-elevated);
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
+
+	&.open .chev-icon {
+		transform: rotate(90deg);
+	}
 }
 
 .chev-icon {
 	width: 14px;
 	height: 14px;
 	transition: transform 0.15s;
-}
-
-.chev.open .chev-icon {
-	transform: rotate(90deg);
 }
 
 .ficon {

@@ -58,16 +58,14 @@ const Z = PREVIEW_ZOOM_RANGE
 
 .zoom-slider {
 	width: 96px;
+
+	@container preview (width <= 560px) {
+		display: none;
+	}
 }
 
 .zoom-input {
 	width: 84px;
-}
-
-@container preview (max-width: 560px) {
-	.zoom-slider {
-		display: none;
-	}
 }
 
 .zoom-unit {

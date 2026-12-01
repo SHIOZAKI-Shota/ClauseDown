@@ -97,14 +97,14 @@ li {
 	gap: 6px;
 	padding: 6px 8px;
 	border-radius: 8px;
-}
 
-li:hover {
-	background: var(--ui-bg-elevated);
-}
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 
-li.mine {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 8%, transparent);
+	&.mine {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 8%, transparent);
+	}
 }
 
 .main {
@@ -117,12 +117,12 @@ li.mine {
 	align-items: center;
 	gap: 6px;
 	font-size: 13px;
-}
 
-.name strong {
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	strong {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
 }
 
 .here {

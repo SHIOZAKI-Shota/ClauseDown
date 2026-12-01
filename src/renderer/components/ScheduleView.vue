@@ -546,10 +546,10 @@ const moreItems = computed(() => [
 	display: inline-flex;
 	cursor: pointer;
 	color: var(--ui-text-muted);
-}
 
-.x:hover {
-	color: var(--ui-text);
+	&:hover {
+		color: var(--ui-text);
+	}
 }
 
 .chart {
@@ -636,10 +636,10 @@ dd {
 	cursor: pointer;
 	color: var(--ui-color-primary-500);
 	text-align: left;
-}
 
-.link:hover {
-	text-decoration: underline;
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .d-actions {

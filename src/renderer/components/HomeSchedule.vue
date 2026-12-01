@@ -103,10 +103,10 @@ const shortDate = (d: string) => fmtDate(`${d}T00:00:00`, d.startsWith(thisYear)
 	font-size: 12px;
 	color: var(--ui-color-primary-500);
 	cursor: pointer;
-}
 
-.more:hover {
-	text-decoration: underline;
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .sub {
@@ -117,15 +117,15 @@ const shortDate = (d: string) => fmtDate(`${d}T00:00:00`, d.startsWith(thisYear)
 	list-style: none;
 	margin: 0;
 	padding: 0;
-}
 
-.deliv li {
-	display: flex;
-	align-items: baseline;
-	gap: 6px;
-	padding: 2px 0;
-	font-size: 12px;
-	min-width: 0;
+	li {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		padding: 2px 0;
+		font-size: 12px;
+		min-width: 0;
+	}
 }
 
 .when {
@@ -142,11 +142,13 @@ const shortDate = (d: string) => fmtDate(`${d}T00:00:00`, d.startsWith(thisYear)
 	text-align: left;
 }
 
-button.name {
-	cursor: pointer;
-}
+button {
+	&.name {
+		cursor: pointer;
 
-button.name:hover {
-	color: var(--ui-color-primary-500);
+		&:hover {
+			color: var(--ui-color-primary-500);
+		}
+	}
 }
 </style>

@@ -27,9 +27,9 @@ const open = (n: number) => app.openIssues({ n })
 .ref {
 	color: var(--ui-primary);
 	cursor: pointer;
-}
 
-.ref:hover {
-	text-decoration: underline;
+	&:hover {
+		text-decoration: underline;
+	}
 }
 </style>

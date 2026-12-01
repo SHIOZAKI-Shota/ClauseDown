@@ -154,10 +154,12 @@ const registeredAt = (base: string) => cfg.value?.commit.registered[base]?.at?.s
 	font-size: 13px;
 	font-weight: 600;
 	color: var(--ui-text-muted);
+
+	&:first-child {
+		margin-top: 0;
+	}
 }
-.cd-subhead:first-child {
-	margin-top: 0;
-}
+
 .fp {
 	font-size: 12px;
 	word-break: break-all;

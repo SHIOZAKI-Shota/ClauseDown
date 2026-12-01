@@ -1,10 +1,10 @@
 @import 'tailwindcss';
+
 @import '@nuxt/ui';
 
 :root {
 	--ui-font-family: 'Yu Gothic UI', 'Meiryo UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
 	--ui-radius: 0.5rem;
-
 	--cd-titlebar: #eef0f4;
 	--cd-titlebar-text: #3b3f4a;
 	--cd-sidebar: #f6f7f9;
@@ -16,12 +16,11 @@
 	--cd-highlight: #fff3bf;
 	--cd-chg-app: #fff1c2;
 	--cd-selected: color-mix(in oklab, var(--ui-color-primary-500) 13%, transparent);
-
 	--cd-ed-bg: #ffffff;
 	--cd-ed-text: #1f2330;
 	--cd-ed-gutter: #f7f8fa;
 	--cd-ed-gutter-text: #a1a6b3;
-	--cd-ed-active: rgba(105, 130, 205, 0.08);
+	--cd-ed-active: rgb(105 130 205 / 0.08);
 	--cd-ed-selection: #d6defc;
 	--cd-ed-cursor: #3446c9;
 	--cd-syn-title: #1d2a8f;
@@ -36,7 +35,7 @@
 	--cd-guide-active: #a3abbe;
 	--cd-band-ch: color-mix(in oklab, var(--cd-syn-chapter) 70%, transparent);
 	--cd-band-ar: color-mix(in oklab, var(--cd-syn-article) 70%, transparent);
-	--cd-block-match: rgba(105, 130, 205, 0.2);
+	--cd-block-match: rgb(105 130 205 / 0.2);
 }
 
 /* 条文の CSS（:root）があとから読み込まれても上書きされないように、:root.dark にする */
@@ -51,19 +50,18 @@
 	--cd-draft-border: #4d3f17;
 	--cd-highlight: #3a3418;
 	--cd-chg-app: #4a3d12;
-
 	--cd-ed-bg: #17181e;
 	--cd-ed-text: #dfe2ea;
 	--cd-ed-gutter: #17181e;
 	--cd-ed-gutter-text: #555a68;
-	--cd-ed-active: rgba(93, 104, 130, 0.1);
+	--cd-ed-active: rgb(93 104 130 / 0.1);
 	--cd-ed-selection: #2e3a6b;
 	--cd-ed-cursor: #8ea2ff;
 	--cd-guide: #3b3f4c;
 	--cd-guide-active: #5a6178;
 	--cd-band-ch: color-mix(in oklab, var(--cd-syn-chapter) 70%, transparent);
 	--cd-band-ar: color-mix(in oklab, var(--cd-syn-article) 70%, transparent);
-	--cd-block-match: rgba(142, 162, 255, 0.22);
+	--cd-block-match: rgb(142 162 255 / 0.22);
 	--cd-syn-title: #b4c2ff;
 	--cd-syn-chapter: #d2a8ff;
 	--cd-syn-article: #8ea2ff;
@@ -72,7 +70,6 @@
 	--cd-syn-ref-bad: #ff7b7b;
 	--cd-syn-code: #e8b26b;
 	--cd-syn-hint: #6b7286;
-
 	--cd-paper: #1c1d24;
 	--cd-ink: #e3e5ec;
 	--cd-ink-soft: #9ba1b0;
@@ -97,6 +94,24 @@ body {
 	font-family: var(--ui-font-family);
 	background: var(--ui-bg);
 	color: var(--ui-text);
+
+	&.cd-resizing {
+		cursor: col-resize !important;
+		user-select: none;
+
+		& * {
+			cursor: col-resize !important;
+		}
+	}
+
+	&.cd-resizing-v {
+		cursor: row-resize !important;
+		user-select: none;
+
+		& * {
+			cursor: row-resize !important;
+		}
+	}
 }
 
 .cd-compare .cd-chg {
@@ -137,24 +152,6 @@ body {
 
 .cd-no-hints .cm-editor .cd-hint {
 	display: none !important;
-}
-
-body.cd-resizing {
-	cursor: col-resize !important;
-	user-select: none;
-}
-
-body.cd-resizing * {
-	cursor: col-resize !important;
-}
-
-body.cd-resizing-v {
-	cursor: row-resize !important;
-	user-select: none;
-}
-
-body.cd-resizing-v * {
-	cursor: row-resize !important;
 }
 
 .cd-hint {
@@ -219,18 +216,18 @@ body.cd-resizing-v * {
 .cd-side-sec {
 	padding: 6px 0 12px;
 	border-bottom: 1px solid var(--ui-border);
-}
 
-.cd-side-sec:last-child {
-	border-bottom: none;
+	&:last-child {
+		border-bottom: none;
+	}
 }
 
 .cd-list-group {
 	padding-bottom: 8px;
-}
 
-.cd-list-group + .cd-list-group {
-	border-top: 1px solid var(--ui-border);
+	& + .cd-list-group {
+		border-top: 1px solid var(--ui-border);
+	}
 }
 
 .cd-chip {
@@ -249,23 +246,27 @@ body.cd-resizing-v * {
 	text-overflow: ellipsis;
 }
 
-button.cd-chip {
-	cursor: pointer;
+button {
+	&.cd-chip {
+		cursor: pointer;
+
+		&:hover {
+			border-color: var(--ui-color-primary-500);
+			color: var(--ui-text-highlighted);
+		}
+	}
 }
 
-button.cd-chip:hover {
-	border-color: var(--ui-color-primary-500);
-	color: var(--ui-text-highlighted);
-}
+.cd-chip {
+	&.warn {
+		border-color: color-mix(in oklab, var(--ui-color-warning-500) 50%, transparent);
+		background: color-mix(in oklab, var(--ui-color-warning-500) 10%, transparent);
+	}
 
-.cd-chip.warn {
-	border-color: color-mix(in oklab, var(--ui-color-warning-500) 50%, transparent);
-	background: color-mix(in oklab, var(--ui-color-warning-500) 10%, transparent);
-}
-
-.cd-chip.gone {
-	color: var(--ui-text-dimmed);
-	text-decoration: line-through;
+	&.gone {
+		color: var(--ui-text-dimmed);
+		text-decoration: line-through;
+	}
 }
 
 .cd-pane-col {
@@ -288,14 +289,14 @@ button.cd-chip:hover {
 	font-weight: 700;
 	color: var(--ui-text-muted);
 	letter-spacing: 0.05em;
-}
 
-.cd-pane-bar > .cd-pane-title {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	& > .cd-pane-title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 
 .cd-pane-head {
@@ -329,41 +330,38 @@ button.cd-chip:hover {
 	color: var(--ui-text-muted);
 	border-top: 1px solid var(--ui-border);
 	background: var(--cd-sidebar);
-}
-
-.cd-statusbar {
 	overflow: hidden;
-}
 
-.cd-statusbar > * {
-	flex-shrink: 0;
-	white-space: nowrap;
-}
+	& > * {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
 
-.cd-statusbar > span {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
+	& > span {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
 }
 
 .cd-preview {
 	flex: 1;
 	overflow: auto;
 	padding: 28px 24px;
+
+	.cd-compare thead th {
+		position: sticky;
+		top: -31px;
+		z-index: 1;
+		box-shadow:
+			inset 0 -1px 0 var(--cd-rule),
+			inset 0 1px 0 var(--cd-rule),
+			0 -8px 0 var(--cd-paper);
+	}
 }
 
 .cd-side-body {
 	overflow: hidden !important;
-}
-
-.cd-preview .cd-compare thead th {
-	position: sticky;
-	top: -31px;
-	z-index: 1;
-	box-shadow:
-		inset 0 -1px 0 var(--cd-rule),
-		inset 0 1px 0 var(--cd-rule),
-		0 -8px 0 var(--cd-paper);
 }
 
 .cd-modal-tall {
@@ -375,11 +373,11 @@ button.cd-chip:hover {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
-}
 
-.cd-modal-split > * {
-	flex: 1;
-	min-height: 0;
+	& > * {
+		flex: 1;
+		min-height: 0;
+	}
 }
 
 .cd-crumb-btn {
@@ -396,53 +394,53 @@ button.cd-chip:hover {
 	font-size: 12px;
 	color: inherit;
 	cursor: pointer;
-}
 
-.cd-crumb-btn:hover,
-.cd-crumb-btn.open {
-	background: var(--ui-bg);
-	border-color: var(--ui-border);
-}
+	&:hover,
+	&.open {
+		background: var(--ui-bg);
+		border-color: var(--ui-border);
+	}
 
-.cd-crumb-btn .ci {
-	width: 13px;
-	height: 13px;
-	flex-shrink: 0;
-	opacity: 0.85;
-}
+	.ci {
+		width: 13px;
+		height: 13px;
+		flex-shrink: 0;
+		opacity: 0.85;
+	}
 
-.cd-crumb-btn .nm {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-weight: 600;
-}
+	.nm {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 600;
+	}
 
-.cd-crumb-btn .caret {
-	width: 12px;
-	height: 12px;
-	flex-shrink: 0;
-	opacity: 0.55;
-}
+	.caret {
+		width: 12px;
+		height: 12px;
+		flex-shrink: 0;
+		opacity: 0.55;
+	}
 
-.cd-crumb-btn.doc .nm {
-	font-weight: 400;
-}
+	&.doc .nm {
+		font-weight: 400;
+	}
 
-.cd-crumb-btn.draft {
-	color: var(--cd-draft);
-	background: var(--cd-draft-bg);
-	border-color: var(--cd-draft-border);
-}
+	&.draft {
+		color: var(--cd-draft);
+		background: var(--cd-draft-bg);
+		border-color: var(--cd-draft-border);
+	}
 
-.cd-crumb-btn .tag {
-	font-size: 10px;
-	font-weight: 700;
-	padding: 0 4px;
-	border-radius: 4px;
-	background: var(--cd-draft);
-	color: #fff;
-	flex-shrink: 0;
+	.tag {
+		font-size: 10px;
+		font-weight: 700;
+		padding: 0 4px;
+		border-radius: 4px;
+		background: var(--cd-draft);
+		color: #fff;
+		flex-shrink: 0;
+	}
 }
 
 :root {
@@ -488,14 +486,14 @@ button.cd-chip:hover {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-}
 
-.cd-kind::before {
-	content: '';
-	flex-shrink: 0;
-	width: var(--kd, 9px);
-	height: var(--kd, 9px);
-	border-radius: 2px;
-	transform: rotate(45deg);
-	background: var(--k);
+	&::before {
+		content: '';
+		flex-shrink: 0;
+		width: var(--kd, 9px);
+		height: var(--kd, 9px);
+		border-radius: 2px;
+		transform: rotate(45deg);
+		background: var(--k);
+	}
 }

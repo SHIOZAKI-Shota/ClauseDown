@@ -79,36 +79,36 @@ function onKey(e: KeyboardEvent) {
 	font-size: 13px;
 	line-height: 1.75;
 	overflow-wrap: anywhere;
-}
 
-.note.clamp {
-	max-height: 9.5em;
-	overflow: hidden;
-	mask-image: linear-gradient(to bottom, #000 70%, transparent);
-}
+	&.clamp {
+		max-height: 9.5em;
+		overflow: hidden;
+		mask-image: linear-gradient(to bottom, #000 70%, transparent);
+	}
 
-.note :deep(h1),
-.note :deep(h2),
-.note :deep(h3) {
-	font-size: 13px;
-	font-weight: 700;
-	margin: 6px 0 2px;
-}
+	& :deep(h1),
+	& :deep(h2),
+	& :deep(h3) {
+		font-size: 13px;
+		font-weight: 700;
+		margin: 6px 0 2px;
+	}
 
-.note :deep(p),
-.note :deep(ul),
-.note :deep(ol) {
-	margin: 0 0 4px;
-}
+	& :deep(p),
+	& :deep(ul),
+	& :deep(ol) {
+		margin: 0 0 4px;
+	}
 
-.note :deep(ul) {
-	list-style: disc;
-	padding-left: 1.4em;
-}
+	& :deep(ul) {
+		list-style: disc;
+		padding-left: 1.4em;
+	}
 
-.note :deep(ol) {
-	list-style: decimal;
-	padding-left: 1.4em;
+	& :deep(ol) {
+		list-style: decimal;
+		padding-left: 1.4em;
+	}
 }
 
 .more {
@@ -129,11 +129,11 @@ function onKey(e: KeyboardEvent) {
 	color: var(--ui-text-muted);
 	text-align: left;
 	cursor: pointer;
-}
 
-.empty:hover {
-	border-color: var(--ui-color-primary-500);
-	color: var(--ui-text);
+	&:hover {
+		border-color: var(--ui-color-primary-500);
+		color: var(--ui-text);
+	}
 }
 
 .hint {

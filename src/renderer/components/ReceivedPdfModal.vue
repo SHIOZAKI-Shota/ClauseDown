@@ -60,11 +60,13 @@ async function save() {
 	font-weight: 500;
 	word-break: break-all;
 }
+
 .label {
 	margin: 0 0 4px;
 	font-size: 13px;
 	color: var(--ui-text-muted);
 }
+
 .sigs {
 	margin: 0;
 	padding: 0;
@@ -72,12 +74,14 @@ async function save() {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
 }
-.sigs li {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
+
 .note {
 	font-size: 12px;
 	margin: 0;

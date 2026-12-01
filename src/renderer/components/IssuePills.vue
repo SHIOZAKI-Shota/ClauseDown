@@ -91,31 +91,31 @@ const ISSUE_KINDS = [
 .seg {
 	height: 20px;
 	border-radius: 0;
-}
 
-.seg.first {
-	border-radius: 999px 0 0 999px;
-}
+	&.first {
+		border-radius: 999px 0 0 999px;
+	}
 
-.seg.mid,
-.seg.last {
-	margin-left: 1px;
-	padding-left: 4px;
-	padding-right: 4px;
-}
+	&.mid,
+	&.last {
+		margin-left: 1px;
+		padding-left: 4px;
+		padding-right: 4px;
+	}
 
-.seg.last {
-	border-radius: 0 999px 999px 0;
-	padding-right: 6px;
-}
+	&.last {
+		border-radius: 0 999px 999px 0;
+		padding-right: 6px;
+	}
 
-.seg.count {
-	min-width: 46px;
-	font-variant-numeric: tabular-nums;
-}
+	&.count {
+		min-width: 46px;
+		font-variant-numeric: tabular-nums;
 
-.seg.count.on {
-	box-shadow: inset 0 0 0 1px currentColor;
+		&.on {
+			box-shadow: inset 0 0 0 1px currentColor;
+		}
+	}
 }
 
 .sig {
@@ -123,13 +123,13 @@ const ISSUE_KINDS = [
 	min-width: 46px;
 	border-radius: 999px;
 	font-variant-numeric: tabular-nums;
-}
 
-.sig.on {
-	box-shadow: inset 0 0 0 1px currentColor;
-}
+	&.on {
+		box-shadow: inset 0 0 0 1px currentColor;
+	}
 
-.sig.spin :deep(.iconify) {
-	animation: cd-spin 1s linear infinite;
+	&.spin :deep(.iconify) {
+		animation: cd-spin 1s linear infinite;
+	}
 }
 </style>

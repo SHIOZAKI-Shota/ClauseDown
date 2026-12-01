@@ -350,16 +350,16 @@ h2 {
 	color: var(--ui-text-toned);
 	white-space: nowrap;
 	cursor: pointer;
-}
 
-.crumb:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 
-.crumb.on {
-	color: var(--ui-text-highlighted);
-	font-weight: 700;
+	&.on {
+		color: var(--ui-text-highlighted);
+		font-weight: 700;
+	}
 }
 
 .crumb.drop,
@@ -423,23 +423,23 @@ h2 {
 	width: 18px;
 	height: 18px;
 	color: var(--ui-text-muted);
-}
 
-.ficon.folder {
-	color: var(--ui-color-warning-500);
+	&.folder {
+		color: var(--ui-color-warning-500);
+	}
 }
 
 .min {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-}
 
-.min .t,
-.min .path {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.t,
+	.path {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 
 .ftiles {
@@ -481,12 +481,14 @@ h2 {
 	gap: 8px;
 }
 
-.item .min {
-	flex: 1;
-}
+.item {
+	.min {
+		flex: 1;
+	}
 
-.item .path {
-	font-size: 11px;
+	.path {
+		font-size: 11px;
+	}
 }
 
 .dot {

@@ -55,6 +55,7 @@ async function patch(p: DeepPartial<SigningSettings>) {
 	display: flex;
 	flex-direction: column;
 }
+
 .tabs {
 	margin-bottom: 12px;
 }

@@ -318,11 +318,11 @@ h3 {
 	font-size: 13px;
 	font-weight: 700;
 	margin: 24px 0 0;
-}
 
-h3.repo-sec {
-	margin-top: 16px;
-	color: var(--ui-text-muted);
+	&.repo-sec {
+		margin-top: 16px;
+		color: var(--ui-text-muted);
+	}
 }
 
 .sec-select {
@@ -354,19 +354,19 @@ h3.repo-sec {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-}
 
-.picked li {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
-	white-space: nowrap;
-}
+	li {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		white-space: nowrap;
+	}
 
-.picked .cd-muted {
-	overflow: hidden;
-	text-overflow: ellipsis;
+	.cd-muted {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 
 .actions {

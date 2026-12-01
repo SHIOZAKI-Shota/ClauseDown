@@ -109,23 +109,23 @@ function openAt(path: string, oid: string) {
 	margin: 0 0 0 4px;
 	padding: 0 0 0 14px;
 	border-left: 1px solid var(--ui-border-accented);
-}
 
-.feed li {
-	position: relative;
-	padding: 0 0 10px;
-}
+	li {
+		position: relative;
+		padding: 0 0 10px;
 
-.feed li::before {
-	content: '';
-	position: absolute;
-	left: -18px;
-	top: 6px;
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--ui-bg);
-	border: 2px solid var(--ui-color-primary-500);
+		&::before {
+			content: '';
+			position: absolute;
+			left: -18px;
+			top: 6px;
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--ui-bg);
+			border: 2px solid var(--ui-color-primary-500);
+		}
+	}
 }
 
 .msg {

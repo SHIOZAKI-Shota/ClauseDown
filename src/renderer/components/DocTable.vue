@@ -107,28 +107,34 @@ const COLS: { key: SortKey; num?: boolean }[] = [{ key: 'name' }, { key: 'articl
 	width: 18px;
 	height: 18px;
 	color: var(--ui-text-muted);
-}
 
-.ficon.folder {
-	color: var(--ui-color-warning-500);
+	&.folder {
+		color: var(--ui-color-warning-500);
+	}
 }
 
 .min {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
+
+	.t,
+	.path {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 
-.min .t,
-.min .path {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
+.frow {
+	&.drop {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
+		outline: 1px dashed var(--ui-color-primary-500);
+	}
 
-.frow.drop {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
-	outline: 1px dashed var(--ui-color-primary-500);
+	.muted {
+		margin-left: 8px;
+	}
 }
 
 .dragging {
@@ -147,15 +153,21 @@ const COLS: { key: SortKey; num?: boolean }[] = [{ key: 'name' }, { key: 'articl
 	width: 100%;
 	border-collapse: collapse;
 	font-size: 13px;
-}
 
-.table th {
-	text-align: left;
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--ui-text-muted);
-	padding: 0 10px 6px;
-	border-bottom: 1px solid var(--ui-border-accented);
+	th {
+		text-align: left;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--ui-text-muted);
+		padding: 0 10px 6px;
+		border-bottom: 1px solid var(--ui-border-accented);
+	}
+
+	td {
+		padding: 7px 10px;
+		border-bottom: 1px solid var(--ui-border);
+		vertical-align: middle;
+	}
 }
 
 .th {
@@ -164,49 +176,43 @@ const COLS: { key: SortKey; num?: boolean }[] = [{ key: 'name' }, { key: 'articl
 	gap: 3px;
 	font-weight: 600;
 	cursor: pointer;
+
+	&:hover {
+		color: var(--ui-text-highlighted);
+	}
 }
 
-.th:hover {
-	color: var(--ui-text-highlighted);
-}
+.table {
+	tbody {
+		tr {
+			cursor: pointer;
 
-.table td {
-	padding: 7px 10px;
-	border-bottom: 1px solid var(--ui-border);
-	vertical-align: middle;
-}
+			&:hover {
+				background: var(--ui-bg-elevated);
+			}
+		}
+	}
 
-.table tbody tr {
-	cursor: pointer;
-}
+	.name {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
 
-.table tbody tr:hover {
-	background: var(--ui-bg-elevated);
-}
+	.t {
+		font-size: 14px;
+		font-weight: 600;
+	}
 
-.table .name {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-}
-
-.table .t {
-	font-size: 14px;
-	font-weight: 600;
-}
-
-.frow .muted {
-	margin-left: 8px;
+	th.num .th {
+		justify-content: flex-end;
+	}
 }
 
 .num {
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 	width: 48px;
-}
-
-.table th.num .th {
-	justify-content: flex-end;
 }
 </style>

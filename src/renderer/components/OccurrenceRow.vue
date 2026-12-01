@@ -78,12 +78,14 @@ const when = computed(() => {
 	vertical-align: -1px;
 }
 
-.overdue .when {
-	color: var(--ui-color-error-500);
-	font-weight: 700;
-}
+.overdue {
+	.when {
+		color: var(--ui-color-error-500);
+		font-weight: 700;
+	}
 
-.overdue :deep(.tile) {
-	border-color: var(--ui-color-error-500);
+	& :deep(.tile) {
+		border-color: var(--ui-color-error-500);
+	}
 }
 </style>

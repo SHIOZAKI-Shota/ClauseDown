@@ -103,21 +103,23 @@ async function publish() {
 	flex-direction: column;
 	gap: 14px;
 	font-size: 13px;
-}
 
-.steps li::marker {
-	font-weight: 700;
-	color: var(--ui-color-primary-500);
-}
+	li {
+		&::marker {
+			font-weight: 700;
+			color: var(--ui-color-primary-500);
+		}
 
-.steps li.done::marker {
-	color: var(--ui-color-success-500);
-}
+		&.done::marker {
+			color: var(--ui-color-success-500);
+		}
+	}
 
-.steps p {
-	margin: 2px 0 6px;
-	font-size: 12px;
-	line-height: 1.7;
+	p {
+		margin: 2px 0 6px;
+		font-size: 12px;
+		line-height: 1.7;
+	}
 }
 
 .warn {

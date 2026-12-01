@@ -146,10 +146,10 @@ const toggle = (to: 'setup' | 'about') => (app.view === to ? app.goBack() : (app
 	color: var(--ui-text-muted);
 	border-top: 1px solid var(--ui-border);
 	cursor: pointer;
-}
 
-.rail-btn.on {
-	color: var(--ui-color-primary-500);
+	&.on {
+		color: var(--ui-color-primary-500);
+	}
 }
 
 .nav-item {
@@ -163,30 +163,30 @@ const toggle = (to: 'setup' | 'about') => (app.view === to ? app.goBack() : (app
 	color: var(--ui-text-toned);
 	cursor: pointer;
 	text-align: left;
+
+	&:hover:not(:disabled) {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
+
+	&.on {
+		background: var(--cd-selected);
+		color: var(--ui-text-highlighted);
+		font-weight: 600;
+
+		& :deep(svg) {
+			color: var(--ui-color-primary-500);
+		}
+	}
+
+	&:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
 }
 
 .nl {
 	flex: 1;
-}
-
-.nav-item:hover:not(:disabled) {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
-
-.nav-item.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
-	font-weight: 600;
-}
-
-.nav-item.on :deep(svg) {
-	color: var(--ui-color-primary-500);
-}
-
-.nav-item:disabled {
-	opacity: 0.5;
-	cursor: default;
 }
 
 .footer-item {

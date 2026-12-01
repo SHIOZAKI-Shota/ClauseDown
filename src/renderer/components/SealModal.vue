@@ -213,17 +213,20 @@ async function submit() {
 	flex-direction: column;
 	gap: 14px;
 }
+
 .grid {
 	display: grid;
 	grid-template-columns: 1fr 180px;
 	gap: 16px;
 	align-items: start;
 }
+
 .fields {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 }
+
 .preview {
 	display: grid;
 	place-items: center;
@@ -231,15 +234,18 @@ async function submit() {
 	height: 180px;
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
+
+	img {
+		max-width: 160px;
+		max-height: 160px;
+	}
 }
-.preview img {
-	max-width: 160px;
-	max-height: 160px;
-}
+
 .checker {
 	background-image: conic-gradient(var(--ui-bg-elevated) 25%, transparent 0 50%, var(--ui-bg-elevated) 0 75%, transparent 0);
 	background-size: 16px 16px;
 }
+
 .color {
 	width: 36px;
 	height: 24px;
@@ -248,28 +254,34 @@ async function submit() {
 	border-radius: 4px;
 	background: none;
 }
+
 .row {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
+
 .options {
 	justify-content: space-between;
 	border-top: 1px solid var(--ui-border);
 	padding-top: 12px;
 }
+
 .hint {
 	font-size: 12px;
 	margin: 0;
 }
+
 .pick {
 	display: inline-block;
 }
+
 .library {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 10px;
 }
+
 .saved {
 	width: 104px;
 	padding: 8px;
@@ -278,15 +290,17 @@ async function submit() {
 	background: none;
 	font-size: 12px;
 	cursor: pointer;
-}
-.saved.on {
-	border-color: var(--ui-primary);
-	box-shadow: 0 0 0 1px var(--ui-primary);
-}
-.saved img {
-	display: block;
-	width: 100%;
-	height: 64px;
-	object-fit: contain;
+
+	&.on {
+		border-color: var(--ui-primary);
+		box-shadow: 0 0 0 1px var(--ui-primary);
+	}
+
+	img {
+		display: block;
+		width: 100%;
+		height: 64px;
+		object-fit: contain;
+	}
 }
 </style>

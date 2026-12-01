@@ -113,11 +113,11 @@ watch(
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-}
 
-.accounts.empty {
-	align-items: flex-start;
-	font-size: 13px;
+	&.empty {
+		align-items: flex-start;
+		font-size: 13px;
+	}
 }
 
 .account {
@@ -127,26 +127,26 @@ watch(
 	padding: 8px 10px;
 	border: 1px solid var(--ui-border);
 	border-radius: 8px;
-}
 
-.account .kind {
-	width: 18px;
-	height: 18px;
-	flex-shrink: 0;
-}
+	.kind {
+		width: 18px;
+		height: 18px;
+		flex-shrink: 0;
+	}
 
-.account .who {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	font-size: 13px;
-}
+	.who {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		font-size: 13px;
 
-.account .who .cd-muted {
-	font-size: 12px;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+		.cd-muted {
+			font-size: 12px;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+	}
 }
 </style>

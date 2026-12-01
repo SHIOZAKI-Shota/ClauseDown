@@ -175,10 +175,10 @@ function onDragEnd() {
 	color: var(--ui-text-muted);
 	padding-left: 4px;
 	border-radius: 6px;
-}
 
-.head.drop {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 15%, transparent);
+	&.drop {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 15%, transparent);
+	}
 }
 
 .scroll {
@@ -203,16 +203,16 @@ function onDragEnd() {
 	color: var(--ui-text-muted);
 	text-align: left;
 	cursor: pointer;
-}
 
-.section:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 
-.section.drop {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 15%, transparent);
-	color: var(--ui-text-highlighted);
+	&.drop {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 15%, transparent);
+		color: var(--ui-text-highlighted);
+	}
 }
 
 .chev {
@@ -220,10 +220,10 @@ function onDragEnd() {
 	width: 14px;
 	height: 14px;
 	transition: transform 0.12s;
-}
 
-.chev.open {
-	transform: rotate(90deg);
+	&.open {
+		transform: rotate(90deg);
+	}
 }
 
 .count {
@@ -243,37 +243,37 @@ function onDragEnd() {
 	color: var(--ui-text-toned);
 	text-align: left;
 	cursor: pointer;
-}
 
-.repo.inner {
-	padding-left: 22px;
-}
+	&.inner {
+		padding-left: 22px;
+	}
 
-.repo:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 
-.repo.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
-	font-weight: 600;
-}
+	&.on {
+		background: var(--cd-selected);
+		color: var(--ui-text-highlighted);
+		font-weight: 600;
 
-.repo.on :deep(svg) {
-	color: var(--ui-color-primary-500);
-}
+		& :deep(svg) {
+			color: var(--ui-color-primary-500);
+		}
+	}
 
-.repo.missing {
-	color: var(--ui-text-dimmed);
-}
+	&.missing {
+		color: var(--ui-text-dimmed);
+	}
 
-.repo.drop {
-	box-shadow: inset 0 2px 0 var(--ui-color-primary-500);
-}
+	&.drop {
+		box-shadow: inset 0 2px 0 var(--ui-color-primary-500);
+	}
 
-.repo.lifted {
-	opacity: 0.5;
+	&.lifted {
+		opacity: 0.5;
+	}
 }
 
 .nm {

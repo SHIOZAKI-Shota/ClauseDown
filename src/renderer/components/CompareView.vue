@@ -207,10 +207,10 @@ async function exportAs(format: 'pdf' | 'docx') {
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-}
 
-.list + .list {
-	border-top: 1px solid var(--ui-border-accented);
+	& + .list {
+		border-top: 1px solid var(--ui-border-accented);
+	}
 }
 
 .list-head {
@@ -229,16 +229,16 @@ async function exportAs(format: 'pdf' | 'docx') {
 	font-weight: 700;
 	padding: 1px 8px;
 	border-radius: 999px;
-}
 
-.badge.old {
-	color: var(--cd-del);
-	background: color-mix(in srgb, var(--cd-del) 12%, transparent);
-}
+	&.old {
+		color: var(--cd-del);
+		background: color-mix(in srgb, var(--cd-del) 12%, transparent);
+	}
 
-.badge.new {
-	color: var(--cd-ins);
-	background: color-mix(in srgb, var(--cd-ins) 12%, transparent);
+	&.new {
+		color: var(--cd-ins);
+		background: color-mix(in srgb, var(--cd-ins) 12%, transparent);
+	}
 }
 
 .list-body {

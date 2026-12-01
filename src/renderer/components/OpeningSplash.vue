@@ -245,10 +245,10 @@ onBeforeUnmount(() => {
 	background: var(--ui-bg);
 	cursor: pointer;
 	transition: opacity 0.25s ease;
-}
 
-.splash.leaving {
-	opacity: 0;
+	&.leaving {
+		opacity: 0;
+	}
 }
 
 .anim {
@@ -267,13 +267,13 @@ onBeforeUnmount(() => {
 	height: 100%;
 	fill: none;
 	stroke: none;
-}
 
-.logo path,
-.logo g {
-	animation-delay: calc(var(--t) / var(--fps) / var(--speed) * 1s);
-	animation-duration: calc(var(--len) / var(--fps) / var(--speed) * 1s);
-	animation-fill-mode: both;
+	path,
+	g {
+		animation-delay: calc(var(--t) / var(--fps) / var(--speed) * 1s);
+		animation-duration: calc(var(--len) / var(--fps) / var(--speed) * 1s);
+		animation-fill-mode: both;
+	}
 }
 
 .fill {
@@ -283,14 +283,14 @@ onBeforeUnmount(() => {
 
 .stroke {
 	animation-name: fade-out;
-}
 
-.stroke path {
-	animation-name: draw;
-	stroke: currentColor;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	stroke-dasharray: 1;
+	path {
+		animation-name: draw;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-dasharray: 1;
+	}
 }
 
 @keyframes draw {

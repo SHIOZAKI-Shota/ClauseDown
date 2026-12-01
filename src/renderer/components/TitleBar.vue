@@ -75,10 +75,10 @@ function backToDoc() {
 	border-bottom: 1px solid var(--ui-border);
 	font-size: 12px;
 	user-select: none;
-}
 
-.titlebar.mac {
-	--pad-left: calc(env(titlebar-area-x, 80px) + 8px);
+	&.mac {
+		--pad-left: calc(env(titlebar-area-x, 80px) + 8px);
+	}
 }
 
 .left {
@@ -100,10 +100,10 @@ function backToDoc() {
 	border-radius: 7px;
 	cursor: pointer;
 	color: var(--cd-brand);
-}
 
-.brand:hover {
-	background: var(--ui-bg);
+	&:hover {
+		background: var(--ui-bg);
+	}
 }
 
 .logo {
@@ -119,29 +119,33 @@ function backToDoc() {
 	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
+
+	& :deep(.cd-crumb-btn.repo) {
+		flex-shrink: 6;
+		min-width: 56px;
+	}
+
+	& :deep(.cd-crumb-btn.branch) {
+		flex-shrink: 0;
+		max-width: 200px;
+	}
+
+	.cd-crumb-btn.doc {
+		flex-shrink: 3;
+		min-width: 56px;
+	}
 }
 
-.crumbs :deep(.cd-crumb-btn.repo) {
-	flex-shrink: 6;
-	min-width: 56px;
-}
+.cd-crumb-btn {
+	&.doc {
+		&:not(.here) {
+			opacity: 0.6;
+		}
 
-.crumbs :deep(.cd-crumb-btn.branch) {
-	flex-shrink: 0;
-	max-width: 200px;
-}
-
-.crumbs .cd-crumb-btn.doc {
-	flex-shrink: 3;
-	min-width: 56px;
-}
-
-.cd-crumb-btn.doc:not(.here) {
-	opacity: 0.6;
-}
-
-.cd-crumb-btn.doc.here .nm {
-	font-weight: 600;
+		&.here .nm {
+			font-weight: 600;
+		}
+	}
 }
 
 .sep {
@@ -168,16 +172,16 @@ function backToDoc() {
 	color: var(--ui-text-muted);
 	font-size: 12px;
 	cursor: pointer;
-}
 
-.search:hover {
-	border-color: var(--ui-border-accented);
-	color: var(--ui-text);
-}
+	&:hover {
+		border-color: var(--ui-border-accented);
+		color: var(--ui-text);
+	}
 
-.search .txt {
-	flex: 1;
-	text-align: left;
+	.txt {
+		flex: 1;
+		text-align: left;
+	}
 }
 
 .right {
@@ -194,7 +198,7 @@ function backToDoc() {
 	padding: 0 5px;
 }
 
-@media (max-width: 1500px) {
+@media (width <= 1500px) {
 	.titlebar {
 		--search-half: 120px;
 	}
@@ -204,7 +208,7 @@ function backToDoc() {
 	}
 }
 
-@media (max-width: 1240px) {
+@media (width <= 1240px) {
 	.titlebar {
 		--search-half: 16px;
 	}
@@ -213,11 +217,11 @@ function backToDoc() {
 		width: 32px;
 		padding: 0;
 		justify-content: center;
-	}
 
-	.search .txt,
-	.search .kbd {
-		display: none;
+		.txt,
+		.kbd {
+			display: none;
+		}
 	}
 }
 </style>

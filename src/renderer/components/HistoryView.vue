@@ -211,12 +211,12 @@ async function onEffectiveAdded() {
 	padding: 10px 14px;
 	font-size: 11px;
 	color: var(--ui-text-muted);
-}
 
-.legend span {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
+	span {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
 }
 
 .ln {
@@ -224,19 +224,19 @@ async function onEffectiveAdded() {
 	width: 16px;
 	height: 3px;
 	border-radius: 2px;
-}
 
-.ln.main {
-	background: var(--ui-color-primary-500);
-}
+	&.main {
+		background: var(--ui-color-primary-500);
+	}
 
-.ln.draft {
-	background: var(--cd-draft);
-}
+	&.draft {
+		background: var(--cd-draft);
+	}
 
-.ln.faint {
-	background: var(--ui-text-dimmed);
-	opacity: 0.5;
+	&.faint {
+		background: var(--ui-text-dimmed);
+		opacity: 0.5;
+	}
 }
 
 .head {

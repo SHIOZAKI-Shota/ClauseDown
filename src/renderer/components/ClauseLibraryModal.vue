@@ -160,33 +160,33 @@ function finish() {
 	border-radius: 6px;
 	text-align: left;
 	cursor: pointer;
-}
 
-.item:hover {
-	background: var(--ui-bg-elevated);
-}
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 
-.item.on {
-	background: var(--cd-selected);
-	color: var(--ui-primary);
-}
+	&.on {
+		background: var(--cd-selected);
+		color: var(--ui-primary);
+	}
 
-.item .nm {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.nm {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 
 .preview {
 	overflow-y: auto;
 	border-radius: 8px;
 	padding: 16px;
-}
 
-.preview .paper {
-	padding: 24px 32px;
+	.paper {
+		padding: 24px 32px;
+	}
 }
 
 .err {

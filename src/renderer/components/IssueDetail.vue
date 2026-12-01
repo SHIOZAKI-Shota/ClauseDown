@@ -216,11 +216,11 @@ function openVersion(oid: string) {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-}
 
-.d-head h3 {
-	margin: 0;
-	font-size: 18px;
+	h3 {
+		margin: 0;
+		font-size: 18px;
+	}
 }
 
 .sub {
@@ -234,55 +234,57 @@ function openVersion(oid: string) {
 	margin-bottom: 16px;
 }
 
-.md :deep(p),
-.md :deep(ul),
-.md :deep(ol),
-.md :deep(pre),
-.md :deep(blockquote) {
-	margin: 0 0 0.6em;
-}
+.md {
+	& :deep(p),
+	& :deep(ul),
+	& :deep(ol),
+	& :deep(pre),
+	& :deep(blockquote) {
+		margin: 0 0 0.6em;
+	}
 
-.md :deep(> :last-child) {
-	margin-bottom: 0;
-}
+	& :deep(> :last-child) {
+		margin-bottom: 0;
+	}
 
-.md :deep(ul) {
-	list-style: disc;
-	padding-left: 1.5em;
-}
+	& :deep(ul) {
+		list-style: disc;
+		padding-left: 1.5em;
+	}
 
-.md :deep(ol) {
-	list-style: decimal;
-	padding-left: 1.5em;
-}
+	& :deep(ol) {
+		list-style: decimal;
+		padding-left: 1.5em;
+	}
 
-.md :deep(a) {
-	color: var(--ui-primary);
-	text-decoration: underline;
-}
+	& :deep(a) {
+		color: var(--ui-primary);
+		text-decoration: underline;
+	}
 
-.md :deep(code) {
-	font-family: ui-monospace, monospace;
-	font-size: 0.9em;
-	padding: 0 0.3em;
-	border-radius: 4px;
-	background: var(--ui-bg-elevated);
-}
+	& :deep(code) {
+		font-family: ui-monospace, monospace;
+		font-size: 0.9em;
+		padding: 0 0.3em;
+		border-radius: 4px;
+		background: var(--ui-bg-elevated);
+	}
 
-.md :deep(pre) {
-	padding: 8px 12px;
-	border-radius: 6px;
-	background: var(--ui-bg-elevated);
-	overflow-x: auto;
-}
+	& :deep(pre) {
+		padding: 8px 12px;
+		border-radius: 6px;
+		background: var(--ui-bg-elevated);
+		overflow-x: auto;
+	}
 
-.md :deep(pre code) {
-	padding: 0;
-	background: none;
-}
+	& :deep(pre code) {
+		padding: 0;
+		background: none;
+	}
 
-.md :deep(blockquote) {
-	margin: 0 0 0.6em;
+	& :deep(blockquote) {
+		margin: 0 0 0.6em;
+	}
 }
 
 h4 {
@@ -330,10 +332,10 @@ h4 {
 	gap: 6px;
 	padding: 0 12px;
 	font-size: 12px;
-}
 
-.event .at {
-	margin-left: auto;
+	.at {
+		margin-left: auto;
+	}
 }
 
 .composer {
@@ -359,24 +361,24 @@ h4 {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-}
 
-.vers li {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 13px;
+	li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 13px;
+	}
 }
 
 .oid {
 	font-family: ui-monospace, monospace;
 	color: var(--ui-primary);
 	cursor: pointer;
-}
 
-.oid:disabled {
-	color: var(--ui-text-muted);
-	cursor: default;
+	&:disabled {
+		color: var(--ui-text-muted);
+		cursor: default;
+	}
 }
 
 .vmsg {

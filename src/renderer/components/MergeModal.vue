@@ -202,14 +202,14 @@ h3 {
 	align-items: center;
 	gap: 4px;
 	font-size: 12px;
-}
 
-.notice.warn {
-	color: var(--cd-draft);
-}
+	&.warn {
+		color: var(--cd-draft);
+	}
 
-.notice.ok {
-	color: var(--ui-color-success-500);
+	&.ok {
+		color: var(--ui-color-success-500);
+	}
 }
 
 .note {

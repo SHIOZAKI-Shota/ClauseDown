@@ -120,11 +120,11 @@ const title = computed(() => t.value.repo.switcher.title(app.repo?.name, app.rep
 	text-align: left;
 	color: var(--ui-text);
 	cursor: pointer;
-}
 
-.move:hover,
-.move.on {
-	background: var(--ui-bg-elevated);
+	&:hover,
+	&.on {
+		background: var(--ui-bg-elevated);
+	}
 }
 
 .ml {

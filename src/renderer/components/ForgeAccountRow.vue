@@ -145,10 +145,10 @@ async function removeHost() {
 	padding-bottom: 8px;
 	margin-bottom: 8px;
 	border-bottom: 1px solid var(--ui-border);
-}
 
-.forge:last-of-type {
-	border-bottom: 0;
+	&:last-of-type {
+		border-bottom: 0;
+	}
 }
 
 .adv-toggle {
@@ -159,10 +159,10 @@ async function removeHost() {
 	font-size: 12px;
 	color: var(--ui-text-muted);
 	cursor: pointer;
-}
 
-.adv-toggle:hover {
-	color: var(--ui-text);
+	&:hover {
+		color: var(--ui-text);
+	}
 }
 
 .code-box {

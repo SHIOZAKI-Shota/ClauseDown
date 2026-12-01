@@ -192,16 +192,16 @@ function save() {
 	border: 1px solid var(--ui-border);
 	font-size: 13px;
 	cursor: pointer;
-}
 
-.kind:hover {
-	border-color: var(--k);
-}
+	&:hover {
+		border-color: var(--k);
+	}
 
-.kind.on {
-	border-color: var(--k);
-	background: color-mix(in oklab, var(--k) 15%, transparent);
-	font-weight: 600;
+	&.on {
+		border-color: var(--k);
+		background: color-mix(in oklab, var(--k) 15%, transparent);
+		font-weight: 600;
+	}
 }
 
 .dates {
@@ -209,10 +209,10 @@ function save() {
 	align-items: flex-end;
 	gap: 12px;
 	flex-wrap: wrap;
-}
 
-.dates > .cd-muted {
-	align-self: center;
+	& > .cd-muted {
+		align-self: center;
+	}
 }
 
 .sw {

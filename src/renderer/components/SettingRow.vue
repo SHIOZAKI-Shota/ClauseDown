@@ -25,16 +25,16 @@ defineProps<{ label?: string; description?: string; stacked?: boolean }>()
 	gap: 24px;
 	padding: 12px 0;
 	border-bottom: 1px solid var(--ui-border);
-}
 
-.row:last-child {
-	border-bottom: none;
-}
+	&:last-child {
+		border-bottom: none;
+	}
 
-.row.stacked {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 8px;
+	&.stacked {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 8px;
+	}
 }
 
 .text {

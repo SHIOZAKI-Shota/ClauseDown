@@ -132,26 +132,26 @@ const savedMessage = computed(() => (lastSaved.value ? firstLine(lastSaved.value
 	white-space: nowrap;
 	overflow: hidden;
 	max-width: 100%;
+
+	& > * {
+		flex-shrink: 0;
+	}
+
+	& > .msg {
+		flex-shrink: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 
 .branch {
 	font-weight: 600;
 	color: var(--ui-color-primary-500);
-}
 
-.branch.draft {
-	color: var(--cd-draft);
-}
-
-.version > * {
-	flex-shrink: 0;
-}
-
-.version > .msg {
-	flex-shrink: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	&.draft {
+		color: var(--cd-draft);
+	}
 }
 
 .at {
@@ -162,8 +162,8 @@ const savedMessage = computed(() => (lastSaved.value ? firstLine(lastSaved.value
 	color: var(--cd-draft);
 }
 
-@media (max-width: 1180px) {
-	.doc {
+.doc {
+	@media (width <= 1180px) {
 		display: none;
 	}
 }
@@ -177,15 +177,15 @@ const savedMessage = computed(() => (lastSaved.value ? firstLine(lastSaved.value
 	display: grid !important;
 	grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
 	column-gap: 16px;
-}
 
-.cd-nav > [data-slot='center'] {
-	min-width: 0;
-	justify-content: center;
-	overflow: hidden;
-}
+	& > [data-slot='center'] {
+		min-width: 0;
+		justify-content: center;
+		overflow: hidden;
+	}
 
-.cd-nav > [data-slot='right'] {
-	justify-self: end;
+	& > [data-slot='right'] {
+		justify-self: end;
+	}
 }
 </style>

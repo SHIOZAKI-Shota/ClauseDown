@@ -248,11 +248,11 @@ function save() {
 	border-radius: 4px;
 	text-align: left;
 	cursor: pointer;
-}
 
-.hint.on,
-.hint:hover {
-	background: var(--ui-bg-elevated);
+	&.on,
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 }
 
 .issues {
@@ -265,18 +265,18 @@ function save() {
 	display: flex;
 	align-items: center;
 	gap: 6px;
+
+	.ttl {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 
 .num {
 	color: var(--ui-text-muted);
-}
-
-.chip .ttl {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .row {

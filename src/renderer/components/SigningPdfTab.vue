@@ -300,32 +300,38 @@ async function refreshMyna() {
 	font-size: 12px;
 	margin: 4px 0 8px;
 }
+
 .cert {
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
 	padding: 12px 14px;
 	margin: 8px 0;
+
+	dl {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 4px 16px;
+		margin: 0;
+		font-size: 13px;
+	}
+
+	dt {
+		color: var(--ui-text-muted);
+	}
+
+	dd {
+		margin: 0;
+		word-break: break-all;
+	}
+
+	.actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
+		margin-top: 10px;
+	}
 }
-.cert dl {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: 4px 16px;
-	margin: 0;
-	font-size: 13px;
-}
-.cert dt {
-	color: var(--ui-text-muted);
-}
-.cert dd {
-	margin: 0;
-	word-break: break-all;
-}
-.cert .actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-	margin-top: 10px;
-}
+
 .cert-head {
 	display: flex;
 	align-items: center;
@@ -333,26 +339,31 @@ async function refreshMyna() {
 	gap: 6px;
 	margin-bottom: 8px;
 }
+
 .cert-name {
 	font-weight: 600;
 }
+
 .myna {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	font-size: 13px;
 }
+
 .edit,
 .add {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 }
+
 .edit {
 	border-top: 1px solid var(--ui-border);
 	margin-top: 10px;
 	padding-top: 10px;
 }
+
 .picked {
 	margin-left: 8px;
 	font-size: 12px;
