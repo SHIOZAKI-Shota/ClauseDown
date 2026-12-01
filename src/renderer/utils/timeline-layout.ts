@@ -1,5 +1,14 @@
-import { dayNum, fromDayNum } from '@shared/schedule'
+import { dayNum, fromDayNum, type Occurrence, type Period } from '@shared/schedule'
 import { DAY_MS } from '@shared/date'
+
+export interface TimelineRow {
+	id: string
+	label: string
+	sub?: string
+	title?: string
+}
+export type TimelineItem = Occurrence & { row: string; movable?: boolean; dir?: string }
+export type TimelineBand = Period & { row: string; dir?: string }
 
 export interface Tick {
 	x: number
@@ -84,4 +93,49 @@ export function packLanes<T extends { x: number; w: number; lane: number }>(list
 		pl.lane = lane
 	}
 	return ends.length
+}
+
+export interface Placed {
+	it: TimelineItem
+	x: number
+	w: number
+	lane: number
+	range: boolean
+	color: string
+}
+
+export const LANE_H = 24
+export const BAND_H = 12
+const CHAR_W = 12.5
+
+export function groupBands(bands: TimelineBand[]): Map<string, TimelineBand[]> {
+	const m = new Map<string, TimelineBand[]>()
+	for (const b of bands) {
+		const l = m.get(b.row)
+		if (l) l.push(b)
+		else m.set(b.row, [b])
+	}
+	for (const l of m.values()) l.sort((a, b) => a.date.localeCompare(b.date))
+	return m
+}
+
+export function placeItems(rows: TimelineRow[], items: TimelineItem[], ppd: number, colorOf: (it: TimelineItem) => string, banded: (row: string) => boolean) {
+	const byRow = new Map<string, Placed[]>()
+	for (const r of rows) byRow.set(r.id, [])
+	for (const it of items) {
+		const list = byRow.get(it.row)
+		if (!list) continue
+		const a = dayNum(it.date)
+		const range = !!it.end && it.end > it.date
+		const x = range ? a * ppd : (a + 0.5) * ppd - 6
+		const barW = range ? (dayNum(it.end!) + 1 - a) * ppd : 0
+		const textW = 18 + Array.from(it.title).length * CHAR_W
+		list.push({ it, x, w: Math.max(barW, range ? 8 : textW), lane: 0, range, color: colorOf(it) })
+	}
+	const heights = new Map<string, number>()
+	for (const [row, list] of byRow) {
+		const lanes = packLanes(list)
+		heights.set(row, Math.max(1, lanes) * LANE_H + 10 + (banded(row) ? BAND_H : 0))
+	}
+	return { byRow, heights }
 }

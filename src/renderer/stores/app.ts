@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type {
 	AppSettings,
 	PolicyPending,
@@ -12,16 +12,13 @@ import type {
 	ForgeAccount,
 	RepoRules,
 	ReviewEvent,
-	SyncState,
 } from '@shared/api'
 import { canApprove, DEFAULT_RULES, reviewStatus, type Reviewer, type ReviewStatus } from '@shared/review'
 import { FORGE_LABEL, type ForgeKind } from '@shared/forge'
-import { DEFAULT_PREFS, type AppPrefs, type DocStyle, type RecentDoc } from '@shared/prefs'
-import { messagesOf, resolveLocale, setLocale } from '@shared/i18n'
+import type { DocStyle, RecentDoc } from '@shared/prefs'
 import { resolveFolderStyle, type StyleLayers } from '@shared/folder-style'
-import { ipcError, sameJson, toPlain } from '~/utils/ipc'
+import { sameJson, toPlain } from '~/utils/ipc'
 import { useDebounced } from '~/composables/useDebounced'
-import { revealLabel } from '~/utils/platform'
 import { dissolveSection, placeRepo, renameSection } from '@shared/repo-sections'
 import { isDocView, isRepolessView, useNav, type View } from './nav'
 import { useRepoBadges } from './badges'
@@ -29,8 +26,6 @@ import { useStoredRef } from '~/composables/useStoredRef'
 import { isEnabled, type ExperimentId } from '@shared/experiments'
 
 export const useApp = defineStore('app', () => {
-	const toast = useToast()
-
 	const settings = shallowRef<AppSettings | null>(null)
 	const experiment = (id: ExperimentId) => isEnabled(settings.value, id)
 	const view = ref<View>('home')
@@ -43,9 +38,6 @@ export const useApp = defineStore('app', () => {
 	const repoStates = ref<Record<string, RepoState>>({})
 	const docs = shallowRef<DocFile[]>([])
 	const currentPath = ref<string | null>(null)
-	const syncState = ref<SyncState | null>(null)
-	const busyCount = ref(0)
-	const busy = computed(() => busyCount.value > 0)
 	const compareTarget = ref<{ oldOid: string; newOid: string } | null>(null)
 	const historySelect = ref<string | null>(null)
 	const releasesSelect = ref<string | null>(null)
@@ -93,47 +85,13 @@ export const useApp = defineStore('app', () => {
 	)
 	const me = computed(() => identity.value?.name ?? '')
 	const reviewer = computed<Reviewer>(() => ({ name: me.value || undefined, login: identity.value?.login }))
-	const prefsState = shallowReactive<AppPrefs>({ ...DEFAULT_PREFS })
-	watch(
-		() => settings.value?.prefs,
-		(saved) => {
-			const next: AppPrefs = { ...DEFAULT_PREFS, ...saved }
-			for (const key of Object.keys(next) as (keyof AppPrefs)[]) {
-				if (!sameJson(prefsState[key], next[key])) Object.assign(prefsState, { [key]: next[key] })
-			}
-		},
-		{ immediate: true, flush: 'sync' },
-	)
-	const prefs = computed<AppPrefs>(() => prefsState)
-	const systemLanguages = ref<string[]>([...navigator.languages])
-	const locale = computed(() => resolveLocale(prefs.value.language, systemLanguages.value))
-	watch(locale, (l) => setLocale(l), { immediate: true, flush: 'sync' })
-	const t = computed(() => messagesOf(locale.value))
+	const { prefs, systemLanguages, locale, t, setPrefs, setPrefsLive, resetPrefs } = usePrefs(settings, saveSettings)
+	const { busyCount, busy, notify, notifyExported, run, runOk, copy } = useNotify(t)
 	const styleFor = (path: string) => resolveFolderStyle(prefs.value.docStyle, styleLayers.value, path).style
 	const style = computed<DocStyle>((prev) => {
 		const next = styleFor(currentPath.value ?? '')
 		return prev && sameJson(prev, next) ? prev : next
 	})
-
-	async function setPrefs(patch: Partial<AppPrefs>) {
-		if (!settings.value) return
-		await saveSettings({ ...settings.value, prefs: { ...prefs.value, ...patch } })
-		if (patch.uiScale !== undefined) await window.api.setZoom(patch.uiScale)
-	}
-
-	const saveLive = useDebounced(() => settings.value && saveSettings(settings.value), 500)
-	function setPrefsLive(patch: Partial<AppPrefs>) {
-		if (!settings.value) return
-		settings.value = { ...settings.value, prefs: { ...prefs.value, ...patch } }
-		saveLive()
-	}
-
-	async function resetPrefs() {
-		if (!settings.value) return
-		const { lastDoc, recentDocs } = prefs.value
-		await saveSettings({ ...settings.value, prefs: { ...structuredClone(DEFAULT_PREFS), lastDoc, recentDocs } })
-		await window.api.setZoom(DEFAULT_PREFS.uiScale)
-	}
 
 	const statusOf = (b: BranchInfo): ReviewStatus => reviewStatus(reviews.value, b.name, b.oid, rules.value)
 	const currentStatus = computed(() => (currentBranch.value && onDraft.value ? statusOf(currentBranch.value) : null))
@@ -147,72 +105,6 @@ export const useApp = defineStore('app', () => {
 			return canApprove(reviewer.value, s.request, rules.value)
 		}),
 	)
-
-	function notify(text: string, error = false) {
-		toast.add({
-			title: text,
-			color: error ? 'error' : 'success',
-			icon: error ? 'i-lucide-circle-alert' : 'i-lucide-circle-check',
-			duration: error ? 8000 : 3000,
-		})
-	}
-
-	function notifyExported(text: string, path: string) {
-		toast.add({
-			title: text,
-			description: path.split(/[\\/]/).pop(),
-			color: 'success',
-			icon: 'i-lucide-circle-check',
-			duration: 8000,
-			actions: [
-				{ label: t.value.common.open, icon: 'i-lucide-external-link', size: 'sm', onClick: () => void run(() => window.api.openExported(path)) },
-				{
-					label: revealLabel(),
-					size: 'sm',
-					color: 'neutral',
-					variant: 'outline',
-					onClick: () => void run(() => window.api.showExported(path)),
-				},
-			],
-		})
-	}
-
-	async function run<T>(fn: () => Promise<T>, done?: string, opts: { busy?: boolean; flag?: Ref<boolean> } = {}): Promise<T | undefined> {
-		const counted = opts.busy ?? true
-		if (counted) busyCount.value++
-		if (opts.flag) opts.flag.value = true
-		try {
-			const r = await fn()
-			if (done) notify(done)
-			return r
-		} catch (e) {
-			notify(ipcError(e), true)
-			return undefined
-		} finally {
-			if (counted) busyCount.value--
-			if (opts.flag) opts.flag.value = false
-		}
-	}
-
-	async function copy(text: string, done: string) {
-		try {
-			await navigator.clipboard.writeText(text)
-			notify(done)
-		} catch {
-			notify(t.value.common.copyFailed, true)
-		}
-	}
-	async function runOk(fn: () => Promise<unknown>, done?: string, opts: { flag?: Ref<boolean> } = {}): Promise<boolean> {
-		const ok = await run(
-			async () => {
-				await fn()
-				return true
-			},
-			done,
-			opts,
-		)
-		return !!ok
-	}
 
 	const docListeners = new Set<(e: DocChangedEvent) => void>()
 	function onDocChanged(cb: (e: DocChangedEvent) => void): () => void {
@@ -310,7 +202,7 @@ export const useApp = defineStore('app', () => {
 		openDoc(r.path)
 	}
 
-	async function saveSettings(next: AppSettings) {
+	async function saveSettings(next: AppSettings): Promise<void> {
 		settings.value = next
 		await window.api.saveSettings(toPlain(next))
 	}
@@ -381,11 +273,11 @@ export const useApp = defineStore('app', () => {
 	function markChanged(path: string) {
 		if (docs.value.some((d) => d.path === path && !d.changed)) docs.value = docs.value.map((d) => (d.path === path ? { ...d, changed: true } : d))
 	}
-	async function flushEditor() {
+	async function flushEditor(): Promise<void> {
 		if (editorFlush) await editorFlush()
 	}
 
-	async function afterBranchChange() {
+	async function afterBranchChange(): Promise<void> {
 		await refreshDocs()
 		reloadKey.value++
 		if (currentPath.value && !docs.value.some((d) => d.path === currentPath.value)) {
@@ -461,75 +353,6 @@ export const useApp = defineStore('app', () => {
 		view.value = 'compare'
 	}
 
-	async function publishRepo(url: string): Promise<boolean> {
-		const dir = repoDir.value
-		if (!dir || !settings.value) return false
-		await flushEditor()
-		const saved = await run(() => window.api.publishRepo(dir, url))
-		if (!saved) return false
-		await saveSettings({ ...settings.value, repos: settings.value.repos.map((r) => (r.dir === dir ? { ...r, url: saved } : r)) })
-		await refreshDocs()
-		syncState.value = await window.api.sync(dir)
-		notify(t.value.shell.notify.published)
-		return true
-	}
-
-	async function setRepoUrl(dir: string, url: string | undefined) {
-		if (!settings.value) return
-		await saveSettings({ ...settings.value, repos: settings.value.repos.map((r) => (r.dir === dir ? { ...r, url } : r)) })
-	}
-
-	async function changeRemote(url: string): Promise<boolean> {
-		const dir = repoDir.value
-		if (!dir) return false
-		await flushEditor()
-		const saved = await run(() => window.api.changeRemote(dir, url))
-		if (!saved) return false
-		await setRepoUrl(dir, saved)
-		await refreshDocs()
-		syncState.value = await window.api.sync(dir)
-		notify(t.value.shell.notify.remoteChanged)
-		return true
-	}
-
-	async function disconnectRemote(): Promise<boolean> {
-		const dir = repoDir.value
-		if (!dir) return false
-		if (!(await runOk(() => window.api.disconnectRemote(dir)))) return false
-		await setRepoUrl(dir, undefined)
-		await refreshDocs()
-		syncState.value = { state: 'local' }
-		notify(t.value.shell.notify.remoteRemoved)
-		return true
-	}
-
-	let syncing: ReturnType<typeof runSync> | null = null
-	function sync() {
-		syncing ??= runSync().finally(() => (syncing = null))
-		return syncing
-	}
-	async function runSync() {
-		if (!repoDir.value || repoProblem.value) return
-		await flushEditor()
-		busyCount.value++
-		try {
-			let s = await window.api.sync(repoDir.value)
-			if (s.state === 'ahead') s = await window.api.push(repoDir.value)
-			syncState.value = s
-			if (s.state === 'behind') {
-				await afterBranchChange()
-				syncState.value = { state: 'upToDate' }
-				notify(t.value.shell.notify.pulled)
-			} else {
-				await refreshDocs()
-			}
-			if (s.state === 'error') notify(s.message, true)
-			return s
-		} finally {
-			busyCount.value--
-		}
-	}
-
 	function labelForReturn(v: View) {
 		const r = t.value.shell.returnTo
 		if (isDocView(v)) return r.doc(currentDoc.value?.title ?? r.docFallback)
@@ -538,6 +361,20 @@ export const useApp = defineStore('app', () => {
 		if (v === 'issues') return r.issues
 		return r.home
 	}
+	const { syncState, setRepoUrl, publishRepo, changeRemote, disconnectRemote, sync } = useRemote({
+		settings,
+		repoDir,
+		repoProblem,
+		busyCount,
+		t,
+		saveSettings,
+		flushEditor,
+		refreshDocs,
+		afterBranchChange,
+		run,
+		runOk,
+		notify,
+	})
 	const { dueCount, refreshDueCount, openIssueCount, refreshIssueCount } = useRepoBadges(repoDir, scheduleKey)
 	const { lastDocView, returnLabel, pageReturnLabel, leavePage, goBack, goRepoHome } = useNav(view, {
 		hasRepo: () => !!repoDir.value,

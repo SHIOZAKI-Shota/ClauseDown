@@ -8,7 +8,7 @@ import { useStoredRef } from '~/composables/useStoredRef'
 import { baseName, folderOf } from '~/utils/folders'
 import { daysUntil, fmtDate, fmtRange, fmtSpan, untilLabel } from '~/utils/format'
 import { useT } from '~/composables/useT'
-import type { TimelineBand, TimelineItem, TimelineRow } from '~/components/TimelineChart.vue'
+import type { TimelineBand, TimelineItem, TimelineRow } from '~/utils/timeline-layout'
 import { docStem } from '@shared/doc-path'
 
 const props = defineProps<{ all?: boolean }>()

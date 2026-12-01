@@ -1,41 +1,34 @@
 <script setup lang="ts">
 import { useConfirm } from '~/composables/useConfirm'
-import type { DropdownMenuItem } from '@nuxt/ui'
-import { parseLegal, articleTitle } from '@shared/legal-parser'
+import { parseLegal } from '@shared/legal-parser'
 import { renderDoc } from '@shared/legal-renderer'
 import { fillSignatureTable, signatureTableHtml } from '@shared/mdsig-table'
-import { SIGNATURE_MARKER } from '@mdsig/core'
 import { messagesOf } from '@shared/i18n'
 import { CONTRACT_PRESET, DEFAULT_CONFIG, readConfig, writeConfig, type DocConfig } from '@shared/config'
-import { extOfMime } from '@shared/images'
-import { clauseInsertLine, type ClauseInsert } from '@shared/clauses'
 import { backRefs } from '@shared/doc-view'
 import { spellLang } from '@shared/legal-styles'
-import { docTemplates } from '@shared/doc-templates'
-import { titleEndLine } from '@shared/toc'
 import { useApp } from '~/stores/app'
-import { lastAtOrBefore } from '~/utils/legal-editor'
-import { toPlain } from '~/utils/ipc'
 import { useStoredRef } from '~/composables/useStoredRef'
 import { useT } from '~/composables/useT'
-import { useArticleTrail } from '~/composables/useArticleTrail'
-import { useElementSize } from '@vueuse/core'
-import { usePane, paneStyle, type Pane } from '~/composables/usePane'
+import { paneStyle } from '~/composables/usePane'
 import { vLiveStyle } from '~/utils/live-style'
-import CodeEditor from '~/components/CodeEditor.vue'
-import type { EditorIssue } from '~/components/IssuePane.vue'
+import type CodeEditor from '~/components/CodeEditor.vue'
 import type PdfPagesView from '~/components/PdfPages.vue'
 import type { SaveRequest } from '~/components/SaveVersionModal.vue'
-import type { SealInsert } from '~/components/SealModal.vue'
-import { usePdfSign } from '~/composables/usePdfSign'
 import { usePrintPreview } from '~/composables/usePrintPreview'
 import { useAutosave } from '~/composables/useAutosave'
 import { useSignatureVerify } from '~/composables/useSignatureVerify'
-import { MD_SIG_COLOR, MD_SIG_ICON } from '~/utils/sig-icons'
+import { useEditorLayout } from '~/composables/useEditorLayout'
+import { useEditorInserts } from '~/composables/useEditorInserts'
+import { useEditorContextMenu } from '~/composables/useEditorContextMenu'
+import { useSealInsert } from '~/composables/useSealInsert'
+import { useIssueNav } from '~/composables/useIssueNav'
+import { usePreviewSync } from '~/composables/usePreviewSync'
+import { useAiSession } from '~/composables/useAiSession'
+import { useDocExport } from '~/composables/useDocExport'
 import type { DocPreset } from '@shared/doc-preset'
 import { docStem } from '@shared/doc-path'
 import { useZoom } from '~/composables/useZoom'
-import { DEFAULT_MARK_MM } from '@shared/seal'
 
 const app = useApp()
 const t = useT()
@@ -52,37 +45,7 @@ const cursorLine = ref(0)
 const cursor = { line: cursorLine }
 const history = ref({ undo: 0, redo: 0 })
 
-const layout = useStoredRef('clausedown.editorLayout', { mode: 'split' as 'split' | 'edit' | 'preview', ai: false })
-
-const outlinePane = usePane('outline', { size: 230, min: 160, max: 480, collapsed: isDemo() })
-const aiPane = usePane('ai', { size: 360, min: 280, max: 760 })
-const editBase = usePane('edit', { size: 0, min: 260, max: 2400 })
-const editPane: Pane = { ...editBase, collapse: () => (layout.value.mode = 'preview'), expand: () => (layout.value.mode = 'split') }
-const previewPane: Pane = {
-	...editBase,
-	grow: (s) => editBase.shrink(s),
-	shrink: (s) => editBase.grow(s),
-	collapse: () => (layout.value.mode = 'edit'),
-	expand: () => (layout.value.mode = 'split'),
-}
-const editCol = ref<HTMLDivElement>()
-const toolbar = ref<HTMLDivElement>()
-const { width: toolbarWidth } = useElementSize(toolbar)
-const compact = computed(() => toolbarWidth.value > 0 && toolbarWidth.value < 1150)
-editBase.measure.value = () => editCol.value?.offsetWidth ?? 0
-
-const body = ref<HTMLDivElement>()
-const { width: bodyWidth } = useElementSize(body)
-const PREVIEW_MIN = 420
-const squeezed = computed(() => {
-	if (layout.value.mode !== 'split' || !layout.value.ai || aiPane.state.value.collapsed || !bodyWidth.value) return false
-	const outline = outlinePane.state.value.collapsed ? 40 : outlinePane.state.value.size || outlinePane.opts.min
-	const ai = aiPane.state.value.size || aiPane.opts.min
-	return bodyWidth.value - outline - ai - editBase.opts.min < PREVIEW_MIN
-})
-const mode = computed(() => (squeezed.value ? 'edit' : layout.value.mode))
-const previewRail = computed<Pane>(() => (squeezed.value ? { ...previewPane, expand: () => aiPane.collapse() } : previewPane))
-const editStyle = computed(() => (mode.value === 'split' ? paneStyle(editBase) : { flex: '1 1 0' }))
+const { layout, outlinePane, aiPane, editBase, editPane, previewPane, editCol, body, squeezed, mode, previewRail, editStyle } = useEditorLayout()
 
 const settled = ref('')
 let parseTimer: ReturnType<typeof setTimeout> | undefined
@@ -90,6 +53,7 @@ watch(text, (v) => {
 	clearTimeout(parseTimer)
 	parseTimer = setTimeout(() => (settled.value = v), v.length > 200_000 ? 500 : 120)
 })
+onBeforeUnmount(() => clearTimeout(parseTimer))
 const doc = computed(() => parseLegal(settled.value))
 const backs = computed(() => backRefs(settled.value, doc.value))
 const countArticles = (d: typeof doc.value) => d.chapters.reduce((n, ch) => n + ch.articles.length, 0)
@@ -146,257 +110,15 @@ watch(
 
 const { saving, writeNow, reset, reloadFromDisk, cancel: cancelSave } = useAutosave({ text, loaded, path, flush: () => editor.value?.flush() })
 
-const indentOf = () => /^(\s*)/.exec(editor.value?.currentLine() ?? '')![1].length
-function addChapter() {
-	editor.value?.insertAfterLine('\n## ', 4)
-}
-function addArticle() {
-	editor.value?.insertAfterLine('\n### \n- ', 5)
-}
-function addBranchArticle() {
-	editor.value?.insertAfterLine('\n###  {branch}\n- ', 5)
-}
-function addDeletedArticle() {
-	editor.value?.insertAfterLine('\n### {deleted}\n')
-}
-function addNumberedArticle() {
-	editor.value?.insertAfterLine('\n###  {n=}\n- ', 9)
-}
-function addItemNumber() {
-	editor.value?.insertAfterBullet('{n=} ', 3)
-}
-function addItemBranch() {
-	editor.value?.insertAfterBullet('{b=} ', 3)
-}
-function addPreamble() {
-	editor.value?.insertPreamble()
-}
 const guides = computed(() => ({
 	chapter: app.prefs.guideChapter,
 	article: app.prefs.guideArticle,
 	block: app.prefs.guideBlock,
 	indent: app.prefs.guideIndent,
 }))
-const tpl = () => docTemplates(doc.value.lang)
-function addCover() {
-	if (doc.value.cover) return editor.value?.goToLine(doc.value.cover.line)
-	const body = tpl().cover(doc.value.title || '')
-	editor.value?.insertBelow(titleEndLine(text.value), body, body.indexOf('\n') + 1)
-}
-function addToc() {
-	if (doc.value.toc) return editor.value?.goToLine(doc.value.toc.line)
-	const after = doc.value.cover ? doc.value.cover.end : titleEndLine(text.value)
-	editor.value?.insertBelow(after, '[[_TOC_]]')
-}
-function addSupplement() {
-	const { body, cursor } = tpl().supplement
-	editor.value?.insertAfterLine(body, body.indexOf(cursor))
-}
-function addSignatureTable() {
-	if (doc.value.signatureTable) return editor.value?.goToLine(doc.value.signatureTable.line)
-	editor.value?.insertAfterLine(SIGNATURE_MARKER, 0)
-}
-function addClosing() {
-	const { body, cursor } = tpl().closing
-	editor.value?.insertAfterLine(body, body.indexOf(cursor))
-}
-function addParagraph() {
-	editor.value?.insertAfterLine('- ')
-}
-function addItem() {
-	const indent = indentOf()
-	editor.value?.insertAfterLine(indent >= 2 ? `${' '.repeat(indent)}- ` : '  - ')
-}
-function addSubitem() {
-	editor.value?.insertAfterLine(`${' '.repeat(Math.max(indentOf() + 2, 4))}- `)
-}
-function blockIndent() {
-	const line = editor.value?.currentLine() ?? ''
-	return /^\s*[-*+]\s/.test(line) ? ' '.repeat(indentOf() + 2) : ''
-}
-function addTable() {
-	const i = blockIndent()
-	const body = tpl()
-		.table.map((l) => i + l)
-		.join('\n')
-	editor.value?.insertAfterLine(`\n${body}\n`, 1 + i.length + 2)
-}
-function addInlineMath() {
-	editor.value?.wrapInline('$', '$')
-}
-function addMathBlock() {
-	const i = blockIndent()
-	const body = ['```math', tpl().math, '```'].map((l) => i + l).join('\n')
-	editor.value?.insertAfterLine(`\n${body}\n`, 1 + i.length + 8)
-}
-function addFigure() {
-	const i = blockIndent()
-	const body = ['```mermaid', 'flowchart LR', ...tpl().flow, '```'].map((l) => i + l).join('\n')
-	editor.value?.insertAfterLine(`\n${body}\n`, 1 + body.indexOf('A['))
-}
-async function addImages(files: File[]) {
-	for (const f of files) {
-		const data = new Uint8Array(await f.arrayBuffer())
-		const saved = await app.run(() => window.api.saveImage(app.repoDir!, path, data, extOfMime(f.type) ?? 'png'))
-		if (saved) editor.value?.insertBlock(`![${tpl().figure}](${saved.src})`)
-	}
-}
-function pickImages() {
-	const input = document.createElement('input')
-	input.type = 'file'
-	input.accept = 'image/png,image/jpeg,image/gif,image/webp'
-	input.multiple = true
-	input.onchange = () => void addImages([...(input.files ?? [])])
-	input.click()
-}
-function addAppendix() {
-	const { appendix, table } = tpl()
-	editor.value?.insertAfterLine(`\n## ${appendix} {appendix}\n${table.join('\n')}\n`, 4)
-}
-const pdfSign = usePdfSign()
-const sealOpen = ref(false)
-const CLOSING_RE = /^##\s.*\{[^}]*\bclosing\b[^}]*\}/
-function inClosing(): boolean {
-	const lines = text.value.split('\n').slice(0, (editor.value?.cursorLineIndex() ?? 0) + 1)
-	for (let i = lines.length - 1; i >= 0; i--) {
-		if (/^##\s/.test(lines[i])) return CLOSING_RE.test(lines[i])
-	}
-	return false
-}
-function closingEnd(): number | null {
-	const lines = text.value.split('\n')
-	const start = lines.findIndex((l) => CLOSING_RE.test(l))
-	if (start < 0) return null
-	let end = lines.findIndex((l, i) => i > start && /^##\s/.test(l))
-	if (end < 0) end = lines.length
-	while (end - 1 > start && !lines[end - 1].trim()) end--
-	return end - 1
-}
-async function insertSeal(s: SealInsert) {
-	if (!app.repoDir) return
-	const saved = await app.run(() => window.api.saveImage(app.repoDir!, path, s.png, 'png'))
-	if (!saved) return
-	const size = s.size && s.size !== DEFAULT_MARK_MM[s.mark ?? 'seal'] ? `=${s.size}mm` : ''
-	const mark = `![${s.label.replace(/[[\]]/g, '')}](${saved.src}){${s.mark ?? 'seal'}${size}}`
-	const sm = t.value.signing.sealModal
-	if (!inClosing() && (await ask({ title: sm.outsideClosing, description: sm.outsideClosingDesc, confirmLabel: sm.toClosing, cancelLabel: sm.here }))) {
-		const end = closingEnd()
-		if (end === null) {
-			editor.value?.goToLine(text.value.split('\n').length - 1)
-			addClosing()
-		} else editor.value?.goToLine(end)
-		editor.value?.insertBlock(mark)
-		return
-	}
-	const line = editor.value?.currentLine() ?? ''
-	editor.value?.insertAtCursor(line.trim() ? ` ${mark}` : mark)
-}
-function addPageBreak() {
-	editor.value?.insertBeforeLines('{break}')
-}
-const propFor = ref<{ sample: string; inline: boolean } | null>(null)
-function addFormat() {
-	const s = editor.value?.selectionInfo()
-	if (s) propFor.value = { sample: s.text, inline: s.inline }
-}
-function applyProp(r: { open: string; close: string; mode: 'inline' | 'lines'; onlyBreak: boolean }) {
-	propFor.value = null
-	if (r.onlyBreak) editor.value?.insertBeforeLines(r.open)
-	else if (r.mode === 'inline') editor.value?.wrapInline(r.open, r.close)
-	else editor.value?.wrapLines(r.open, r.close, r.open.length)
-}
-const selEmpty = ref(true)
-function onEditorMenu() {
-	selEmpty.value = editor.value?.selectionInfo().empty ?? true
-}
-async function editCommand(cmd: 'cut' | 'copy' | 'paste') {
-	editor.value?.focus()
-	await nextTick()
-	await window.api.editCommand(cmd)
-}
-const editMenu = computed<DropdownMenuItem[][]>(() => {
-	const m = t.value.editor.context
-	return [
-		[
-			{ label: m.cut, icon: 'i-lucide-scissors', kbds: ['meta', 'x'], disabled: selEmpty.value, onSelect: () => editCommand('cut') },
-			{ label: m.copy, icon: 'i-lucide-copy', kbds: ['meta', 'c'], disabled: selEmpty.value, onSelect: () => editCommand('copy') },
-			{ label: m.paste, icon: 'i-lucide-clipboard', kbds: ['meta', 'v'], onSelect: () => editCommand('paste') },
-		],
-		[
-			{ label: selEmpty.value ? m.formatLine : m.formatSelection, icon: 'i-lucide-type', onSelect: addFormat },
-			{ label: m.pageBreakBefore, icon: 'i-lucide-separator-horizontal', onSelect: addPageBreak },
-		],
-		[{ label: m.insertRef, icon: 'i-lucide-link', onSelect: () => editor.value?.insertRef() }, backRefItem.value],
-		[{ label: hereLine.value >= 0 ? m.issueArticle : m.issueDoc, icon: 'i-lucide-list-todo', onSelect: issueHere }],
-	]
-})
-const articleLineAt = (withDeleted: boolean) => {
-	let line = -1
-	for (const ch of doc.value.chapters)
-		for (const a of ch.articles) if ((withDeleted || !a.deleted) && a.line >= 0 && a.line <= cursorLine.value) line = a.line
-	return line
-}
-const refLine = computed(() => articleLineAt(true))
-const hereLine = computed(() => articleLineAt(false))
-const backRefItem = computed<DropdownMenuItem>(() => {
-	const list = backs.value.get(refLine.value) ?? []
-	return list.length
-		? {
-				label: t.value.editor.context.backRefs(list.length),
-				icon: 'i-lucide-corner-up-left',
-				children: list.map((b) => ({ label: b.label, onSelect: () => editor.value?.goToLine(b.line) })),
-			}
-		: { label: t.value.editor.context.noBackRefs, icon: 'i-lucide-corner-up-left', disabled: true }
-})
-function articleHere() {
-	for (const ch of doc.value.chapters)
-		for (const a of ch.articles) if (!a.deleted && a.line === hereLine.value) return { label: a.label, title: articleTitle(a, doc.value) }
-	return null
-}
-function issueHere() {
-	const name = app.docs.find((d) => d.path === path)?.title ?? path
-	const a = articleHere()
-	const where = a ? `${name} ${a.label}${a.title ? `（${a.title}）` : ''}` : name
-	app.openIssues({ draft: { title: '', body: where } })
-}
-const issueList = shallowRef<EditorIssue[]>([])
-const issues = computed(() => {
-	const errors = issueList.value.filter((i) => i.severity === 'error').length
-	return { errors, warnings: issueList.value.length - errors }
-})
-const issuesOpen = useStoredRef('clausedown.issues.open', false)
-const issueFilter = ref<'all' | 'error' | 'warning'>('all')
-const activeIssue = ref<number | null>(null)
-const issueNote = ref<{ kind: 'error' | 'warning'; text: string } | null>(null)
-let issueTimer: ReturnType<typeof setTimeout> | undefined
-const ISSUE_KINDS = [
-	{ kind: 'error', count: 'errors', icon: 'i-lucide-circle-x', color: 'error' },
-	{ kind: 'warning', count: 'warnings', icon: 'i-lucide-triangle-alert', color: 'warning' },
-] as const
-function noteIssue(it: EditorIssue | null | undefined) {
-	clearTimeout(issueTimer)
-	activeIssue.value = it?.from ?? null
-	issueNote.value = it ? { kind: it.severity, text: it.message } : null
-	if (it) issueTimer = setTimeout(() => (issueNote.value = null), 10_000)
-}
-function goIssue(kind: 'error' | 'warning', dir: 1 | -1) {
-	noteIssue(editor.value?.nextIssue(kind, dir))
-}
-function pickIssue(it: EditorIssue) {
-	editor.value?.selectIssue(it)
-	noteIssue(it)
-}
-function toggleIssues(kind: 'all' | 'error' | 'warning') {
-	if (issuesOpen.value && issueFilter.value === kind) issuesOpen.value = false
-	else {
-		issueFilter.value = kind
-		issuesOpen.value = true
-	}
-}
-watch(text, () => (issueNote.value = null))
+
 const sigOpen = useStoredRef('clausedown.signatures.open', false)
 const { cdsign, sigReport, sigBusy, sigState, sigCount, sigFull, verifySignatures, trustSignature } = useSignatureVerify({ doc, source: settled, path })
-const cdsignOpen = ref(false)
 const hasImages = computed(() => /!\[[^\]]*\]\((?!https?:)/.test(settled.value))
 let blockedNoted = false
 function noteBlocked() {
@@ -408,6 +130,14 @@ function noteBlocked() {
 watch(sigFull, (full) => {
 	if (full) showConfig.value = false
 })
+
+const ins = useEditorInserts({ editor, text, doc, path, cdsign, cursorLine })
+const { insertMenu, onShortcut, addImages, propFor, applyProp, showClauses, clauseLibrary, insertClause, sealOpen } = ins
+const { insertSeal } = useSealInsert({ editor, text, path, addClosing: ins.addClosing })
+const { editMenu, onEditorMenu } = useEditorContextMenu({ editor, doc, backs, cursorLine, path, addFormat: ins.addFormat, addPageBreak: ins.addPageBreak })
+const ADDERS = { article: ins.addArticle, paragraph: ins.addParagraph, item: ins.addItem, subitem: ins.addSubitem }
+
+const { issueList, issues, issuesOpen, issueFilter, activeIssue, issueNote, goIssue, pickIssue, toggleIssues } = useIssueNav({ editor, text })
 function toggleSignatures() {
 	sigOpen.value = !sigOpen.value
 	if (sigOpen.value) issuesOpen.value = false
@@ -415,94 +145,6 @@ function toggleSignatures() {
 watch(issuesOpen, (v) => {
 	if (v) sigOpen.value = false
 })
-const clauseLibraryOn = computed(() => app.experiment('clauseLibrary'))
-const houritsuExportOn = computed(() => app.experiment('houritsuExport'))
-const showClauses = ref(false)
-const clauseLibrary = computed(() => (clauseLibraryOn.value ? (app.settings?.repos.find((r) => r.dir === app.settings?.clauseLibrary) ?? null) : null))
-function openClauses() {
-	if (!clauseLibrary.value) return app.notify(t.value.editor.clauseLibraryMissing, true)
-	showClauses.value = true
-}
-function insertClause(r: ClauseInsert) {
-	showClauses.value = false
-	const lines = text.value.replace(/\r\n/g, '\n').split('\n')
-	editor.value?.insertClause(clauseInsertLine(doc.value, lines, cursorLine.value), r.block, r.lineEdits)
-}
-function backToEditor(e: Event) {
-	e.preventDefault()
-	editor.value?.focus()
-}
-const insertMenu = computed<DropdownMenuItem[][]>(() => {
-	const m = t.value.editor.insert
-	return [
-		[
-			{ label: m.chapter, icon: 'i-lucide-heading-2', onSelect: addChapter },
-			{
-				label: m.article,
-				icon: 'i-lucide-heading-3',
-				children: [
-					{ label: m.article, kbds: ['meta', 'alt', 'a'], onSelect: addArticle },
-					{ label: m.branchArticle, onSelect: addBranchArticle },
-					{ label: m.deletedArticle, onSelect: addDeletedArticle },
-					{ label: m.numberedArticle, onSelect: addNumberedArticle },
-				],
-			},
-			{
-				label: m.paraItem,
-				icon: 'i-lucide-list',
-				children: [
-					{ label: m.paragraph, kbds: ['meta', 'alt', 'p'], onSelect: addParagraph },
-					{ label: m.item, kbds: ['meta', 'alt', 'i'], onSelect: addItem },
-					{ label: m.subitem, onSelect: addSubitem },
-					{ label: m.itemNumber, onSelect: addItemNumber },
-					{ label: m.itemBranch, onSelect: addItemBranch },
-				],
-			},
-		],
-		[
-			{ label: m.cover, icon: 'i-lucide-book-open', onSelect: addCover },
-			{ label: m.toc, icon: 'i-lucide-list-tree', onSelect: addToc },
-			{ label: m.preamble, icon: 'i-lucide-pilcrow', onSelect: addPreamble },
-			{ label: m.supplement, icon: 'i-lucide-book-plus', onSelect: addSupplement },
-			{ label: m.closing, icon: 'i-lucide-pen-line', onSelect: addClosing },
-			{ label: m.seal, icon: 'i-lucide-stamp', onSelect: () => (sealOpen.value = true) },
-			...(cdsign.value ? [{ label: m.signatureTable, icon: 'i-lucide-signature', onSelect: addSignatureTable }] : []),
-			{ label: m.appendix, icon: 'i-lucide-sheet', onSelect: addAppendix },
-		],
-		[
-			{
-				label: m.table,
-				icon: 'i-lucide-table',
-				children: [
-					{ label: m.table, onSelect: addTable },
-					{ label: m.mergeRight, onSelect: () => editor.value?.insertAtCursor('>') },
-					{ label: m.mergeUp, onSelect: () => editor.value?.insertAtCursor('^') },
-				],
-			},
-			{ label: m.figure, icon: 'i-lucide-workflow', onSelect: addFigure },
-			{
-				label: m.math,
-				icon: 'i-lucide-sigma',
-				children: [
-					{ label: m.inlineMath, onSelect: addInlineMath },
-					{ label: m.displayMath, onSelect: addMathBlock },
-				],
-			},
-			{ label: m.image, icon: 'i-lucide-image', onSelect: pickImages },
-			{ label: m.ref, icon: 'i-lucide-link', kbds: ['[', '['], onSelect: () => editor.value?.insertRef() },
-		],
-		[
-			{ label: m.pageBreak, icon: 'i-lucide-separator-horizontal', onSelect: addPageBreak },
-			{ label: m.format, icon: 'i-lucide-type', onSelect: addFormat },
-		],
-		...(clauseLibraryOn.value ? [[{ label: m.clauseLibrary, icon: 'i-lucide-library', onSelect: openClauses }]] : []),
-	]
-})
-function onShortcut(kind: 'article' | 'paragraph' | 'item') {
-	if (kind === 'article') addArticle()
-	else if (kind === 'paragraph') addParagraph()
-	else addItem()
-}
 
 function changeConfig(c: DocConfig) {
 	editor.value?.flush()
@@ -514,54 +156,7 @@ function preset(kind: DocPreset) {
 	changeConfig({ doc, ...structuredClone(CONTRACT_PRESET) })
 }
 
-let lineNums: number[] = []
-let lineEls: HTMLElement[] = []
-let activeEl: HTMLElement | null = null
-let scrollEl: HTMLElement | null = null
-function indexPreview() {
-	lineEls = []
-	lineNums = []
-	for (const el of preview.value?.querySelectorAll<HTMLElement>('[data-line]') ?? []) {
-		const n = Number(el.dataset.line)
-		if (n < 0) continue
-		lineEls.push(el)
-		lineNums.push(n)
-	}
-	activeEl = null
-	scrollEl = null
-	setActive(cursorLine.value, false)
-}
-watch(html, indexPreview, { flush: 'post' })
-function elementAt(line: number): HTMLElement | null {
-	const i = lastAtOrBefore(lineNums, line)
-	return i < 0 ? null : lineEls[i]
-}
-function setActive(line: number, reveal: boolean) {
-	const el = elementAt(line)
-	if (el === activeEl) return
-	activeEl?.classList.remove('cd-active')
-	activeEl = el
-	if (!el) return
-	el.classList.add('cd-active')
-	if (reveal) el.scrollIntoView({ block: 'nearest' })
-}
-function onCursor(line: number) {
-	cursorLine.value = line
-	if (showPrint.value) pdfPages.value?.reveal(line)
-	else setActive(line, true)
-}
-function onScroll(top: number) {
-	if (showPrint.value) return pdfPages.value?.follow(top)
-	const host = preview.value
-	const el = elementAt(top)
-	if (!host || !el || el === scrollEl) return
-	scrollEl = el
-	host.scrollTo({ top: el.offsetTop - 24 })
-}
-function onPreviewClick(e: MouseEvent) {
-	const el = (e.target as HTMLElement).closest<HTMLElement>('[data-line]')
-	if (el) editor.value?.goToLine(Number(el.dataset.line))
-}
+const { onCursor, onScroll, onPreviewClick } = usePreviewSync({ editor, preview, pdfPages, html, showPrint, cursorLine })
 const { zoomEditor, zoomPreview } = useZoom()
 
 async function saveVersion(input: SaveRequest) {
@@ -583,37 +178,7 @@ async function saveVersion(input: SaveRequest) {
 	if (s?.state === 'local' || s?.state === 'upToDate') app.notify(t.value.editor.savedVersion(app.onDraft ? (app.currentBranch?.label ?? '') : null))
 }
 
-const aiRunning = ref(false)
-const beforeAi = ref<string | null>(null)
-const aiChanged = ref(false)
-
-const offDocChanged = app.onDocChanged(async (e) => {
-	if (e.dir !== app.repoDir || e.path !== path) return
-	await reloadFromDisk()
-	if (e.by === 'ai') aiChanged.value = true
-	else app.notify(t.value.editor.externalAi)
-})
-onBeforeUnmount(() => {
-	offDocChanged()
-	clearTimeout(parseTimer)
-	clearTimeout(issueTimer)
-})
-
-async function onAiStart() {
-	await writeNow()
-	beforeAi.value = text.value
-	aiChanged.value = false
-	aiRunning.value = true
-}
-async function onAiEnd() {
-	aiRunning.value = false
-	await reloadFromDisk()
-}
-function revertAi() {
-	if (beforeAi.value === null) return
-	text.value = beforeAi.value
-	aiChanged.value = false
-}
+const { aiRunning, beforeAi, aiChanged, onAiStart, onAiEnd, revertAi } = useAiSession({ text, path, writeNow, reloadFromDisk })
 
 async function discard() {
 	const d = t.value.editor.discardConfirm
@@ -631,16 +196,7 @@ async function discard() {
 	reset(fresh)
 }
 
-async function exportAs(format: 'pdf' | 'docx' | 'html' | 'md') {
-	await writeNow()
-	const name = doc.value.title || path.replace(/\.md$/, '')
-	const signing = format === 'pdf' ? await pdfSign.plan('export', `${name}.pdf`, undefined, { dir: app.repoDir ?? undefined }) : { sign: false }
-	if (!signing) return
-	const out = await app.run(() =>
-		window.api.exportFile({ kind: 'doc', format, source: text.value, name, style: toPlain(app.style), dir: app.repoDir!, docPath: path, ...signing }),
-	)
-	if (out) app.notifyExported(t.value.editor.exported, out)
-}
+const { exportMenu, cdsignOpen } = useDocExport({ doc, text, path, cdsign, writeNow })
 
 const changed = computed(() => app.currentDoc?.changed)
 async function openSave() {
@@ -655,171 +211,28 @@ async function saveShortcut() {
 	else app.notify(t.value.editor.unchanged)
 }
 defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true } })
-const trail = useArticleTrail(path, doc, cursorLine)
-const trailOpen = ref(false)
-watch(trailOpen, (v) => v && void trail.loadCommits())
-function openTrailVersion(date: string) {
-	trailOpen.value = false
-	app.releasesSelect = date
-	app.openDoc(path, 'releases')
-}
-function openTrailCommit(oid: string) {
-	trailOpen.value = false
-	app.historySelect = oid
-	app.view = 'history'
-}
-const chars = computed(() => settled.value.replace(/<!--[\s\S]*?-->/g, '').replace(/\s/g, '').length)
-const articleCount = computed(() => doc.value.chapters.reduce((n, c) => n + c.articles.length, 0))
-const saveState = computed(() => {
-	const s = t.value.editor.saveState
-	return saving.value === 'pending' ? s.pending : changed.value ? s.dirty : s.clean
-})
-const exportMenu = computed<DropdownMenuItem[]>(() => {
-	const m = t.value.editor.toolbar
-	return [
-		{ label: m.exportPdf, icon: 'i-lucide-file-text', onSelect: () => exportAs('pdf') },
-		{ label: m.exportWord, icon: 'i-lucide-file-type', onSelect: () => exportAs('docx') },
-		{ label: m.exportHtml, icon: 'i-lucide-file-code', onSelect: () => exportAs('html') },
-		...(houritsuExportOn.value ? [{ label: m.exportMd, icon: 'i-lucide-file-code-2', onSelect: () => exportAs('md') }] : []),
-		...(cdsign.value ? [{ label: t.value.mdsig.export.menu, icon: 'i-lucide-signature', onSelect: () => (cdsignOpen.value = true) }] : []),
-	]
-})
-const viewModes = computed(() => [
-	{ value: 'edit' as const, icon: 'i-lucide-square-pen', tooltip: t.value.editor.toolbar.editOnly },
-	{ value: 'split' as const, icon: 'i-lucide-columns-2', tooltip: t.value.editor.toolbar.split },
-	{ value: 'preview' as const, icon: 'i-lucide-book-open', tooltip: t.value.editor.toolbar.previewOnly },
-])
 </script>
 
 <template>
 	<div v-if="loaded" class="editor-page">
-		<div ref="toolbar" class="cd-toolbar toolbar">
-			<RenderScope>
-				<UTooltip :text="t.editor.toolbar.outline">
-					<UButton
-						icon="i-lucide-list-tree"
-						:aria-label="t.editor.toolbar.outline"
-						size="sm"
-						square
-						data-guide="outline"
-						:color="outlinePane.collapsed.value ? 'neutral' : 'primary'"
-						:variant="outlinePane.collapsed.value ? 'ghost' : 'soft'"
-						@click="outlinePane.toggle()"
-					/>
-				</UTooltip>
-				<span class="sep" />
-				<UFieldGroup size="sm" data-guide="undo">
-					<UTooltip :text="t.editor.toolbar.undoTip(keys('Ctrl+Z'))">
-						<UButton
-							icon="i-lucide-undo-2"
-							square
-							color="neutral"
-							variant="outline"
-							:disabled="!history.undo"
-							:aria-label="t.editor.toolbar.undo"
-							@click="editor?.undo()"
-						/>
-					</UTooltip>
-					<UTooltip :text="t.editor.toolbar.redoTip(REDO_KEYS)">
-						<UButton
-							icon="i-lucide-redo-2"
-							square
-							color="neutral"
-							variant="outline"
-							:disabled="!history.redo"
-							:aria-label="t.editor.toolbar.redo"
-							@click="editor?.redo()"
-						/>
-					</UTooltip>
-				</UFieldGroup>
-				<UFieldGroup size="sm" data-guide="add">
-					<UTooltip :text="t.editor.toolbar.addArticle(keys('Ctrl+Alt+A'))">
-						<UButton :label="t.editor.toolbar.article" icon="i-lucide-plus" color="neutral" variant="outline" @click="addArticle" />
-					</UTooltip>
-					<UTooltip :text="t.editor.toolbar.addParagraph(keys('Ctrl+Alt+P'))">
-						<UButton :label="t.editor.toolbar.paragraph" icon="i-lucide-plus" color="neutral" variant="outline" @click="addParagraph" />
-					</UTooltip>
-					<UTooltip :text="t.editor.toolbar.addItem(keys('Ctrl+Alt+I'))">
-						<UButton :label="t.editor.toolbar.item" icon="i-lucide-plus" color="neutral" variant="outline" @click="addItem" />
-					</UTooltip>
-					<UTooltip :text="t.editor.toolbar.addSubitem">
-						<UButton :label="t.editor.toolbar.subitem" icon="i-lucide-plus" color="neutral" variant="outline" @click="addSubitem" />
-					</UTooltip>
-				</UFieldGroup>
-				<UTooltip :text="compact ? t.editor.toolbar.insertTip : ''">
-					<UDropdownMenu :items="insertMenu" :disabled="sigFull" :content="{ onCloseAutoFocus: backToEditor }">
-						<UButton
-							:disabled="sigFull"
-							:label="compact ? undefined : t.editor.toolbar.insert"
-							:aria-label="t.editor.toolbar.insert"
-							icon="i-lucide-square-plus"
-							data-guide="insert"
-							trailing-icon="i-lucide-chevron-down"
-							size="sm"
-							color="neutral"
-							variant="outline"
-						/>
-					</UDropdownMenu>
-				</UTooltip>
-				<UTooltip :text="compact ? t.editor.toolbar.formatting : ''">
-					<UButton
-						:label="compact ? undefined : t.editor.toolbar.formatting"
-						:aria-label="t.editor.toolbar.formatting"
-						icon="i-lucide-sliders-horizontal"
-						data-guide="config"
-						size="sm"
-						:color="showConfig ? 'primary' : 'neutral'"
-						:variant="showConfig ? 'soft' : 'outline'"
-						:disabled="sigFull"
-						@click="showConfig = !showConfig"
-					>
-						<template v-if="doc.warnings.length" #trailing>
-							<UBadge :label="String(doc.warnings.length)" color="error" size="sm" />
-						</template>
-					</UButton>
-				</UTooltip>
-				<span class="cd-grow" />
-				<SegmentSwitch v-model="layout.mode" :aria-label="t.editor.toolbar.view" :items="viewModes" />
-				<UTooltip :text="t.editor.toolbar.ai">
-					<UButton
-						v-if="!demo"
-						label="AI"
-						icon="i-lucide-sparkles"
-						data-guide="ai"
-						size="sm"
-						:color="layout.ai ? 'primary' : 'neutral'"
-						:variant="layout.ai ? 'soft' : 'outline'"
-						@click="layout.ai = !layout.ai"
-					/>
-				</UTooltip>
-				<span class="sep" />
-				<UTooltip v-if="changed" :text="compact ? t.editor.toolbar.discard : ''">
-					<UButton
-						:label="compact ? undefined : t.editor.toolbar.discard"
-						:aria-label="t.editor.toolbar.discard"
-						:icon="compact ? 'i-lucide-undo-2' : undefined"
-						size="sm"
-						color="error"
-						variant="ghost"
-						@click="discard"
-					/>
-				</UTooltip>
-				<UDropdownMenu :items="exportMenu">
-					<UButton
-						:label="compact ? undefined : t.editor.toolbar.export"
-						:aria-label="t.editor.toolbar.export"
-						:title="compact ? t.editor.toolbar.exportTip : undefined"
-						icon="i-lucide-download"
-						data-guide="export"
-						trailing-icon="i-lucide-chevron-down"
-						size="sm"
-						color="neutral"
-						variant="outline"
-					/>
-				</UDropdownMenu>
-				<UButton :label="t.editor.toolbar.saveVersion" icon="i-lucide-save" size="sm" :disabled="!changed" data-guide="save" @click="openSave" />
-			</RenderScope>
-		</div>
+		<EditorToolbar
+			v-model:mode="layout.mode"
+			v-model:ai="layout.ai"
+			v-model:config="showConfig"
+			:outline="outlinePane"
+			:history="history"
+			:insert-menu="insertMenu"
+			:export-menu="exportMenu"
+			:locked="sigFull"
+			:warnings="doc.warnings.length"
+			:changed="!!changed"
+			@undo="editor?.undo()"
+			@redo="editor?.redo()"
+			@add="(k) => ADDERS[k]()"
+			@focus-editor="editor?.focus()"
+			@discard="discard"
+			@save="openSave"
+		/>
 		<div ref="body" class="body">
 			<PaneRail
 				v-if="outlinePane.collapsed.value"
@@ -961,98 +374,18 @@ const viewModes = computed(() => [
 				/>
 			</Transition>
 		</div>
-		<footer class="cd-statusbar">
-			<RenderScope>
-				<div class="issue-pills">
-					<RenderScope>
-						<div v-for="k in ISSUE_KINDS" :key="k.kind" class="pill" data-guide="proofread">
-							<UTooltip :text="t.editor.status.issueList(k.kind, keys('Ctrl+Shift+M'))">
-								<UButton
-									:icon="k.icon"
-									:label="String(issues[k.count])"
-									size="xs"
-									variant="soft"
-									:color="issues[k.count] ? k.color : 'neutral'"
-									class="seg first count"
-									:class="{ on: issuesOpen && issueFilter === k.kind }"
-									:disabled="mode === 'preview'"
-									:aria-label="t.editor.status.issueListAria(k.kind)"
-									@click="toggleIssues(k.kind)"
-								/>
-							</UTooltip>
-							<UButton
-								icon="i-lucide-chevron-up"
-								size="xs"
-								variant="soft"
-								:color="issues[k.count] ? k.color : 'neutral'"
-								class="seg mid"
-								:disabled="mode === 'preview' || !issues[k.count]"
-								:aria-label="t.editor.status.prevIssue(k.kind)"
-								:title="t.editor.status.prevIssue(k.kind)"
-								@click="goIssue(k.kind, -1)"
-							/>
-							<UButton
-								icon="i-lucide-chevron-down"
-								size="xs"
-								variant="soft"
-								:color="issues[k.count] ? k.color : 'neutral'"
-								class="seg last"
-								:disabled="mode === 'preview' || !issues[k.count]"
-								:aria-label="t.editor.status.nextIssue(k.kind)"
-								:title="t.editor.status.nextIssue(k.kind)"
-								@click="goIssue(k.kind, 1)"
-							/>
-						</div>
-						<UTooltip v-if="cdsign" :text="t.mdsig.status.button">
-							<UButton
-								:icon="MD_SIG_ICON[sigState]"
-								:label="String(sigCount)"
-								size="xs"
-								variant="soft"
-								:color="MD_SIG_COLOR[sigState]"
-								class="count sig"
-								:class="{ on: sigOpen, spin: sigState === 'busy' }"
-								:disabled="mode === 'preview'"
-								:aria-label="t.mdsig.status.aria(sigCount)"
-								@click="toggleSignatures"
-							/>
-						</UTooltip>
-					</RenderScope>
-				</div>
-				<CursorPosition :doc="doc" :cursor="cursor" />
-				<UPopover v-if="trail.trail.value && trail.article.value" v-model:open="trailOpen" :content="{ side: 'top', align: 'start' }">
-					<button class="trail-btn" :class="{ pending: trail.trail.value.pending }">
-						<UIcon name="i-lucide-history" />{{ trail.summary.value }}
-					</button>
-					<template #content>
-						<ArticleTrail
-							:label="trail.article.value.label"
-							:versions="trail.versions.value"
-							:trail="trail.trail.value"
-							:commits="trail.commits.value"
-							:commit-trail="trail.commitTrail.value"
-							:loading="trail.commitsLoading.value"
-							@version="(v) => openTrailVersion(v.date)"
-							@commit="(c) => openTrailCommit(c.oid)"
-						/>
-					</template>
-				</UPopover>
-				<span>{{ t.editor.status.articles(articleCount) }}</span>
-				<span>{{ t.editor.status.chars(chars.toLocaleString()) }}</span>
-				<span class="cd-grow" />
-				<span v-if="issueNote" class="issue-note" :class="issueNote.kind">{{ issueNote.text }}</span>
-				<span v-else class="hint">{{ t.editor.status.hint(keys('Ctrl+F')) }}</span>
-				<span :class="['save', saving === 'pending' ? 'pending' : changed ? 'dirty' : 'clean']">
-					<RenderScope>
-						<UIcon
-							:name="saving === 'pending' ? 'i-lucide-loader-circle' : changed ? 'i-lucide-circle-dot' : 'i-lucide-circle-check'"
-							:class="{ 'cd-spin': saving === 'pending' }"
-						/>
-						{{ saveState }}
-					</RenderScope>
-				</span>
-			</RenderScope>
-		</footer>
+		<EditorStatusBar :doc="doc" :cursor="cursor" :path="path" :source="settled" :note="issueNote" :saving="saving" :changed="!!changed">
+			<IssuePills
+				:issues="issues"
+				:open="issuesOpen"
+				:filter="issueFilter"
+				:disabled="mode === 'preview'"
+				:sig="cdsign ? { state: sigState, count: sigCount, open: sigOpen } : null"
+				@toggle="toggleIssues"
+				@go="goIssue"
+				@toggle-sig="toggleSignatures"
+			/>
+		</EditorStatusBar>
 		<SealModal v-model:open="sealOpen" @insert="insertSeal" />
 		<CdsignExportModal v-if="cdsignOpen" :path="path" :title="doc.title || path" :has-images="hasImages" @close="cdsignOpen = false" />
 		<PropModal v-if="propFor" :sample="propFor.sample" :inline="propFor.inline" :can-inline="propFor.inline" @close="propFor = null" @apply="applyProp" />
@@ -1080,117 +413,11 @@ const viewModes = computed(() => [
 </template>
 
 <style scoped>
-.trail-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	height: 20px;
-	padding: 0 6px;
-	border-radius: 4px;
-	cursor: pointer;
-	white-space: nowrap;
-	flex-shrink: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.trail-btn:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text);
-}
-
-.trail-btn.pending {
-	color: var(--cd-draft);
-}
-
-.issue-pills {
-	display: inline-flex;
-	gap: 6px;
-}
-
-.pill {
-	display: inline-flex;
-	align-items: stretch;
-}
-
-.seg {
-	height: 20px;
-	border-radius: 0;
-}
-
-.seg.first {
-	border-radius: 999px 0 0 999px;
-}
-
-.seg.mid,
-.seg.last {
-	margin-left: 1px;
-	padding-left: 4px;
-	padding-right: 4px;
-}
-
-.seg.last {
-	border-radius: 0 999px 999px 0;
-	padding-right: 6px;
-}
-
-.seg.count {
-	min-width: 46px;
-	font-variant-numeric: tabular-nums;
-}
-
-.seg.count.on {
-	box-shadow: inset 0 0 0 1px currentColor;
-}
-
-.sig {
-	height: 20px;
-	min-width: 46px;
-	border-radius: 999px;
-	font-variant-numeric: tabular-nums;
-}
-
-.sig.on {
-	box-shadow: inset 0 0 0 1px currentColor;
-}
-
-.sig.spin :deep(.iconify) {
-	animation: cd-spin 1s linear infinite;
-}
-
-.issue-note {
-	flex-shrink: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.issue-note.error {
-	color: var(--cd-syn-ref-bad);
-}
-
-.issue-note.warning {
-	color: var(--ui-text);
-}
-
 .editor-page {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 	container: editor / inline-size;
-}
-
-.toolbar {
-	background: var(--ui-bg);
-}
-
-.sep {
-	width: 1px;
-	height: 20px;
-	background: var(--ui-border);
-	margin: 0 4px;
 }
 
 .body {
@@ -1294,28 +521,6 @@ const viewModes = computed(() => [
 
 .paper :deep(.cd-active) {
 	background: var(--cd-highlight);
-}
-
-.hint {
-	color: var(--ui-text-dimmed);
-	flex-shrink: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-@container editor (max-width: 1180px) {
-	.hint {
-		display: none;
-	}
-}
-
-.save.dirty {
-	color: var(--cd-draft);
-}
-
-.save.clean {
-	color: var(--ui-color-success-500);
 }
 
 .sheet-enter-active,

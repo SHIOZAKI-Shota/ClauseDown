@@ -1,18 +1,9 @@
 <script setup lang="ts">
 import type { LegalDoc } from '@shared/legal-parser'
-import { positionLabel } from '~/utils/legal-editor'
+import { positionLabel, type EditorIssue } from '~/utils/legal-editor'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
-
-export interface EditorIssue {
-	from: number
-	to: number
-	line: number
-	severity: 'error' | 'warning'
-	message: string
-	source?: string
-}
 
 const props = defineProps<{ items: EditorIssue[]; doc: LegalDoc; active: number | null }>()
 const filter = defineModel<'all' | 'error' | 'warning'>('filter', { default: 'all' })

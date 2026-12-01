@@ -13,7 +13,7 @@ import { useStoredRef } from '~/composables/useStoredRef'
 import { daysUntil, firstLine, fmtDate, fmtRange, shortOid, untilLabel } from '~/utils/format'
 import { todayISO } from '@shared/date'
 import { useT } from '~/composables/useT'
-import type { TimelineBand, TimelineItem } from '~/components/TimelineChart.vue'
+import type { TimelineBand, TimelineItem } from '~/utils/timeline-layout'
 
 const app = useApp()
 const t = useT()

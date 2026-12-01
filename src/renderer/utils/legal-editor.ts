@@ -16,6 +16,15 @@ import { scopeGuides, scopeTheme, type GuideOptions } from './scope-guides'
 import { langFenceRe } from '@shared/md-patterns'
 import { isLatinDoc } from '@shared/legal-styles'
 
+export interface EditorIssue {
+	from: number
+	to: number
+	line: number
+	severity: 'error' | 'warning'
+	message: string
+	source?: string
+}
+
 export const legalTheme = EditorView.theme({
 	'&': { height: '100%', fontSize: 'var(--cd-ed-size, 14px)', backgroundColor: 'var(--cd-ed-bg)', color: 'var(--cd-ed-text)' },
 	'.cm-scroller': { fontFamily: 'var(--cd-ed-font, "BIZ UDGothic", "Yu Gothic UI", "MS Gothic", monospace)', lineHeight: '1.8' },

@@ -7,13 +7,12 @@ import { markdown } from '@codemirror/lang-markdown'
 import { startCompletion } from '@codemirror/autocomplete'
 import { redo as cmRedo, redoDepth, undo as cmUndo, undoDepth } from '@codemirror/commands'
 import type { LegalDoc } from '@shared/legal-parser'
-import { legalExtensions, legalScopeGuides, proofreadLinter, setLegalDoc } from '~/utils/legal-editor'
+import { legalExtensions, legalScopeGuides, proofreadLinter, setLegalDoc, type EditorIssue } from '~/utils/legal-editor'
 import { ALL_GUIDES, type GuideOptions } from '~/utils/scope-guides'
 import { diffHighlight, setDiffBase } from '~/utils/diff-highlight'
 import { searchPanel } from '~/utils/search-panel'
 import { signatureLock } from '~/utils/signature-lock'
 import { useT } from '~/composables/useT'
-import type { EditorIssue } from '~/components/IssuePane.vue'
 
 const props = withDefaults(
 	defineProps<{
