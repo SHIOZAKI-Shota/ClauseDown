@@ -21,13 +21,12 @@ export default defineNuxtConfig({
 	alias: {
 		'@shared': fileURLToPath(new URL('./src/shared', import.meta.url)),
 	},
-	ui: { fonts: false },
+	ui: { fonts: false, experimental: { componentDetection: true } },
 	icon: {
 		provider: 'none',
 		clientBundle: { scan: { globInclude: ['**/*.{vue,ts}'] }, includeCustomCollections: true },
 	},
 	...(DEMO ? { buildDir: '.nuxt-demo' } : {}),
-	runtimeConfig: { public: { demo: DEMO } },
 	app: {
 		...(DEMO ? { baseURL: process.env.CLAUSEDOWN_BASE ?? '/' } : {}),
 		head: {
@@ -35,12 +34,24 @@ export default defineNuxtConfig({
 			htmlAttrs: { lang: 'ja' },
 		},
 	},
-	vite: { plugins: DEMO ? [] : [recordLicenses('renderer')], worker: { format: 'es' }, ...(DEMO ? { resolve: { alias: DEMO_ALIAS } } : {}) },
+	vite: {
+		define: { __CD_DEMO__: JSON.stringify(DEMO) },
+		plugins: DEMO ? [] : [recordLicenses('renderer')],
+		worker: { format: 'es' },
+		...(DEMO ? { resolve: { alias: DEMO_ALIAS } } : {}),
+	},
+	hooks: {
+		'build:manifest': (manifest) => {
+			for (const chunk of Object.values(manifest)) {
+				chunk.prefetch = false
+				chunk.dynamicImports = []
+			}
+		},
+	},
 	devServer: { port: 3000 },
 	devtools: { enabled: false },
 	telemetry: false,
 	nitro: {
-		...(DEMO ? { publicAssets: [{ dir: fileURLToPath(new URL('./node_modules/kuromoji/dict', import.meta.url)), baseURL: '/dict' }] } : {}),
 		output: { publicDir: fileURLToPath(new URL(DEMO ? './out/demo' : './out/renderer', import.meta.url)) },
 	},
 	typescript: {

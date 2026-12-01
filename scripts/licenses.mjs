@@ -171,8 +171,8 @@ if (nativeDirs.length) {
 
 const BUNDLED_DATA = [
 	{
-		from: 'kuromoji',
-		name: 'mecab-ipadic（IPA 辞書。kuromoji に同梱。校閲の日本語解析に使用）',
+		file: 'node_modules/kuromojin/dict/NOTICE.md',
+		name: 'mecab-ipadic（IPA 辞書。kuromojin に同梱。校閲の日本語解析に使用）',
 		version: '2.7.0-20070801',
 		license: 'NAIST / ICOT Free Software',
 		url: 'https://taku910.github.io/mecab/',
@@ -180,9 +180,8 @@ const BUNDLED_DATA = [
 	},
 ]
 for (const d of BUNDLED_DATA) {
-	const host = [...seen.values()].find((p) => p.name === d.from)
-	const m = host?.text ? d.section.exec(host.text) : null
-	if (!m) continue
+	const m = d.section.exec(readFileSync(join(root, d.file), 'utf8').replace(/\r\n/g, '\n'))
+	if (!m) throw new Error(`${d.file} に ${d.name} の告知が見つかりません`)
 	seen.set(`${d.name}@${d.version}`, { name: d.name, version: d.version, license: d.license, url: d.url, text: m[1].replace(/[\s˜]+$/, '').trim() })
 }
 
@@ -194,5 +193,7 @@ const app = {
 	license: own.license,
 	text: readFileSync(join(root, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n').trim(),
 }
-writeFileSync(join(root, 'out/licenses.json'), JSON.stringify({ app, partial: recorded === 0, packages: list }))
+const texts = [...new Set(list.map((p) => p.text).filter(Boolean))]
+const packages = list.map(({ text, ...p }) => (text ? { ...p, text: texts.indexOf(text) } : p))
+writeFileSync(join(root, 'out/licenses.json'), JSON.stringify({ app, partial: recorded === 0, texts, packages }))
 console.log(`licenses: ${list.length} packages（Rust ${crates}）${recorded === 0 ? '（バンドルの記録なし。npm run build で全部そろう）' : ''}`)

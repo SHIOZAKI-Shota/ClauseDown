@@ -71,3 +71,8 @@ export function stopProofread() {
 	child?.kill()
 	child = null
 }
+
+export async function warmProofread(): Promise<void> {
+	if (!(await loadSettings()).prefs.proofread) return
+	await proofread('warm up').catch(() => {})
+}

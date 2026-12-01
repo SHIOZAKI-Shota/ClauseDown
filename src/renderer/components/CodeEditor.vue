@@ -7,6 +7,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { startCompletion } from '@codemirror/autocomplete'
 import { redo as cmRedo, redoDepth, undo as cmUndo, undoDepth } from '@codemirror/commands'
 import type { LegalDoc } from '@shared/legal-parser'
+import type { BackRef } from '@shared/doc-view'
 import { legalExtensions, legalScopeGuides, proofreadLinter, setLegalDoc, type EditorIssue } from '~/utils/legal-editor'
 import { ALL_GUIDES, type GuideOptions } from '~/utils/scope-guides'
 import { diffHighlight, setDiffBase } from '~/utils/diff-highlight'
@@ -18,6 +19,7 @@ const props = withDefaults(
 	defineProps<{
 		modelValue: string
 		legal: LegalDoc
+		backs: Map<number, BackRef[]>
 		wrap?: boolean
 		proofread?: boolean
 		readonly?: boolean
@@ -88,10 +90,10 @@ onMounted(() => {
 					{ key: 'Mod-Alt-i', run: () => (emit('shortcut', 'item'), true) },
 				]),
 				EditorView.updateListener.of((u) => {
-					emitIssues(u.state)
+					if (u.docChanged || u.transactions.some((tr) => tr.effects.length)) emitIssues(u.state)
 					if (u.docChanged) queueEmit(u.state.doc.length)
 					if (u.docChanged || u.selectionSet) emit('cursor', u.state.doc.lineAt(u.state.selection.main.head).number - 1)
-					if (u.docChanged || u.transactions.length) emit('history', { undo: undoDepth(u.state), redo: redoDepth(u.state) })
+					if (u.docChanged || u.transactions.length) emitHistory(u.state)
 				}),
 				EditorView.domEventHandlers({
 					paste: (e) => {
@@ -123,7 +125,7 @@ onMounted(() => {
 			],
 		}),
 	})
-	view.dispatch({ effects: [setLegalDoc.of(props.legal), setDiffBase.of(props.diffBase)] })
+	view.dispatch({ effects: [setLegalDoc.of({ ld: props.legal, backs: props.backs }), setDiffBase.of(props.diffBase)] })
 })
 
 let scrollFrame = 0
@@ -184,7 +186,7 @@ watch(
 )
 watch(
 	() => props.legal,
-	(ld) => view?.dispatch({ effects: setLegalDoc.of(ld) }),
+	(ld) => view?.dispatch({ effects: setLegalDoc.of({ ld, backs: props.backs }) }),
 )
 watch(
 	() => props.diffBase,
@@ -243,6 +245,15 @@ function collectIssues(state: EditorState): EditorIssue[] {
 		}),
 	)
 	return out.sort((a, b) => a.from - b.from || a.to - b.to)
+}
+
+let lastHistory = ''
+function emitHistory(state: EditorState) {
+	const undo = undoDepth(state)
+	const redo = redoDepth(state)
+	if (`${undo}:${redo}` === lastHistory) return
+	lastHistory = `${undo}:${redo}`
+	emit('history', { undo, redo })
 }
 
 function emitIssues(state: EditorState) {

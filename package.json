@@ -54,20 +54,6 @@
 		"build:keychip": "export RUSTFLAGS=\"--remap-path-prefix=$HOME=~\" && napi build --release --platform --cwd native/keychip --output-dir . && napi build --release --platform --target x86_64-pc-windows-msvc -x --cwd native/keychip --output-dir .",
 		"build:native": "npm run build:myna && npm run build:keychip"
 	},
-	"dependencies": {
-		"@mdsig/core": "^0.1.2",
-		"@textlint/kernel": "^15.8.0",
-		"@textlint/textlint-plugin-markdown": "^15.8.0",
-		"electron-updater": "^6.8.11",
-		"textlint-rule-ja-no-abusage": "^3.0.0",
-		"textlint-rule-ja-no-redundant-expression": "^4.0.1",
-		"textlint-rule-max-ten": "^5.0.0",
-		"textlint-rule-no-double-negative-ja": "^2.0.1",
-		"textlint-rule-no-doubled-joshi": "^5.1.1",
-		"textlint-rule-no-dropping-the-ra": "^3.0.0",
-		"textlint-rule-no-mixed-zenkaku-and-hankaku-alphabet": "^1.0.1",
-		"textlint-rule-prh": "^6.1.1"
-	},
 	"devDependencies": {
 		"@anthropic-ai/sdk": "^1.4.0",
 		"@codemirror/autocomplete": "^6.20.4",
@@ -83,10 +69,13 @@
 		"@internationalized/date": "^3.12.4",
 		"@lezer/highlight": "^1.2.5",
 		"@libpdf/core": "0.5.3",
+		"@mdsig/core": "^0.1.2",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@napi-rs/cli": "^3.10.12",
 		"@nuxt/ui": "^4.12.0",
 		"@pinia/nuxt": "^1.0.3",
+		"@textlint/kernel": "^15.8.0",
+		"@textlint/textlint-plugin-markdown": "^15.8.0",
 		"@types/node": "^26.6.6",
 		"@typescript/native": "npm:typescript@^7.0.2",
 		"@vueuse/core": "^14.4.0",
@@ -96,6 +85,7 @@
 		"docx": "^9.15.1",
 		"electron": "^45.2.1",
 		"electron-builder": "^26.18.0",
+		"electron-updater": "^6.8.11",
 		"electron-vite": "^6.0.0",
 		"isomorphic-git": "^1.44.10",
 		"markdown-it": "^15.0.3",
@@ -114,6 +104,14 @@
 		"playwright-core": "^1.64.1",
 		"tailwindcss": "^4.3.4",
 		"temml": "^0.14.0",
+		"textlint-rule-ja-no-abusage": "^3.0.0",
+		"textlint-rule-ja-no-redundant-expression": "^4.0.1",
+		"textlint-rule-max-ten": "^5.0.0",
+		"textlint-rule-no-double-negative-ja": "^2.0.1",
+		"textlint-rule-no-doubled-joshi": "^5.1.1",
+		"textlint-rule-no-dropping-the-ra": "^3.0.0",
+		"textlint-rule-no-mixed-zenkaku-and-hankaku-alphabet": "^1.0.1",
+		"textlint-rule-prh": "^6.1.1",
 		"typescript": "npm:@typescript/typescript6@^6.0.2",
 		"vite": "^8.3.5",
 		"vitest": "^5.1.0",
@@ -154,6 +152,10 @@
 			}
 		],
 		"win": {
+			"electronLanguages": [
+				"ja",
+				"en-US"
+			],
 			"extraResources": [
 				{
 					"from": "native/myna",

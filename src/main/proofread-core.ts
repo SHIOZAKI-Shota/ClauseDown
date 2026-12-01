@@ -58,10 +58,21 @@ let lint: Promise<Lint> | null = null
 
 const LOCAL_RULES: Record<string, unknown> = { 'no-hankaku-kana': noHankakuKana, 'legal-en': legalEnglish }
 
-type RuleLoader = (pkg: string) => Promise<unknown>
-let loadRule: RuleLoader = (pkg) => import(pkg)
-export function setRuleLoader(fn: RuleLoader) {
-	loadRule = fn
+const RULE_MODULES: Record<string, () => Promise<unknown>> = {
+	'textlint-rule-no-doubled-joshi': () => import('textlint-rule-no-doubled-joshi'),
+	'textlint-rule-no-dropping-the-ra': () => import('textlint-rule-no-dropping-the-ra'),
+	'textlint-rule-no-double-negative-ja': () => import('textlint-rule-no-double-negative-ja'),
+	'textlint-rule-no-mixed-zenkaku-and-hankaku-alphabet': () => import('textlint-rule-no-mixed-zenkaku-and-hankaku-alphabet'),
+	'textlint-rule-prh': () => import('textlint-rule-prh'),
+	'textlint-rule-ja-no-abusage': () => import('textlint-rule-ja-no-abusage'),
+	'textlint-rule-max-ten': () => import('textlint-rule-max-ten'),
+	'textlint-rule-ja-no-redundant-expression': () => import('textlint-rule-ja-no-redundant-expression'),
+}
+
+function loadRule(pkg: string): Promise<unknown> {
+	const load = RULE_MODULES[pkg]
+	if (!load) throw new Error(`proofreading rule ${pkg} is not bundled`)
+	return load()
 }
 
 // CommonJS の規則を ESM から読むと { default: { default: 規則 } } のように何重にも包まれることがある

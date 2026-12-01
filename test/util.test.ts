@@ -61,12 +61,12 @@ describe('main の小さな helper', () => {
 })
 
 describe('キャッシュの helper', () => {
-	it('remember は上限に達したら空にしてから入れる', () => {
+	it('remember は上限に達したら古いものから捨てる', () => {
 		const m = new Map<string, number>()
 		remember(m, 'a', 1, 2)
 		remember(m, 'b', 2, 2)
 		expect(remember(m, 'c', 3, 2)).toBe(3)
-		expect([...m.keys()]).toEqual(['c'])
+		expect([...m.keys()]).toEqual(['b', 'c'])
 	})
 
 	it('recent は最近使ったものを残し、古いものから捨てる', () => {

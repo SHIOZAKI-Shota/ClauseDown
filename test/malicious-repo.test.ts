@@ -102,7 +102,7 @@ describe('リモートから届く記録', () => {
 
 	it('番号が正しくなければ、GitHub・GitLab の API を呼ばない', () => {
 		const bad = '../../../victim-org/victim-repo/pulls/7' as unknown as number
-		expect(() => gh.getPull({ owner: 'a', repo: 'b' }, bad)).toThrow('番号が正しくありません')
+		expect(() => gh.closePull({ owner: 'a', repo: 'b' }, bad)).toThrow('番号が正しくありません')
 		expect(() => gl.getMr({ base: 'https://gitlab.com', path: 'a/b' }, bad)).toThrow('番号が正しくありません')
 	})
 

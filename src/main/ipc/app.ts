@@ -1,5 +1,5 @@
 import { app, shell } from 'electron'
-import type { AppSettings } from '../../shared/api'
+import type { AppSettings, LicenseList } from '../../shared/api'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import * as git from '../git'
@@ -82,7 +82,14 @@ export const appHandlers = {
 	},
 	getLicenses: async () => {
 		try {
-			return JSON.parse(await readFile(resolve(import.meta.dirname, '../licenses.json'), 'utf8'))
+			const { texts, packages, ...rest } = JSON.parse(await readFile(resolve(import.meta.dirname, '../licenses.json'), 'utf8')) as Omit<
+				LicenseList,
+				'packages'
+			> & {
+				texts: string[]
+				packages: (Omit<LicenseList['packages'][number], 'text'> & { text?: number })[]
+			}
+			return { ...rest, packages: packages.map((p) => ({ ...p, text: p.text === undefined ? undefined : texts[p.text] })) }
 		} catch {
 			return null
 		}

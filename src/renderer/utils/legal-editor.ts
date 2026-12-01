@@ -10,7 +10,7 @@ import { articleTitle, docStyle, warningLine } from '@shared/legal-parser'
 import { checkDefinitions } from '@shared/definitions'
 import { findMath, mathError } from '@shared/math'
 import type { ProofreadIssue } from '@shared/api'
-import { backRefs, lineLabels, type BackRef } from '@shared/doc-view'
+import { lineLabels, type BackRef } from '@shared/doc-view'
 import { t as i18n } from '@shared/i18n'
 import { scopeGuides, scopeTheme, type GuideOptions } from './scope-guides'
 import { langFenceRe } from '@shared/md-patterns'
@@ -106,7 +106,7 @@ const highlight = HighlightStyle.define([
 	{ tag: [t.keyword, t.string, t.number, t.operator, t.typeName], color: 'var(--cd-syn-code)' },
 ])
 
-export const setLegalDoc = StateEffect.define<LegalDoc>()
+export const setLegalDoc = StateEffect.define<{ ld: LegalDoc; backs: Map<number, BackRef[]> }>()
 interface LegalState {
 	ld: LegalDoc
 	hints: Map<number, Hint>
@@ -117,9 +117,9 @@ const legalDocField = StateField.define<LegalState | null>({
 	update: (v, tr) => {
 		for (const e of tr.effects) {
 			if (e.is(setLegalDoc))
-				return v?.ld === e.value
+				return v?.ld === e.value.ld && v.backs === e.value.backs
 					? v
-					: { ld: e.value, hints: new Map(hintsOf(e.value).map((h) => [h.line, h])), backs: backRefs(tr.state.doc.toString(), e.value) }
+					: { ld: e.value.ld, hints: new Map(hintsOf(e.value.ld).map((h) => [h.line, h])), backs: e.value.backs }
 		}
 		return v
 	},
@@ -336,7 +336,8 @@ function refCompletions(ctx: CompletionContext) {
 const mermaidErrors = new Map<string, string | undefined>()
 function mermaidError(body: string): string | undefined {
 	if (mermaidErrors.has(body)) return mermaidErrors.get(body)
-	const { error } = mermaidSvg(body)
+	const { error, pending } = mermaidSvg(body)
+	if (pending) return undefined
 	if (mermaidErrors.size >= 200) mermaidErrors.clear()
 	mermaidErrors.set(body, error)
 	return error

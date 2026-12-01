@@ -2,7 +2,6 @@ import { shell } from 'electron'
 import { t } from '../../shared/i18n'
 import type { AiStatus, McpConfig } from '../../shared/api'
 import { loadSettings, saveSecret, updateSettings } from '../settings'
-import { aiReset, aiRun, aiStop, testAi } from '../ai-agent'
 import { keyName, resolveAi } from '../ai/provider'
 import { listAiModels } from '../ai/models'
 import { loginOpenRouter } from '../ai/openrouter-auth'
@@ -12,6 +11,8 @@ import { applyMcp, mcpState, mcpToken, regenerateMcpToken } from '../mcp-server'
 import { desktopStatus, registerDesktop, unregisterDesktop } from '../claude-desktop'
 import { emit, notifyChanged } from '../window'
 import type { Handlers } from './types'
+
+const agent = () => import('../ai-agent')
 
 async function aiStatus(): Promise<AiStatus> {
 	const r = await resolveAi()
@@ -41,7 +42,7 @@ export const aiHandlers = {
 		await saveSecret('ai-key-openrouter', key)
 		return aiStatus()
 	},
-	testAi,
+	testAi: async () => (await agent()).testAi(),
 	getMcpToken: mcpToken,
 	desktopStatus,
 	registerDesktop,
@@ -59,7 +60,7 @@ export const aiHandlers = {
 		await applyMcp(mcp, notifyChanged('mcp'))
 		return aiStatus()
 	},
-	aiRun: (dir, input) => aiRun(dir, input, (e) => emit('onAiEvent', e), notifyChanged('ai')),
-	aiStop,
-	aiReset,
+	aiRun: async (dir, input) => (await agent()).aiRun(dir, input, (e) => emit('onAiEvent', e), notifyChanged('ai')),
+	aiStop: async (session) => (await agent()).aiStop(session),
+	aiReset: async (session) => (await agent()).aiReset(session),
 } satisfies Partial<Handlers>

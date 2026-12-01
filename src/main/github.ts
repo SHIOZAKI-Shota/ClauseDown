@@ -8,12 +8,6 @@ export interface GitHubRepo {
 	repo: string
 }
 
-export function parseGitHub(url: string | null | undefined): GitHubRepo | null {
-	if (!url) return null
-	const m = /^(?:https?:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:)([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(url.trim())
-	return m ? { owner: m[1], repo: m[2] } : null
-}
-
 async function call<T>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
 	const token = await getToken()
 	if (!token) throw new Error(t().errors.github.tokenRequired)
@@ -78,10 +72,6 @@ export async function findOpenPull(r: GitHubRepo, head: string): Promise<PullReq
 
 export function createPull(r: GitHubRepo, head: string, base: string, title: string, body: string) {
 	return call<PullRequest>('POST', `${repoPath(r)}/pulls`, { head, base, title, body })
-}
-
-export function getPull(r: GitHubRepo, n: number) {
-	return call<PullRequest>('GET', `${repoPath(r)}/pulls/${prNumber(n)}`)
 }
 
 export function closePull(r: GitHubRepo, n: number) {

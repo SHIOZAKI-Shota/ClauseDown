@@ -2,10 +2,8 @@ export default defineNuxtPlugin({
 	name: 'demo-api',
 	enforce: 'pre',
 	async setup(nuxtApp) {
-		if (!useRuntimeConfig().public.demo) return
+		if (!__CD_DEMO__) return
 		const { createDemoApi } = await import('~/demo/api')
-		const { setDictionaryPath } = await import('~/demo/proofread')
-		setDictionaryPath(`${useRuntimeConfig().app.baseURL}dict/`)
 		window.api = createDemoApi()
 		window.addEventListener('message', (e) => {
 			const data = e.data as { type?: string; theme?: string } | null

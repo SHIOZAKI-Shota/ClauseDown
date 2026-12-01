@@ -1,13 +1,26 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'electron-vite'
+import type { Plugin } from 'vite'
 import { recordLicenses } from './scripts/license-plugin.mjs'
 
-// package.json の dependencies は、アプリに node_modules のまま入る（校正の規則のように、実行中に名前で読み込むもの）。
-// それ以外の部品は devDependencies に書き、ここで index.js にまとめて入れる。使う部分だけが入るので、アプリが小さくなる。
+const kuromojinDict = (): Plugin => ({
+	name: 'kuromojin-dict',
+	generateBundle() {
+		const source = readFileSync(fileURLToPath(new URL('./node_modules/kuromojin/dict/kuromojin.dict', import.meta.url)))
+		this.emitFile({ type: 'asset', fileName: 'kuromojin.dict', source })
+	},
+})
+
 export default defineConfig({
 	main: {
-		plugins: [recordLicenses('main')],
+		plugins: [recordLicenses('main'), kuromojinDict()],
 		build: {
-			rollupOptions: { input: { index: 'src/main/index.ts', 'proofread-worker': 'src/main/proofread-worker.ts' } },
+			minify: true,
+			rollupOptions: {
+				input: { index: 'src/main/boot.ts', app: 'src/main/index.ts', 'proofread-worker': 'src/main/proofread-worker.ts' },
+				output: { chunkFileNames: '[name]-[hash].js' },
+			},
 		},
 	},
 	preload: {

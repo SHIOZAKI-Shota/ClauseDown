@@ -1,1 +1,1 @@
-export const isDemo = (): boolean => !!useRuntimeConfig().public.demo
+export const isDemo = (): boolean => __CD_DEMO__

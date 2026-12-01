@@ -19,6 +19,8 @@ import { author, identity } from './git-base'
 import { RECORD, readRecord, readRecordEntries, writeRecord } from './records'
 import { repoRoot } from './repo-id'
 import { repoKey } from './paths'
+import { shared } from './memo'
+import { repoGeneration } from './repo-lock'
 import { loadSettings, updateSettings } from './settings'
 import { appKey } from './signing'
 import { blobOfPublicKey, fingerprintOf, keyFromBlob, publicKeyLine, verifyRaw } from './ssh-sig'
@@ -177,7 +179,13 @@ export interface LoadedPolicy {
 	warnings: PolicyWarning[]
 }
 
-export async function loadPolicy(dir: string): Promise<LoadedPolicy> {
+const policyLoading = new Map<string, Promise<LoadedPolicy>>()
+
+export function loadPolicy(dir: string): Promise<LoadedPolicy> {
+	return shared(policyLoading, `${repoGeneration(dir)}\0${repoKey(dir)}`, () => readPolicy(dir))
+}
+
+async function readPolicy(dir: string): Promise<LoadedPolicy> {
 	const chain = await readChain(dir)
 	const { doc, warnings } = await pinned(dir, chain)
 	if (!doc) return { rules: await legacyRules(dir), doc: null, chain, warnings: [...chain.warnings, ...warnings] }

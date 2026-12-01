@@ -12,6 +12,7 @@ import { useStoredRef } from '~/composables/useStoredRef'
 import { useT } from '~/composables/useT'
 import { paneStyle } from '~/composables/usePane'
 import { vLiveStyle } from '~/utils/live-style'
+import { vPatchHtml } from '~/utils/patch-html'
 import type CodeEditor from '~/components/CodeEditor.vue'
 import type PdfPagesView from '~/components/PdfPages.vue'
 import type { SaveRequest } from '~/components/SaveVersionModal.vue'
@@ -263,6 +264,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 							ref="editor"
 							v-model="text"
 							:legal="doc"
+							:backs="backs"
 							:wrap="app.prefs.lineWrap"
 							:guides="guides"
 							:sign-lock="cdsign"
@@ -333,7 +335,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 						/>
 					</div>
 					<div v-else ref="preview" class="pane-body cd-preview cd-canvas" @click="onPreviewClick" @wheel="zoomPreview">
-						<div v-live-style="() => ({ zoom: String(app.prefs.previewZoom / 100) })" class="paper cd-paper" v-html="html" />
+						<div v-live-style="() => ({ zoom: String(app.prefs.previewZoom / 100) })" class="paper cd-paper" v-patch-html="html" />
 					</div>
 				</RenderScope>
 			</div>
@@ -387,9 +389,16 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			/>
 		</EditorStatusBar>
 		<SealModal v-model:open="sealOpen" @insert="insertSeal" />
-		<CdsignExportModal v-if="cdsignOpen" :path="path" :title="doc.title || path" :has-images="hasImages" @close="cdsignOpen = false" />
-		<PropModal v-if="propFor" :sample="propFor.sample" :inline="propFor.inline" :can-inline="propFor.inline" @close="propFor = null" @apply="applyProp" />
-		<ClauseLibraryModal
+		<LazyCdsignExportModal v-if="cdsignOpen" :path="path" :title="doc.title || path" :has-images="hasImages" @close="cdsignOpen = false" />
+		<LazyPropModal
+			v-if="propFor"
+			:sample="propFor.sample"
+			:inline="propFor.inline"
+			:can-inline="propFor.inline"
+			@close="propFor = null"
+			@apply="applyProp"
+		/>
+		<LazyClauseLibraryModal
 			v-if="showClauses && clauseLibrary"
 			:library-dir="clauseLibrary.dir"
 			:library-name="clauseLibrary.name"
@@ -398,7 +407,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			@close="showClauses = false"
 			@insert="insertClause"
 		/>
-		<SaveVersionModal
+		<LazySaveVersionModal
 			v-if="showSave"
 			:busy="app.busy"
 			:branch-label="app.currentBranch?.label ?? ''"

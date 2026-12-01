@@ -31,6 +31,7 @@ import { fillSignatureTable, signatureTableCells, signatureTableHtml } from '../
 import { escHtml } from '../shared/escape'
 import { MERMAID_FENCE_RE } from '../shared/md-patterns'
 import { openPaths, saveAs } from './dialogs'
+import { mainWindow } from './window'
 
 const HIDDEN_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`
 function hiddenWindow(width?: number, height?: number) {
@@ -50,23 +51,59 @@ ${css ? userCss(css) : LEGAL_CSS}
 :root { ${styleVars(style)} }</style></head><body>${body}</body></html>`
 }
 
-async function toPdf(html: string, landscape: boolean, style: DocStyle): Promise<Buffer> {
-	const win = hiddenWindow()
-	try {
-		await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
-		return await win.webContents.printToPDF({
-			pageSize: 'A4',
-			landscape,
-			printBackground: true,
-			preferCSSPageSize: true,
-			displayHeaderFooter: style.pageNumbers,
-			headerTemplate: '<div></div>',
-			footerTemplate:
-				'<div style="width:100%;text-align:center;font-size:8pt;color:#555;font-family:serif"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-		})
-	} finally {
-		win.destroy()
+let printer: BrowserWindow | null = null
+let printerIdle: ReturnType<typeof setTimeout> | undefined
+let printing: Promise<unknown> = Promise.resolve()
+let previewGen = 0
+let printerOwner: BrowserWindow | null = null
+
+function closePrinter() {
+	clearTimeout(printerIdle)
+	printer?.destroy()
+	printer = null
+}
+
+function printerWindow(): BrowserWindow {
+	if (printer && !printer.isDestroyed()) return printer
+	const owner = mainWindow()
+	if (owner && owner !== printerOwner) {
+		printerOwner = owner
+		owner.once('closed', closePrinter)
 	}
+	printer = hiddenWindow()
+	return printer
+}
+
+function exclusive<T>(job: () => Promise<T>): Promise<T> {
+	const run = printing.then(job, job)
+	printing = run.catch(() => {})
+	return run
+}
+
+function toPdf(html: string, landscape: boolean, style: DocStyle, alive: () => boolean = () => true): Promise<Buffer> {
+	return exclusive(async () => {
+		if (!alive()) throw new Error('superseded')
+		clearTimeout(printerIdle)
+		const win = printerWindow()
+		try {
+			await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
+			return await win.webContents.printToPDF({
+				pageSize: 'A4',
+				landscape,
+				printBackground: true,
+				preferCSSPageSize: true,
+				displayHeaderFooter: style.pageNumbers,
+				headerTemplate: '<div></div>',
+				footerTemplate:
+					'<div style="width:100%;text-align:center;font-size:8pt;color:#555;font-family:serif"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+			})
+		} catch (e) {
+			closePrinter()
+			throw e
+		} finally {
+			if (printer) printerIdle = setTimeout(closePrinter, 60_000)
+		}
+	})
 }
 
 async function markSpots(bytes: Uint8Array): Promise<Map<number, TocSpot>> {
@@ -106,10 +143,18 @@ async function tableFor(src: string, doc: LegalDoc, base: DocBase | undefined): 
 	return signatureTableHtml(report?.result, lang, messagesOf(lang).mdsig.pane.overall.unsigned)
 }
 
-async function docToPdf(doc: LegalDoc, style: DocStyle, css: string, base: DocBase | undefined, marks = false, table?: string): Promise<Uint8Array> {
+async function docToPdf(
+	doc: LegalDoc,
+	style: DocStyle,
+	css: string,
+	base: DocBase | undefined,
+	marks = false,
+	table?: string,
+	alive?: () => boolean,
+): Promise<Uint8Array> {
 	const render = async (opts: RenderOptions, s: DocStyle, withMarks: boolean) => {
 		const body = fillSignatureTable(renderDoc(doc, opts), table)
-		return toPdf(await inlineImages(page(withMarks ? withLineMarks(body) : body, doc.title, s, false, css, doc.lang), base), false, s)
+		return toPdf(await inlineImages(page(withMarks ? withLineMarks(body) : body, doc.title, s, false, css, doc.lang), base), false, s, alive)
 	}
 	const part = doc.cover ? 'body' : 'all'
 	let spots: Map<number, TocSpot> | undefined
@@ -170,46 +215,46 @@ function mathBodies(doc: LegalDoc): string[] {
 const MATH_PX = 28
 const DOC_PX = 14
 
-async function rasterizeMath(texs: string[], figures: Figures): Promise<void> {
-	if (!texs.length) return
-	const win = new BrowserWindow({ show: false, width: 1600, height: 600, webPreferences: { sandbox: true } })
-	win.webContents.on('will-navigate', (e) => e.preventDefault())
-	win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-	try {
-		for (const tex of texs) {
-			const html = `<!doctype html><html><head>${HIDDEN_CSP}<meta charset="utf-8"><style>${MATH_CSS} html,body{margin:0;background:#fff} #m{display:inline-block;padding:4px 6px;font-size:${MATH_PX}px} .cd-math-display{margin:0}</style></head><body><div id="m">${renderMath(tex, true)}</div></body></html>`
-			await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
-			const r = (await win.webContents.executeJavaScript(
-				`(() => { const b = document.getElementById('m').getBoundingClientRect(); return { w: Math.ceil(b.width), h: Math.ceil(b.height) } })()`,
-			)) as { w: number; h: number }
-			if (!r.w || !r.h) continue
-			const img = await win.webContents.capturePage({ x: 0, y: 0, width: r.w, height: r.h })
-			figures.set(mathKey(tex), { png: img.toPNG(), width: Math.round((r.w * DOC_PX) / MATH_PX), height: Math.round((r.h * DOC_PX) / MATH_PX) })
-		}
-	} finally {
-		win.destroy()
+async function rasterizeMath(win: BrowserWindow, texs: string[], figures: Figures): Promise<void> {
+	win.setContentSize(1600, 600)
+	for (const tex of texs) {
+		const html = `<!doctype html><html><head>${HIDDEN_CSP}<meta charset="utf-8"><style>${MATH_CSS} html,body{margin:0;background:#fff} #m{display:inline-block;padding:4px 6px;font-size:${MATH_PX}px} .cd-math-display{margin:0}</style></head><body><div id="m">${renderMath(tex, true)}</div></body></html>`
+		await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
+		const r = (await win.webContents.executeJavaScript(
+			`(() => { const b = document.getElementById('m').getBoundingClientRect(); return { w: Math.ceil(b.width), h: Math.ceil(b.height) } })()`,
+		)) as { w: number; h: number }
+		if (!r.w || !r.h) continue
+		const img = await win.webContents.capturePage({ x: 0, y: 0, width: r.w, height: r.h })
+		figures.set(mathKey(tex), { png: img.toPNG(), width: Math.round((r.w * DOC_PX) / MATH_PX), height: Math.round((r.h * DOC_PX) / MATH_PX) })
+	}
+}
+
+async function rasterizeMermaid(win: BrowserWindow, bodies: string[], figures: Figures): Promise<void> {
+	for (const body of bodies) {
+		const { svg, width, height, error } = mermaidSvg(body)
+		if (error || !svg) continue
+		const w = Math.ceil(width)
+		const h = Math.ceil(height)
+		const html = `<!doctype html><html><head>${HIDDEN_CSP}<meta charset="utf-8"><style>html,body{margin:0;background:#fff}svg{display:block;width:${w}px;height:${h}px;max-width:none!important}</style></head><body>${svg}</body></html>`
+		win.setContentSize(Math.max(w, 100), Math.max(h, 100))
+		await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
+		const img = await win.webContents.capturePage({ x: 0, y: 0, width: w, height: h })
+		const size = img.getSize()
+		figures.set(body, { png: img.toPNG(), width: size.width, height: size.height })
 	}
 }
 
 async function rasterizeFigures(doc: LegalDoc): Promise<Figures> {
 	const figures: Figures = new Map()
-	await rasterizeMath(mathBodies(doc), figures)
+	const texs = mathBodies(doc)
 	const bodies = mermaidBodies(doc)
-	if (!bodies.length) return figures
-	const win = hiddenWindow(1600, 1600)
+	if (!texs.length && !bodies.length) return figures
+	const win = new BrowserWindow({ show: false, width: 1600, height: 1600, webPreferences: { sandbox: true } })
+	win.webContents.on('will-navigate', (e) => e.preventDefault())
+	win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 	try {
-		for (const body of bodies) {
-			const { svg, width, height, error } = mermaidSvg(body)
-			if (error || !svg) continue
-			const w = Math.ceil(width)
-			const h = Math.ceil(height)
-			const html = `<!doctype html><html><head>${HIDDEN_CSP}<meta charset="utf-8"><style>html,body{margin:0;background:#fff}svg{display:block;width:${w}px;height:${h}px;max-width:none!important}</style></head><body>${svg}</body></html>`
-			win.setContentSize(Math.max(w, 100), Math.max(h, 100))
-			await win.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html).toString('base64')}`)
-			const img = await win.webContents.capturePage({ x: 0, y: 0, width: w, height: h })
-			const size = img.getSize()
-			figures.set(body, { png: img.toPNG(), width: size.width, height: size.height })
-		}
+		await rasterizeMath(win, texs, figures)
+		await rasterizeMermaid(win, bodies, figures)
 	} finally {
 		win.destroy()
 	}
@@ -221,23 +266,26 @@ async function inlineImages(html: string, base: DocBase | undefined): Promise<st
 	const urls = new Map<string, string | null>()
 	const srcs = new Set<string>()
 	rewriteImages(html, (src) => (srcs.add(src), null))
-	for (const src of srcs) {
-		if (!imagePathOf(base.docPath, src)) continue
-		const img = await readImage(base.dir, base.docPath, src)
-		urls.set(src, img ? dataUrl(img) : null)
-	}
+	await Promise.all(
+		[...srcs].map(async (src) => {
+			if (!imagePathOf(base.docPath, src)) return
+			const img = await readImage(base.dir, base.docPath, src)
+			urls.set(src, img ? dataUrl(img) : null)
+		}),
+	)
 	return rewriteImages(html, (src) => urls.get(src) ?? null)
 }
 
 async function loadImages(source: string, base: DocBase | undefined): Promise<Images | undefined> {
 	if (!base) return undefined
 	const images: Images = new Map()
-	for (const im of findImages(source)) {
-		if (images.has(im.src)) continue
-		const img = await readImage(base.dir, base.docPath, im.src)
+	const srcs = [...new Set(findImages(source).map((im) => im.src))]
+	const loaded = await Promise.all(srcs.map((src) => readImage(base.dir, base.docPath, src)))
+	srcs.forEach((src, i) => {
+		const img = loaded[i]
 		if (img && img.width && img.height && img.ext !== 'webp')
-			images.set(im.src, { data: img.data, type: img.ext === 'jpeg' ? 'jpg' : img.ext, width: img.width, height: img.height })
-	}
+			images.set(src, { data: img.data, type: img.ext === 'jpeg' ? 'jpg' : img.ext, width: img.width, height: img.height })
+	})
 	return images
 }
 
@@ -289,11 +337,12 @@ const baseOf = (req: { dir?: string; docPath?: string }): DocBase | undefined =>
 	typeof req.dir === 'string' && typeof req.docPath === 'string' ? { dir: req.dir, docPath: req.docPath } : undefined
 
 export async function previewPdf(source: string, style: DocStyle, base?: DocBase): Promise<Uint8Array> {
+	const gen = ++previewGen
 	const { prefs } = await loadSettings()
 	const s = cleanStyle(style ?? DEFAULT_STYLE)
 	const doc = parseLegal(String(source))
 	const b = baseOf(base ?? {})
-	return docToPdf(doc, s, prefs.typesetCss, b, true, await tableFor(String(source), doc, b))
+	return docToPdf(doc, s, prefs.typesetCss, b, true, await tableFor(String(source), doc, b), () => gen === previewGen)
 }
 
 async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Array> {

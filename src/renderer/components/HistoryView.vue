@@ -13,14 +13,14 @@ const path = app.currentPath!
 const listPane = usePane('history', { size: 460, min: 300, max: 1000 })
 const onlyThis = ref(true)
 const allBranches = ref(true)
-const commits = ref<CommitInfo[]>([])
+const commits = shallowRef<CommitInfo[]>([])
 const selected = ref<string | null>(null)
 const content = ref<string | null | undefined>(undefined)
 const showEffective = ref(false)
 const showLink = ref(false)
 const loading = ref(true)
 
-const sigs = ref<Record<string, SigInfo>>({})
+const sigs = shallowRef<Record<string, SigInfo>>({})
 let seq = 0
 async function load() {
 	const n = ++seq

@@ -20,17 +20,12 @@ function start(): Worker {
 	return w
 }
 
-let dicPath = '/dict/'
-export function setDictionaryPath(path: string) {
-	dicPath = path
-}
-
 export function proofreadInBrowser(text: string, prefs: AppPrefs): Promise<ProofreadIssue[]> {
 	if (!text.trim()) return Promise.resolve([])
 	const id = ++seq
 	const config = { rules: prefs.proofreadRules ?? {}, joshiAllow: prefs.proofreadJoshiAllow, locale: locale() }
 	return new Promise((resolve, reject) => {
 		pending.set(id, { resolve, reject })
-		start().postMessage({ id, text, config: JSON.parse(JSON.stringify(config)), dicPath })
+		start().postMessage({ id, text, config: JSON.parse(JSON.stringify(config)) })
 	})
 }

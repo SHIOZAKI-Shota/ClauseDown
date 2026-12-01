@@ -12,7 +12,6 @@ vi.mock('../src/main/settings', () => ({
 const git = await import('../src/main/git')
 const wf = await import('../src/main/workflow')
 const sch = await import('../src/main/schedule')
-const { parseGitHub } = await import('../src/main/github')
 
 let root = ''
 let url = ''
@@ -31,14 +30,6 @@ const builders = {
 	cmpPdf: async (o: string, n: string) => new TextEncoder().encode(`cmp:${o.length}:${n.length}`),
 	cmpDocx: stub('cmpdocx'),
 }
-
-describe('parseGitHub', () => {
-	it('GitHub の URL だけを読み取る', () => {
-		expect(parseGitHub('https://github.com/office/kitei.git')).toEqual({ owner: 'office', repo: 'kitei' })
-		expect(parseGitHub('git@github.com:office/kitei.git')).toEqual({ owner: 'office', repo: 'kitei' })
-		expect(parseGitHub('https://gitlab.com/office/kitei.git')).toBeNull()
-	})
-})
 
 describe('施行版・確認依頼・納品', () => {
 	const pcA = () => join(root, 'pcA')

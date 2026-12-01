@@ -27,6 +27,7 @@ const term = ref('')
 const articles = shallowRef<ArticleHit[]>([])
 const norm = (v: string) => v.normalize('NFKC').toLowerCase()
 let loadSeq = 0
+const hitsMemo = new Map<string, { src: string; doc: string; hits: ArticleHit[] }>()
 async function loadArticles() {
 	const dir = app.repoDir
 	if (!dir) return (articles.value = [])
@@ -34,6 +35,9 @@ async function loadArticles() {
 	const lists = await Promise.all(
 		app.docs.map(async (d) => {
 			const src = await window.api.readDoc(dir, d.path).catch(() => '')
+			const key = `${dir}\0${d.path}`
+			const hit = hitsMemo.get(key)
+			if (hit?.src === src && hit.doc === d.title) return hit.hits
 			const out: ArticleHit[] = []
 			const ld = parseLegal(src)
 			for (const ch of ld.chapters)
@@ -42,6 +46,7 @@ async function loadArticles() {
 						const title = articleTitle(a, ld)
 						out.push({ path: d.path, doc: d.title, line: a.line, label: a.label, title, key: norm(`${a.label} ${title} ${a.title}`) })
 					}
+			hitsMemo.set(key, { src, doc: d.title, hits: out })
 			return out
 		}),
 	)
