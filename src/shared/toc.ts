@@ -1,6 +1,6 @@
 import type { Article, LegalDoc } from './legal-parser'
 import { articleTitle, chapterHeading, docStyle } from './legal-parser'
-import type { DocLang } from './legal-styles'
+import { docWords, isLatinDoc, type DocLang } from './legal-styles'
 
 export interface TocEntry {
 	key: string
@@ -14,13 +14,11 @@ export interface TocEntry {
 	article?: Article
 }
 
-const TOC_NAMES: Record<DocLang, string> = { ja: '目次', en: 'Contents', de: 'Inhaltsverzeichnis', fr: 'Table des matières' }
-
-export const tocName = (lang: DocLang | undefined): string => TOC_NAMES[lang ?? 'ja'] ?? TOC_NAMES.ja
+export const tocName = (lang: DocLang | undefined): string => docWords(lang).toc
 
 export function tocEntries(doc: LegalDoc): TocEntry[] {
 	const out: TocEntry[] = []
-	const latin = (doc.styleId ?? 'ja') !== 'ja'
+	const latin = isLatinDoc(doc)
 	const style = docStyle(doc)
 	let n = 0
 	doc.chapters.forEach((ch, ci) => {

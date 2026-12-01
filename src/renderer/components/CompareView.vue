@@ -3,7 +3,7 @@ import type { CommitInfo, EffectiveVersion } from '@shared/api'
 import { compareSources } from '@shared/article-diff'
 import { renderCompareTable, renderInlineDiff } from '@shared/legal-renderer'
 import { docLang } from '@shared/legal-parser'
-import { compareWords } from '@shared/legal-styles'
+import { docWords } from '@shared/legal-styles'
 import { useApp } from '~/stores/app'
 import { toPlain } from '~/utils/ipc'
 import { usePane } from '~/composables/usePane'
@@ -70,7 +70,7 @@ const STYLES = computed(() => [
 ])
 const lang = computed(() => docLang(newText.value || oldText.value))
 const latin = computed(() => lang.value !== 'ja')
-const words = computed(() => compareWords(lang.value))
+const words = computed(() => docWords(lang.value))
 const style = computed({
 	get: () => (latin.value ? (app.prefs.compareStyleLatin ?? 'inline') : (app.prefs.compareStyle ?? 'table')),
 	set: (v: 'table' | 'inline') => app.setPrefsLive(latin.value ? { compareStyleLatin: v } : { compareStyle: v }),

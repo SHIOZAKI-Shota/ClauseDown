@@ -226,3 +226,16 @@ export function collapseUnchanged(rows: CompareRow[]): (CompareRow | { status: '
 	}
 	return out
 }
+
+export const shownRows = (rows: CompareRow[], omitUnchanged?: boolean) => (omitUnchanged ? collapseUnchanged(rows) : rows)
+
+export function partLines<P extends { text: string }, T>(parts: P[], map: (p: P, segment: string) => T): T[][] {
+	const lines: T[][] = [[]]
+	for (const p of parts) {
+		p.text.split('\n').forEach((s, i) => {
+			if (i > 0) lines.push([])
+			if (s) lines[lines.length - 1].push(map(p, s))
+		})
+	}
+	return lines
+}

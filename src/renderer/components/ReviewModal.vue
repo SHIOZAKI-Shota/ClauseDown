@@ -3,7 +3,7 @@ import type { ReviewAction } from '@shared/api'
 import { compareSources } from '@shared/article-diff'
 import { renderCompareTable } from '@shared/legal-renderer'
 import { docLang } from '@shared/legal-parser'
-import { compareWords } from '@shared/legal-styles'
+import { docWords } from '@shared/legal-styles'
 import { canApprove, prOf, STATE_COLOR, STATE_LABEL } from '@shared/review'
 import { FORGE_LABEL, reviewRefLabel } from '@shared/forge'
 import { useApp } from '~/stores/app'
@@ -27,7 +27,7 @@ const rendered = ref<{ html: string; lang: ReturnType<typeof docLang> } | null>(
 const table = computed(() => {
 	const r = rendered.value
 	if (!r) return ''
-	const w = compareWords(r.lang)
+	const w = docWords(r.lang)
 	return r.html.replace(`<th>${w.revised}</th><th>${w.current}</th>`, `<th>${t.value.review.headDraft}</th><th>${t.value.review.headCurrent}</th>`)
 })
 

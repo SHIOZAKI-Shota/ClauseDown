@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import { chapterHeading, docStyle, resolveRefs, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
-import { compareWords, isLatinDoc, type DocLang } from './legal-styles'
-import { collapseUnchanged, type CompareRow, type InlinePart, type Part } from './article-diff'
+import { docWords, isLatinDoc, type DocLang } from './legal-styles'
+import { partLines, shownRows, type CompareRow, type InlinePart, type Part } from './article-diff'
 import { renderBlock, renderRich, renderRichParts } from './blocks'
 import { inlinePropsHtml, propsAttrs, stripInlineProps, type CdProps } from './cd-prop'
 import { useMath } from './math'
@@ -174,34 +174,21 @@ function renderBody(doc: LegalDoc, start: string, entries: TocEntry[], opts: Ren
 	return html + `</article>`
 }
 
-function renderParts(parts: Part[]): string {
-	const lines: string[] = ['']
-	for (const p of parts) {
-		const segs = p.text.split('\n')
-		segs.forEach((s, i) => {
-			if (i > 0) lines.push('')
-			if (s) lines[lines.length - 1] += p.changed ? `<u class="cd-chg">${escHtml(s)}</u>` : escHtml(s)
-		})
-	}
-	return lines.map((l) => `<p>${l || '&nbsp;'}</p>`).join('')
-}
+const htmlLines = (lines: string[][]) => lines.map((l) => `<p>${l.join('') || '&nbsp;'}</p>`).join('')
 
-function renderInline(parts: InlinePart[]): string {
-	const lines: string[] = ['']
-	for (const p of parts) {
-		p.text.split('\n').forEach((s, i) => {
-			if (i > 0) lines.push('')
-			if (!s) return
+const renderParts = (parts: Part[]) => htmlLines(partLines(parts, (p, s) => (p.changed ? `<u class="cd-chg">${escHtml(s)}</u>` : escHtml(s))))
+
+const renderInline = (parts: InlinePart[]) =>
+	htmlLines(
+		partLines(parts, (p, s) => {
 			const t = escHtml(s)
-			lines[lines.length - 1] += p.op === 'add' ? `<ins class="cd-ins">${t}</ins>` : p.op === 'del' ? `<del class="cd-del">${t}</del>` : t
-		})
-	}
-	return lines.map((l) => `<p>${l || '&nbsp;'}</p>`).join('')
-}
+			return p.op === 'add' ? `<ins class="cd-ins">${t}</ins>` : p.op === 'del' ? `<del class="cd-del">${t}</del>` : t
+		}),
+	)
 
 export function renderInlineDiff(rows: CompareRow[], opts: CompareOptions = {}): string {
-	const words = compareWords(opts.lang)
-	const list = opts.omitUnchanged ? collapseUnchanged(rows) : rows
+	const words = docWords(opts.lang)
+	const list = shownRows(rows, opts.omitUnchanged)
 	const body = list
 		.map((r) =>
 			r.status === 'omitted'
@@ -219,8 +206,8 @@ export interface CompareOptions {
 }
 
 export function renderCompareTable(rows: CompareRow[], opts: CompareOptions = {}): string {
-	const words = compareWords(opts.lang)
-	const list = opts.omitUnchanged ? collapseUnchanged(rows) : rows
+	const words = docWords(opts.lang)
+	const list = shownRows(rows, opts.omitUnchanged)
 	const body = list
 		.map((r) => {
 			if (r.status === 'omitted') return `<tr class="cd-omit"><td>${words.omitted}</td><td>${words.omitted}</td></tr>`

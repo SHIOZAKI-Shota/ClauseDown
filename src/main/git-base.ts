@@ -17,7 +17,7 @@ export function safeRemoteUrl(url: string): boolean {
 	}
 }
 
-export function tokenBaseFor(url: string, settings: { gitlabHosts?: GitLabHost[] }): ForgeBase | null {
+function tokenBaseFor(url: string, settings: { gitlabHosts?: GitLabHost[] }): ForgeBase | null {
 	let u: URL
 	try {
 		u = new URL(url)

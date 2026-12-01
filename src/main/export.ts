@@ -9,7 +9,7 @@ import type { DeliverInput, DeliveryRecord, DocBase, ExportRequest } from '../sh
 import { mermaidSvg, parseFence } from '../shared/blocks'
 import { compareSources } from '../shared/article-diff'
 import { compareToDocx, docToDocx, inlineToDocx, type Figures, type Images } from '../shared/docx-export'
-import { compareWords } from '../shared/legal-styles'
+import { docWords } from '../shared/legal-styles'
 import { imagePathOf, inlineImages as findImages, rewriteImages } from '../shared/images'
 import { dataUrl, readImage } from './images'
 import { toHouritsu } from '../shared/houritsu'
@@ -317,7 +317,7 @@ async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Arr
 	if (req.kind === 'doc') return req.format === 'docx' ? b.docDocx(req.source) : b.docPdf(req.source)
 	const rows = compareSources(req.oldSource, req.newSource)
 	const lang = docLang(req.newSource || req.oldSource)
-	const words = compareWords(lang)
+	const words = docWords(lang)
 	const opts = { title: req.title, omitUnchanged: req.omitUnchanged, lang }
 	if (req.compareStyle === 'inline') {
 		if (req.format === 'docx') return inlineToDocx(rows, { ...opts, style })
