@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog } from 'electron'
+import { BrowserWindow } from 'electron'
 import { remember } from './memo'
 import { localYmd } from '../shared/date'
 import { PDF } from '@libpdf/core'
@@ -9,25 +9,28 @@ import type { DeliverInput, DeliveryRecord, DocBase, ExportRequest } from '../sh
 import { mermaidSvg, parseFence } from '../shared/blocks'
 import { compareSources } from '../shared/article-diff'
 import { compareToDocx, docToDocx, inlineToDocx, type Figures, type Images } from '../shared/docx-export'
-import { compareWords } from '../shared/legal-styles'
+import { docWords } from '../shared/legal-styles'
 import { imagePathOf, inlineImages as findImages, rewriteImages } from '../shared/images'
 import { dataUrl, readImage } from './images'
 import { toHouritsu } from '../shared/houritsu'
 import { LEGAL_CSS } from '../shared/legal-css'
 import { MARK_RE, withLineMarks } from '../shared/line-marks'
 import { displayLine, MATH_CSS, mathKey, renderMath } from '../shared/math'
-import { docLang, parseLegal, type Item, type LegalDoc, type Paragraph } from '../shared/legal-parser'
+import { chapterNodes, docLang, parseLegal, type LegalDoc } from '../shared/legal-parser'
 import { renderCompareTable, renderDoc, renderInlineDiff, type RenderOptions } from '../shared/legal-renderer'
 import { tocEntries, tocPagesFrom, type TocSpot } from '../shared/toc'
 import { cleanStyle, DEFAULT_STYLE, styleVars, type DocStyle } from '../shared/prefs'
 import { loadSettings } from './settings'
 import { deliver, type Builders } from './workflow'
 import { listFolderStyles } from './folder-style'
-import { resolveStyle } from '../shared/folder-style'
+import { resolveFolderStyle } from '../shared/folder-style'
 import { scheduleIcs } from './schedule'
 import { openSignSession, type SignSession } from './sign-service'
 import { verifyDocText, verifyMd } from './mdsig'
 import { fillSignatureTable, signatureTableCells, signatureTableHtml } from '../shared/mdsig-table'
+import { escHtml } from '../shared/escape'
+import { MERMAID_FENCE_RE } from '../shared/md-patterns'
+import { openPaths, saveAs } from './dialogs'
 
 const HIDDEN_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`
 function hiddenWindow(width?: number, height?: number) {
@@ -135,19 +138,15 @@ async function docToPdf(doc: LegalDoc, style: DocStyle, css: string, base: DocBa
 
 function mermaidBodies(doc: LegalDoc): string[] {
 	const out: string[] = []
-	const fromBlocks = (blocks: string[]) => {
-		for (const b of blocks) {
-			const f = parseFence(b)
-			if (f?.lang === 'mermaid') out.push(f.body)
-		}
-	}
-	const fromItems = (items: Item[]) => items.forEach((i) => (fromBlocks(i.blocks), fromItems(i.children)))
-	const fromParas = (ps: Paragraph[]) => ps.forEach((p) => (fromBlocks(p.blocks), fromItems(p.items)))
 	for (const ch of doc.chapters) {
-		fromParas(ch.intro)
-		ch.articles.forEach((a) => fromParas(a.paragraphs))
+		for (const n of chapterNodes(ch)) {
+			for (const b of n.blocks) {
+				const f = parseFence(b)
+				if (f?.lang === 'mermaid') out.push(f.body)
+			}
+		}
 		if (ch.kind === 'appendix') {
-			for (const m of ch.raw.matchAll(/^(`{3,}|~{3,})\s*mermaid[^\n]*\n([\s\S]*?)\n\1\s*$/gim)) out.push(m[2])
+			for (const m of ch.raw.matchAll(MERMAID_FENCE_RE)) out.push(m[2])
 		}
 	}
 	return [...new Set(out)]
@@ -155,22 +154,15 @@ function mermaidBodies(doc: LegalDoc): string[] {
 
 function mathBodies(doc: LegalDoc): string[] {
 	const out: string[] = []
-	const fromText = (t: string) =>
-		t.split('\n').forEach((l) => {
+	for (const n of doc.chapters.flatMap((ch) => [...chapterNodes(ch)])) {
+		for (const l of n.text.split('\n')) {
 			const tex = displayLine(l)
 			if (tex) out.push(tex)
-		})
-	const fromBlocks = (blocks: string[]) => {
-		for (const b of blocks) {
+		}
+		for (const b of n.blocks) {
 			const f = parseFence(b)
 			if (f?.lang === 'math') out.push(f.body)
 		}
-	}
-	const fromItems = (items: Item[]) => items.forEach((i) => (fromText(i.text), fromBlocks(i.blocks), fromItems(i.children)))
-	const fromParas = (ps: Paragraph[]) => ps.forEach((p) => (fromText(p.text), fromBlocks(p.blocks), fromItems(p.items)))
-	for (const ch of doc.chapters) {
-		fromParas(ch.intro)
-		ch.articles.forEach((a) => fromParas(a.paragraphs))
 	}
 	return [...new Set(out.map((t) => t.trim()))]
 }
@@ -314,11 +306,11 @@ async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Arr
 	if (req.kind === 'doc') return req.format === 'docx' ? b.docDocx(req.source) : b.docPdf(req.source)
 	const rows = compareSources(req.oldSource, req.newSource)
 	const lang = docLang(req.newSource || req.oldSource)
-	const words = compareWords(lang)
+	const words = docWords(lang)
 	const opts = { title: req.title, omitUnchanged: req.omitUnchanged, lang }
 	if (req.compareStyle === 'inline') {
 		if (req.format === 'docx') return inlineToDocx(rows, { ...opts, style })
-		const head = `<p class="cd-title">${req.title.replace(/[<>&]/g, '')}</p><p style="text-align: center; margin-bottom: 1em"><del class="cd-del">${words.deletedText}</del>${lang === 'ja' ? '　' : '&nbsp;&nbsp;'}<ins class="cd-ins">${words.addedText}</ins></p>`
+		const head = `<p class="cd-title">${escHtml(req.title)}</p><p style="text-align: center; margin-bottom: 1em"><del class="cd-del">${words.deletedText}</del>${lang === 'ja' ? '　' : '&nbsp;&nbsp;'}<ins class="cd-ins">${words.addedText}</ins></p>`
 		return sign(
 			await toPdf(
 				await inlineImages(page(head + renderInlineDiff(rows, opts), req.title, style, false, prefs.typesetCss, lang), baseOf(req)),
@@ -339,15 +331,15 @@ export async function exportFile(parent: BrowserWindow | null, req: ExportReques
 	const name = prefs.exportDateSuffix ? `${req.name}_${today()}` : req.name
 	const filters = [{ name: { pdf: 'PDF', md: 'Markdown', html: 'HTML', docx: t().notify.dialogs.wordDoc }[ext], extensions: [ext] }]
 	const opts = { defaultPath: prefs.exportDir ? join(prefs.exportDir, `${name}.${ext}`) : `${name}.${ext}`, filters }
-	const result = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts)
-	if (result.canceled || !result.filePath) return null
+	const filePath = await saveAs(parent, opts)
+	if (!filePath) return null
 	const signer = req.sign && req.format === 'pdf' ? await openSignSession(parent, { certId: req.certId, pin: req.pin, dir: req.dir }) : undefined
 	try {
-		await fsp.writeFile(result.filePath, await build(req, signer))
+		await fsp.writeFile(filePath, await build(req, signer))
 	} finally {
 		await signer?.close()
 	}
-	return result.filePath
+	return filePath
 }
 
 export async function deliverWithDialog(parent: BrowserWindow | null, dir: string, input: DeliverInput): Promise<DeliveryRecord | null> {
@@ -357,13 +349,13 @@ export async function deliverWithDialog(parent: BrowserWindow | null, dir: strin
 		defaultPath: prefs.exportDir || undefined,
 		properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
 	}
-	const r = parent ? await dialog.showOpenDialog(parent, opts) : await dialog.showOpenDialog(opts)
-	if (r.canceled || !r.filePaths[0]) return null
-	const { style } = resolveStyle(prefs.docStyle, await listFolderStyles(dir), input.docPath)
+	const [folder] = await openPaths(parent, opts)
+	if (!folder) return null
+	const { style } = resolveFolderStyle(prefs.docStyle, await listFolderStyles(dir), input.docPath)
 	const pdfs = input.items.some((i) => i === 'docPdf' || i === 'cmpPdf')
 	const signer = input.sign && pdfs ? await openSignSession(parent, { certId: input.certId, pin: input.pin, dir }) : undefined
 	try {
-		return await deliver(dir, { ...input, pin: undefined }, r.filePaths[0], makeBuilders(style, prefs.typesetCss, { dir, docPath: input.docPath }, signer))
+		return await deliver(dir, { ...input, pin: undefined }, folder, makeBuilders(style, prefs.typesetCss, { dir, docPath: input.docPath }, signer))
 	} finally {
 		await signer?.close()
 	}
@@ -378,8 +370,8 @@ export async function exportScheduleIcs(parent: BrowserWindow | null, dir: strin
 		defaultPath: prefs.exportDir ? join(prefs.exportDir, file) : file,
 		filters: [{ name: 'iCalendar', extensions: ['ics'] }],
 	}
-	const result = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts)
-	if (result.canceled || !result.filePath) return null
-	await fsp.writeFile(result.filePath, text, 'utf8')
-	return { path: result.filePath, count }
+	const path = await saveAs(parent, opts)
+	if (!path) return null
+	await fsp.writeFile(path, text, 'utf8')
+	return { path, count }
 }

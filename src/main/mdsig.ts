@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, net, shell } from 'electron'
+import { BrowserWindow, net, shell } from 'electron'
 import { createServer, type Server } from 'node:http'
 import { promises as fsp } from 'node:fs'
 import { basename, dirname, resolve, sep } from 'node:path'
@@ -52,10 +52,11 @@ import {
 	requireLineCount,
 	requireValue,
 } from '../shared/mdsig'
-import { loadSettings, updateSettings } from './settings'
+import { loadSettings, updateSigning } from './settings'
 import { appKey } from './signing'
 import { changedPaths, lastChange, readAt, safeJoin } from './git'
-import { findDelivery, pickFile, saveReceived } from './receive'
+import { findDelivery, saveReceived } from './receive'
+import { pickFile, saveAs } from './dialogs'
 import { errText, safeFileName, shortId } from './util'
 import { blockingFetch, rosterBlocker, SYSTEM_DNS, verifierFetch } from './mdsig-fetch'
 
@@ -68,8 +69,8 @@ async function mdSettings(): Promise<MdSigningSettings> {
 	return (await loadSettings()).signing?.md ?? DEFAULT_MD_SIGNING
 }
 
-function updateMd(fn: (md: MdSigningSettings) => MdSigningSettings): Promise<void> {
-	return updateSettings((s) => ({ ...s, signing: { ...s.signing!, md: fn(s.signing?.md ?? DEFAULT_MD_SIGNING) } }))
+async function updateMd(fn: (md: MdSigningSettings) => MdSigningSettings): Promise<void> {
+	await updateSigning((s) => ({ ...s, md: fn(s.md ?? DEFAULT_MD_SIGNING) }))
 }
 
 const tofuStore: TofuStore = {
@@ -365,11 +366,11 @@ export async function exportCdsign(parent: BrowserWindow | null, input: ExportCd
 		defaultPath: `${safeFileName(input.title, 'document')}${t().mdsig.export.suffix}.${CDSIGN_EXT}`,
 		filters: [{ name: t().mdsig.export.filter, extensions: [CDSIGN_EXT] }],
 	}
-	const r = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts)
-	if (r.canceled || !r.filePath) return null
-	await fsp.writeFile(r.filePath, signed.text, 'utf8')
+	const path = await saveAs(parent, opts)
+	if (!path) return null
+	await fsp.writeFile(path, signed.text, 'utf8')
 	await updateMd((m) => ({ ...m, lastRequire: input.require }))
-	return r.filePath
+	return path
 }
 
 async function checkCdsign(dir: string, delivery: DeliveryRecord, text: string, report: MdVerifyReport): Promise<CdsignCheck> {

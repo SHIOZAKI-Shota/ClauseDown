@@ -28,12 +28,14 @@ const open = computed(() => !props.pane.collapsed.value)
 </template>
 
 <style scoped>
-.side-pane.left {
-	border-right: 1px solid var(--ui-border);
-}
+.side-pane {
+	&.left {
+		border-right: 1px solid var(--ui-border);
+	}
 
-.side-pane.right {
-	border-left: 1px solid var(--ui-border);
+	&.right {
+		border-left: 1px solid var(--ui-border);
+	}
 }
 
 .body {

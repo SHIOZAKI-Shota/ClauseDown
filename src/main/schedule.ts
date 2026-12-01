@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import { localYmd } from '../shared/date'
 import { t } from '../shared/i18n'
 import { author } from './git-base'
 import { newId, readRecord, readRecords, RECORD, writeRecord } from './records'
@@ -9,11 +8,10 @@ import { listDocTitles } from './git'
 import { loadSettings } from './settings'
 import {
 	addDays,
+	buildSchedule,
 	byDate,
 	cleanEventInput,
 	cleanKinds,
-	DELIVERY_KIND,
-	effectivePeriods,
 	expand,
 	fromEffective,
 	isDate,
@@ -93,8 +91,6 @@ export async function setEventDone(dir: string, id: string, date: string, done: 
 	await writeRecord(dir, fileOf(id), { ...prev, done: [...set].sort(), updatedAt: new Date().toISOString() })
 }
 
-const localDate = (iso: string) => localYmd(new Date(iso))
-
 export async function occurrences(
 	dir: string,
 	from: string,
@@ -108,35 +104,7 @@ export async function occurrences(
 		allEffective(dir).catch(() => []),
 		listDeliveries(dir).catch(() => []),
 	])
-	const items = expand(events, kinds, from, to, today)
-	items.push(
-		...fromEffective(
-			tags.filter((t) => t.date >= from && t.date <= to),
-			kinds,
-		),
-	)
-	const k = kindMap(kinds)(DELIVERY_KIND)
-	for (const d of deliveries) {
-		const date = localDate(d.at)
-		if (date < from || date > to) continue
-		items.push({
-			key: `delivery:${d.id}`,
-			source: 'delivery',
-			id: d.id,
-			kind: DELIVERY_KIND,
-			title: `${d.title}${d.to ? ` → ${d.to}` : ''}`,
-			docPath: d.docPath,
-			date,
-			task: false,
-			done: false,
-			overdue: false,
-			repeat: false,
-			remind: k.remind,
-			oid: d.oid,
-		})
-	}
-	const periods = effectivePeriods(tags)
-	return { kinds, events, items: items.sort(byDate), periods }
+	return { kinds, events, ...buildSchedule({ kinds, events, tags, deliveries }, from, to, today) }
 }
 
 async function repoPart(r: { dir: string; name: string }, from: string, to: string, today: string) {

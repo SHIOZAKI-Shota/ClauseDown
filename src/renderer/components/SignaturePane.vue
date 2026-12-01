@@ -3,7 +3,7 @@ import { describeRequirement, localizeMessage, type BlockResult, type Requiremen
 import { locale } from '@shared/i18n'
 import { overallStatus, type MdVerifyReport } from '@shared/mdsig'
 import { FINDING_ORDER, type Finding, type FindingKind } from '@shared/mdsig-layout'
-import { SIG_ICON } from '~/composables/useSignatureVerify'
+import { MD_SIG_ICON } from '~/utils/sig-icons'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
@@ -73,7 +73,7 @@ const findings = computed(() => {
 		<div class="cd-pane-bar">
 			<span class="cd-pane-title">{{ p.title }}</span>
 			<span class="overall" :class="overall">
-				<UIcon :name="busy ? 'i-lucide-loader-circle' : SIG_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
+				<UIcon :name="busy ? 'i-lucide-loader-circle' : MD_SIG_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
 					busy ? t.mdsig.status.checking : p.overall[overall]
 				}}
 			</span>
@@ -170,11 +170,11 @@ const findings = computed(() => {
 	min-height: 0;
 	border-top: 1px solid var(--ui-border);
 	background: var(--cd-sidebar);
-}
 
-.sigs.embedded {
-	max-height: 340px;
-	border-top: 0;
+	&.embedded {
+		max-height: 340px;
+		border-top: 0;
+	}
 }
 
 .grip {
@@ -185,11 +185,11 @@ const findings = computed(() => {
 	height: 6px;
 	z-index: 2;
 	cursor: row-resize;
-}
 
-.grip:hover,
-.grip.dragging {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	&:hover,
+	&.dragging {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	}
 }
 
 .overall {
@@ -199,19 +199,19 @@ const findings = computed(() => {
 	margin-left: 8px;
 	font-size: 12px;
 	color: var(--ui-text-muted);
-}
 
-.overall.verified {
-	color: var(--ui-success);
-}
+	&.verified {
+		color: var(--ui-success);
+	}
 
-.overall.pending,
-.overall.unresolved {
-	color: var(--ui-warning);
-}
+	&.pending,
+	&.unresolved {
+		color: var(--ui-warning);
+	}
 
-.overall.failed {
-	color: var(--ui-error);
+	&.failed {
+		color: var(--ui-error);
+	}
 }
 
 .list {
@@ -244,18 +244,20 @@ const findings = computed(() => {
 	top: 2px;
 }
 
-.row.valid .mark {
-	color: var(--ui-success);
-}
+.row {
+	&.valid .mark {
+		color: var(--ui-success);
+	}
 
-.row.unresolved .mark {
-	color: var(--ui-warning);
-}
+	&.unresolved .mark {
+		color: var(--ui-warning);
+	}
 
-.row.invalid .mark,
-.row.malformed .mark,
-.row.unsupported .mark {
-	color: var(--ui-error);
+	&.invalid .mark,
+	&.malformed .mark,
+	&.unsupported .mark {
+		color: var(--ui-error);
+	}
 }
 
 .main {
@@ -271,11 +273,11 @@ const findings = computed(() => {
 	flex-wrap: wrap;
 	gap: 8px;
 	align-items: baseline;
-}
 
-.head b {
-	font-weight: 600;
-	overflow-wrap: anywhere;
+	b {
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
 }
 
 .role,
@@ -319,23 +321,25 @@ const findings = computed(() => {
 	color: var(--ui-warning);
 }
 
-.agree.violated,
-.agree.unsupported {
-	color: var(--ui-error);
-}
+.agree {
+	&.violated,
+	&.unsupported {
+		color: var(--ui-error);
+	}
 
-.agree li .sub {
-	display: block;
-}
+	li .sub {
+		display: block;
+	}
 
-.agree .steps li.done {
-	color: var(--ui-success);
-}
+	.steps li.done {
+		color: var(--ui-success);
+	}
 
-.agree ul {
-	margin: 2px 0 0 1.2em;
-	list-style: disc;
-	color: var(--ui-text);
+	ul {
+		margin: 2px 0 0 1.2em;
+		list-style: disc;
+		color: var(--ui-text);
+	}
 }
 
 .label {
@@ -351,13 +355,13 @@ const findings = computed(() => {
 .finding {
 	padding-left: 0;
 	padding-right: 0;
-}
 
-.finding .text {
-	flex: 1;
-	min-width: 0;
-	font-family: var(--cd-mono, ui-monospace, monospace);
-	overflow-wrap: anywhere;
+	.text {
+		flex: 1;
+		min-width: 0;
+		font-family: var(--cd-mono, ui-monospace, monospace);
+		overflow-wrap: anywhere;
+	}
 }
 
 .cd-empty.bad {

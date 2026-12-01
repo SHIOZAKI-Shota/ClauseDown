@@ -1,11 +1,12 @@
 import fs from 'node:fs'
+import { join } from 'node:path'
 import { isLoopbackHost } from '../shared/net'
 import { t } from '../shared/i18n'
 import type { AuthCallback } from 'isomorphic-git'
 import git from './igit'
 import { getToken, listCredentials, loadSettings } from './settings'
-import { baseLabel, knownBases, underBase, type ForgeBase, type GitLabHost } from '../shared/forge'
-import type { Identity } from '../shared/api'
+import { baseLabel, knownBases, matchRemote, underBase, type ForgeBase, type GitLabHost } from '../shared/forge'
+import type { AppSettings, Identity } from '../shared/api'
 
 export function safeRemoteUrl(url: string): boolean {
 	try {
@@ -16,7 +17,7 @@ export function safeRemoteUrl(url: string): boolean {
 	}
 }
 
-export function tokenBaseFor(url: string, settings: { gitlabHosts?: GitLabHost[] }): ForgeBase | null {
+function tokenBaseFor(url: string, settings: { gitlabHosts?: GitLabHost[] }): ForgeBase | null {
 	let u: URL
 	try {
 		u = new URL(url)
@@ -93,11 +94,21 @@ export const hasHead = (dir: string) =>
 export const tryResolve = (dir: string, ref: string) => git.resolveRef({ fs, dir, ref }).catch(() => null)
 
 export async function hasRemote(dir: string) {
-	return (await git.listRemotes({ fs, dir })).some((r) => r.remote === 'origin')
+	return (await git.listRemotes({ fs, dir })).some((r) => r.remote === ORIGIN)
 }
 
 export async function remoteUrl(dir: string): Promise<string | null> {
-	return (await git.listRemotes({ fs, dir })).find((r) => r.remote === 'origin')?.url ?? null
+	return (await git.listRemotes({ fs, dir })).find((r) => r.remote === ORIGIN)?.url ?? null
+}
+
+export async function remoteForge(dir: string, settings?: AppSettings) {
+	return matchRemote((await remoteUrl(dir).catch(() => null)) ?? '', knownBases(settings ?? (await loadSettings())))
+}
+
+export async function normalizeRemoteUrl(raw: string): Promise<string> {
+	const url = (raw ?? '').trim().replace(/\/+$/, '')
+	if (!safeRemoteUrl(url)) throw new Error(t().errors.git.httpsOnly)
+	return matchRemote(url, knownBases(await loadSettings())) && !/\.git$/i.test(url) ? `${url}.git` : url
 }
 
 export function explain(e: unknown): string {
@@ -116,3 +127,12 @@ export function explain(e: unknown): string {
 }
 
 export const RECORDS_BRANCH = 'clausedown-records'
+export const ORIGIN = 'origin'
+
+const REPO_PRIVATE_FILES = {
+	pendingTags: 'clausedown-pending-tags',
+	pendingUntags: 'clausedown-pending-untags',
+	deliveryFolders: 'clausedown-delivery-folders.json',
+} as const
+
+export const repoPrivateFile = (dir: string, name: keyof typeof REPO_PRIVATE_FILES) => join(dir, '.git', REPO_PRIVATE_FILES[name])

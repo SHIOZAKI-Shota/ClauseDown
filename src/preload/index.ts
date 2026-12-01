@@ -1,10 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AiEvent, Api, DocChangedEvent, OpenScheduleEvent, UpdateState } from '../shared/api'
-import { API_METHODS } from '../shared/api-methods'
+import type { Api } from '../shared/api'
+import { API_EVENTS, API_METHODS } from '../shared/api-methods'
 
-function listen<T>(channel: string) {
-	return (cb: (e: T) => void) => {
-		const fn = (_: unknown, e: T) => cb(e)
+function listen(channel: string) {
+	return (cb: (e: unknown) => void) => {
+		const fn = (_: unknown, e: unknown) => cb(e)
 		ipcRenderer.on(channel, fn)
 		return () => {
 			ipcRenderer.off(channel, fn)
@@ -14,10 +14,7 @@ function listen<T>(channel: string) {
 
 const api = {
 	...Object.fromEntries(API_METHODS.map((n) => [n, (...args: unknown[]) => ipcRenderer.invoke(n, ...args)])),
-	onDocChanged: listen<DocChangedEvent>('docChanged'),
-	onAiEvent: listen<AiEvent>('aiEvent'),
-	onOpenSchedule: listen<OpenScheduleEvent>('openSchedule'),
-	onUpdateState: listen<UpdateState>('updateState'),
+	...Object.fromEntries(Object.entries(API_EVENTS).map(([n, channel]) => [n, listen(channel)])),
 } as unknown as Api
 
 contextBridge.exposeInMainWorld('api', api)

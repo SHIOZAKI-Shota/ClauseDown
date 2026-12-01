@@ -1,5 +1,5 @@
 import { promises as fsp } from 'node:fs'
-import { writeAtomic } from './atomic'
+import { readJsonOr, writeAtomic } from './atomic'
 import { t } from '../shared/i18n'
 import { dirname, join } from 'node:path'
 import { APP_DIR, cleanOverride, styleFileOf, type StyleLayers, type StyleOverride } from '../shared/folder-style'
@@ -15,15 +15,8 @@ async function walkStyles(root: string, rel = '', out: string[] = []): Promise<s
 	return out
 }
 
-async function readLayer(dir: string, folder: string): Promise<StyleOverride | null> {
-	const text = await fsp.readFile(safeJoin(dir, styleFileOf(folder)), 'utf8').catch(() => null)
-	if (text === null) return null
-	try {
-		return cleanOverride((JSON.parse(text) as { style?: unknown })?.style)
-	} catch {
-		return null
-	}
-}
+const readLayer = (dir: string, folder: string) =>
+	readJsonOr<StyleOverride | null>(safeJoin(dir, styleFileOf(folder)), null, (j) => cleanOverride((j as { style?: unknown } | null)?.style))
 
 export async function listFolderStyles(dir: string): Promise<StyleLayers> {
 	const layers: StyleLayers = {}

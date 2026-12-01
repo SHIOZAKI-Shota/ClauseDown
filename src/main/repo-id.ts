@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import git from './igit'
 import * as g from './git'
-import { repoKey } from './repo-lock'
+import { repoKey } from './paths'
 
 const rootMemo = new Map<string, string>()
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
 import type { AiEvent, AiStatus } from '@shared/api'
 import { aiPresets } from '@shared/ai-presets'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import type { Pane } from '~/composables/usePane'
+import { noteMarkdown } from '~/utils/markdown'
 
 const props = defineProps<{
 	pane?: Pane
@@ -22,7 +22,7 @@ const emit = defineEmits<{
 const app = useApp()
 const t = useT()
 const presets = computed(() => aiPresets(app.locale))
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable('image')
+const md = noteMarkdown()
 
 interface Turn {
 	role: 'user' | 'ai'
@@ -315,29 +315,29 @@ function openSettings() {
 	border-radius: 8px;
 	background: var(--ui-bg);
 	cursor: pointer;
-}
 
-.preset:hover:not(:disabled) {
-	background: var(--ui-bg-elevated);
-}
+	&:hover:not(:disabled) {
+		background: var(--ui-bg-elevated);
+	}
 
-.preset .icon {
-	margin-top: 2px;
-	color: var(--ui-color-primary-500);
-	flex-shrink: 0;
-}
+	.icon {
+		margin-top: 2px;
+		color: var(--ui-color-primary-500);
+		flex-shrink: 0;
+	}
 
-.preset .label {
-	display: block;
-	font-size: 13px;
-	font-weight: 600;
-}
+	.label {
+		display: block;
+		font-size: 13px;
+		font-weight: 600;
+	}
 
-.preset .desc {
-	display: block;
-	font-size: 11px;
-	color: var(--ui-text-muted);
-	line-height: 1.5;
+	.desc {
+		display: block;
+		font-size: 11px;
+		color: var(--ui-text-muted);
+		line-height: 1.5;
+	}
 }
 
 .turn.user {
@@ -357,14 +357,14 @@ function openSettings() {
 	margin: 0 0 6px;
 	font-size: 12px;
 	color: var(--ui-text-muted);
-}
 
-.reasoning summary {
-	display: inline-flex;
-	gap: 4px;
-	align-items: center;
-	cursor: pointer;
-	user-select: none;
+	summary {
+		display: inline-flex;
+		gap: 4px;
+		align-items: center;
+		cursor: pointer;
+		user-select: none;
+	}
 }
 
 .reasoning-body {
@@ -383,72 +383,72 @@ function openSettings() {
 	padding: 0;
 	font-size: 11px;
 	color: var(--ui-text-muted);
-}
 
-.tools li {
-	display: flex;
-	gap: 4px;
-	align-items: center;
+	li {
+		display: flex;
+		gap: 4px;
+		align-items: center;
+	}
 }
 
 .answer {
 	font-size: 13px;
 	line-height: 1.7;
 	overflow-wrap: anywhere;
-}
 
-.answer :deep(p),
-.answer :deep(ul),
-.answer :deep(ol) {
-	margin: 0 0 8px;
-}
+	& :deep(p),
+	& :deep(ul),
+	& :deep(ol) {
+		margin: 0 0 8px;
+	}
 
-.answer :deep(ul),
-.answer :deep(ol) {
-	padding-left: 1.4em;
-}
+	& :deep(ul),
+	& :deep(ol) {
+		padding-left: 1.4em;
+	}
 
-.answer :deep(ul) {
-	list-style: disc;
-}
+	& :deep(ul) {
+		list-style: disc;
+	}
 
-.answer :deep(ol) {
-	list-style: decimal;
-}
+	& :deep(ol) {
+		list-style: decimal;
+	}
 
-.answer :deep(h1),
-.answer :deep(h2),
-.answer :deep(h3) {
-	font-size: 13px;
-	font-weight: 700;
-	margin: 12px 0 4px;
-}
+	& :deep(h1),
+	& :deep(h2),
+	& :deep(h3) {
+		font-size: 13px;
+		font-weight: 700;
+		margin: 12px 0 4px;
+	}
 
-.answer :deep(code) {
-	font-size: 12px;
-	background: var(--ui-bg-elevated);
-	padding: 0 3px;
-	border-radius: 3px;
-}
+	& :deep(code) {
+		font-size: 12px;
+		background: var(--ui-bg-elevated);
+		padding: 0 3px;
+		border-radius: 3px;
+	}
 
-.answer :deep(pre) {
-	background: var(--ui-bg-elevated);
-	padding: 6px 8px;
-	border-radius: 6px;
-	overflow: auto;
-	margin: 0 0 8px;
-}
+	& :deep(pre) {
+		background: var(--ui-bg-elevated);
+		padding: 6px 8px;
+		border-radius: 6px;
+		overflow: auto;
+		margin: 0 0 8px;
+	}
 
-.answer :deep(table) {
-	border-collapse: collapse;
-	margin: 0 0 8px;
-	font-size: 12px;
-}
+	& :deep(table) {
+		border-collapse: collapse;
+		margin: 0 0 8px;
+		font-size: 12px;
+	}
 
-.answer :deep(th),
-.answer :deep(td) {
-	border: 1px solid var(--ui-border);
-	padding: 2px 6px;
+	& :deep(th),
+	& :deep(td) {
+		border: 1px solid var(--ui-border);
+		padding: 2px 6px;
+	}
 }
 
 .thinking {
@@ -502,9 +502,9 @@ function openSettings() {
 	font-size: 11px;
 	color: var(--ui-text-muted);
 	cursor: pointer;
-}
 
-.which:hover {
-	color: var(--ui-text);
+	&:hover {
+		color: var(--ui-text);
+	}
 }
 </style>

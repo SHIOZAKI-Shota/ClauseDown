@@ -5,6 +5,7 @@ import { tryResolve } from './git-base'
 import { aiAsk } from './ai-agent'
 import { compareSources } from '../shared/article-diff'
 import { parseLegal } from '../shared/legal-parser'
+import { isMdPath } from '../shared/doc-path'
 
 const MAX_DIFF = 12000
 
@@ -32,7 +33,7 @@ function firstLine(text: string): string {
 }
 
 export async function suggestVersionMessage(dir: string): Promise<string> {
-	const paths = [...(await changedPaths(dir))].filter((p) => p.toLowerCase().endsWith('.md'))
+	const paths = [...(await changedPaths(dir))].filter(isMdPath)
 	if (!paths.length) throw new Error(t().errors.git.noChanges)
 	const head = await tryResolve(dir, 'HEAD')
 	const parts: string[] = []

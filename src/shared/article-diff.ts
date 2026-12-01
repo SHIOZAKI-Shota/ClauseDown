@@ -1,6 +1,7 @@
 import { diffArrays, diffChars, diffWordsWithSpace } from 'diff'
 import { articleLines, chapterHeading, introLines, parseLegal, type LegalDoc } from './legal-parser'
 import { appendixLines } from './blocks'
+import { isLatinDoc } from './legal-styles'
 
 export interface Part {
 	text: string
@@ -57,8 +58,10 @@ export function units(doc: LegalDoc): Unit[] {
 const LONG_LINE = 2000
 const DIFF_TIMEOUT = 100
 const DIFF_BUDGET = 1500
-let deadline = 0
-let byWord = false
+interface DiffBudget {
+	deadline: number
+	byWord: boolean
+}
 
 function push(parts: Part[], text: string, changed: boolean) {
 	if (!text) return
@@ -74,7 +77,7 @@ function pushInline(parts: InlinePart[], text: string, op: InlinePart['op']) {
 	else parts.push({ text, op })
 }
 
-function diffLine(o: string, n: string, oldParts: Part[], newParts: Part[], inline: InlinePart[]) {
+function diffLine(o: string, n: string, oldParts: Part[], newParts: Part[], inline: InlinePart[], { deadline, byWord }: DiffBudget) {
 	const timeout = Math.min(DIFF_TIMEOUT, deadline - performance.now())
 	const chars =
 		timeout <= 0 || o.length > LONG_LINE || n.length > LONG_LINE ? undefined : byWord ? diffWordsWithSpace(o, n, { timeout }) : diffChars(o, n, { timeout })
@@ -92,7 +95,7 @@ function diffLine(o: string, n: string, oldParts: Part[], newParts: Part[], inli
 	}
 }
 
-function pairRow(o: Unit, n: Unit): CompareRow {
+function pairRow(o: Unit, n: Unit, budget: DiffBudget): CompareRow {
 	if (o.text === n.text) {
 		const parts = [{ text: o.text, changed: false }]
 		return { status: 'same', kind: n.kind, oldParts: parts, newParts: parts, inline: [{ text: n.text, op: 'same' }] }
@@ -130,7 +133,7 @@ function pairRow(o: Unit, n: Unit): CompareRow {
 			if (k < rem.length) sep(oldParts, oi++)
 			if (k < add.length) sep(newParts, ni++)
 			line()
-			if (k < rem.length && k < add.length) diffLine(rem[k], add[k], oldParts, newParts, inline)
+			if (k < rem.length && k < add.length) diffLine(rem[k], add[k], oldParts, newParts, inline, budget)
 			else if (k < rem.length) {
 				push(oldParts, rem[k], true)
 				pushInline(inline, rem[k], 'del')
@@ -197,9 +200,8 @@ export function alignUnits(a: Unit[], b: Unit[]): UnitPair[] {
 export function compareDocs(oldDoc: LegalDoc, newDoc: LegalDoc): CompareRow[] {
 	const a = units(oldDoc)
 	const b = units(newDoc)
-	deadline = performance.now() + DIFF_BUDGET
-	byWord = !!newDoc.styleId && newDoc.styleId !== 'ja'
-	return alignUnits(a, b).map((p) => (p.old && p.new ? pairRow(p.old, p.new) : p.old ? removed(p.old) : added(p.new!)))
+	const budget = { deadline: performance.now() + DIFF_BUDGET, byWord: isLatinDoc(newDoc) }
+	return alignUnits(a, b).map((p) => (p.old && p.new ? pairRow(p.old, p.new, budget) : p.old ? removed(p.old) : added(p.new!)))
 }
 
 function removed(u: Unit): CompareRow {
@@ -224,4 +226,17 @@ export function collapseUnchanged(rows: CompareRow[]): (CompareRow | { status: '
 		out.push(r)
 	}
 	return out
+}
+
+export const shownRows = (rows: CompareRow[], omitUnchanged?: boolean) => (omitUnchanged ? collapseUnchanged(rows) : rows)
+
+export function partLines<P extends { text: string }, T>(parts: P[], map: (p: P, segment: string) => T): T[][] {
+	const lines: T[][] = [[]]
+	for (const p of parts) {
+		p.text.split('\n').forEach((s, i) => {
+			if (i > 0) lines.push([])
+			if (s) lines[lines.length - 1].push(map(p, s))
+		})
+	}
+	return lines
 }

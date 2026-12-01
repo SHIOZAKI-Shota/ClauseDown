@@ -4,10 +4,11 @@ import fs, { promises as fsp } from 'node:fs'
 import { t } from '../shared/i18n'
 import { tryResolve } from './git-base'
 import { changedDocs, commitFile, effectiveTags, listDocs, readCommitCached, safeJoin, stripEffectiveNote } from './git'
-import { repoKey } from './repo-lock'
+import { repoKey } from './paths'
 import type { RepoActivity } from '../shared/api'
 import { APP_DIR } from '../shared/folder-style'
 import { dirname, join } from 'node:path'
+import { writeAtomic } from './atomic'
 
 const MAX_COMMITS = 500
 const RECENT = 20
@@ -89,7 +90,7 @@ export async function saveRepoNote(dir: string, text: unknown): Promise<boolean>
 	const full = safeJoin(dir, NOTE)
 	if (text.trim()) {
 		await fsp.mkdir(dirname(full), { recursive: true })
-		await fsp.writeFile(full, text.replace(/\s+$/, '') + '\n', 'utf8')
+		await writeAtomic(full, text.replace(/\s+$/, '') + '\n')
 	} else if (fs.existsSync(full)) await fsp.rm(full)
 	else return false
 	return commitFile(dir, NOTE, t().notify.commits.repoNote)

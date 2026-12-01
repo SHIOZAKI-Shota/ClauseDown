@@ -3,7 +3,7 @@ import type { CommitInfo, EffectiveVersion } from '@shared/api'
 import { compareSources } from '@shared/article-diff'
 import { renderCompareTable, renderInlineDiff } from '@shared/legal-renderer'
 import { docLang } from '@shared/legal-parser'
-import { compareWords } from '@shared/legal-styles'
+import { docWords } from '@shared/legal-styles'
 import { useApp } from '~/stores/app'
 import { toPlain } from '~/utils/ipc'
 import { usePane } from '~/composables/usePane'
@@ -70,7 +70,7 @@ const STYLES = computed(() => [
 ])
 const lang = computed(() => docLang(newText.value || oldText.value))
 const latin = computed(() => lang.value !== 'ja')
-const words = computed(() => compareWords(lang.value))
+const words = computed(() => docWords(lang.value))
 const style = computed({
 	get: () => (latin.value ? (app.prefs.compareStyleLatin ?? 'inline') : (app.prefs.compareStyle ?? 'table')),
 	set: (v: 'table' | 'inline') => app.setPrefsLive(latin.value ? { compareStyleLatin: v } : { compareStyle: v }),
@@ -207,10 +207,10 @@ async function exportAs(format: 'pdf' | 'docx') {
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-}
 
-.list + .list {
-	border-top: 1px solid var(--ui-border-accented);
+	& + .list {
+		border-top: 1px solid var(--ui-border-accented);
+	}
 }
 
 .list-head {
@@ -229,16 +229,16 @@ async function exportAs(format: 'pdf' | 'docx') {
 	font-weight: 700;
 	padding: 1px 8px;
 	border-radius: 999px;
-}
 
-.badge.old {
-	color: var(--cd-del);
-	background: color-mix(in srgb, var(--cd-del) 12%, transparent);
-}
+	&.old {
+		color: var(--cd-del);
+		background: color-mix(in srgb, var(--cd-del) 12%, transparent);
+	}
 
-.badge.new {
-	color: var(--cd-ins);
-	background: color-mix(in srgb, var(--cd-ins) 12%, transparent);
+	&.new {
+		color: var(--cd-ins);
+		background: color-mix(in srgb, var(--cd-ins) 12%, transparent);
+	}
 }
 
 .list-body {

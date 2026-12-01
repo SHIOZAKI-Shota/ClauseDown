@@ -49,7 +49,7 @@ function resolveChain(base: DocStyle, layers: StyleLayers, chain: string[]): Res
 	return { style, from }
 }
 
-export function resolveStyle(base: DocStyle, layers: StyleLayers, docPath: string): ResolvedStyle {
+export function resolveFolderStyle(base: DocStyle, layers: StyleLayers, docPath: string): ResolvedStyle {
 	return resolveChain(base, layers, folderChain(docPath))
 }
 

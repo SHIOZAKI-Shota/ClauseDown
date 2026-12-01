@@ -72,11 +72,11 @@ watch(active, () => body.value?.scrollTo({ top: 0 }))
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
-}
 
-.index .back {
-	align-self: flex-start;
-	margin: 0 0 6px -2px;
+	.back {
+		align-self: flex-start;
+		margin: 0 0 6px -2px;
+	}
 }
 
 .index-head {
@@ -86,13 +86,13 @@ watch(active, () => body.value?.scrollTo({ top: 0 }))
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
-}
 
-.index-head.stacked {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 2px;
-	overflow: hidden;
+	&.stacked {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 2px;
+		overflow: hidden;
+	}
 }
 
 .scope {
@@ -107,26 +107,28 @@ watch(active, () => body.value?.scrollTo({ top: 0 }))
 	gap: 2px;
 }
 
-.index button {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 6px 8px;
-	border-radius: 6px;
-	font-size: 13px;
-	color: var(--ui-text-toned);
-	text-align: left;
-	cursor: pointer;
-}
+.index {
+	button {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		font-size: 13px;
+		color: var(--ui-text-toned);
+		text-align: left;
+		cursor: pointer;
 
-.index button:hover {
-	background: var(--ui-bg-accented);
-}
+		&:hover {
+			background: var(--ui-bg-accented);
+		}
 
-.index button.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
-	font-weight: 600;
+		&.on {
+			background: var(--cd-selected);
+			color: var(--ui-text-highlighted);
+			font-weight: 600;
+		}
+	}
 }
 
 .note {
@@ -157,9 +159,9 @@ watch(active, () => body.value?.scrollTo({ top: 0 }))
 	color: var(--ui-color-success-500);
 	opacity: 0;
 	transition: opacity 0.2s;
-}
 
-.saved.show {
-	opacity: 1;
+	&.show {
+		opacity: 1;
+	}
 }
 </style>

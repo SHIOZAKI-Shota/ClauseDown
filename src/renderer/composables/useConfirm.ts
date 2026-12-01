@@ -1,12 +1,16 @@
 export interface ConfirmRequest {
 	title: string
 	description?: string
+	body?: string
+	note?: string
 	confirmLabel: string
 	cancelLabel?: string
 	color?: 'primary' | 'error'
+	action?: () => unknown
 }
 
 const current = shallowRef<(ConfirmRequest & { resolve: (ok: boolean) => void }) | null>(null)
+const busy = ref(false)
 
 export function useConfirm() {
 	return (req: ConfirmRequest) =>
@@ -20,7 +24,7 @@ export function useConfirmHost() {
 	const open = computed({
 		get: () => !!current.value,
 		set: (v) => {
-			if (!v) settle(false)
+			if (!v && !busy.value) settle(false)
 		},
 	})
 	function settle(ok: boolean) {
@@ -28,5 +32,18 @@ export function useConfirmHost() {
 		current.value = null
 		c?.resolve(ok)
 	}
-	return { current, open, settle }
+	async function confirm() {
+		const c = current.value
+		if (!c?.action) return settle(true)
+		busy.value = true
+		try {
+			await c.action()
+			settle(true)
+		} catch {
+			settle(false)
+		} finally {
+			busy.value = false
+		}
+	}
+	return { current, open, busy, confirm }
 }

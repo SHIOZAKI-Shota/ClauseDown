@@ -1,4 +1,3 @@
-import { tagPath } from '@shared/tag-path'
 import type { AppSettings, DeliveryRecord, Issue, IssueComment } from '@shared/api'
 import type { ReviewEvent } from '@shared/review'
 import type { DueEvent, EventKind } from '@shared/schedule'
@@ -56,7 +55,6 @@ export interface DemoState {
 
 export const newOid = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => b.toString(16).padStart(2, '0')).join('')
 export const newId = () => newOid().slice(0, 16)
-export const effectiveTag = (docPath: string, date: string) => `施行/${tagPath(docPath)}/${date}`
 export const branchLabel = (name: string) => (name === MAIN ? t().demo.mainLabel : name.startsWith(DRAFT_PREFIX) ? name.slice(DRAFT_PREFIX.length) : name)
 
 export function draftRef(label: string): string {

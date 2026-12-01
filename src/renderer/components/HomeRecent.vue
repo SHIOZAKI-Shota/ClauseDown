@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { RepoActivity } from '@shared/api'
 import { useApp } from '~/stores/app'
-import { baseName } from '~/utils/folders'
 import { firstLine, fmtDate } from '~/utils/format'
+import { docStem } from '@shared/doc-path'
 
 const props = defineProps<{ activity: RepoActivity | null }>()
 const app = useApp()
@@ -10,7 +10,7 @@ const t = useT()
 const FIRST = 6
 const all = ref(false)
 
-const titleOf = (path: string) => app.docs.find((d) => d.path === path)?.title ?? baseName(path).replace(/\.md$/i, '')
+const titleOf = (path: string) => app.docs.find((d) => d.path === path)?.title ?? docStem(path)
 const exists = (path: string) => app.docs.some((d) => d.path === path)
 
 const dayKey = (ts: number) => {
@@ -109,23 +109,23 @@ function openAt(path: string, oid: string) {
 	margin: 0 0 0 4px;
 	padding: 0 0 0 14px;
 	border-left: 1px solid var(--ui-border-accented);
-}
 
-.feed li {
-	position: relative;
-	padding: 0 0 10px;
-}
+	li {
+		position: relative;
+		padding: 0 0 10px;
 
-.feed li::before {
-	content: '';
-	position: absolute;
-	left: -18px;
-	top: 6px;
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--ui-bg);
-	border: 2px solid var(--ui-color-primary-500);
+		&::before {
+			content: '';
+			position: absolute;
+			left: -18px;
+			top: 6px;
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--ui-bg);
+			border: 2px solid var(--ui-color-primary-500);
+		}
+	}
 }
 
 .msg {

@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import { PROJECT } from '@shared/about'
 import { useT } from '~/composables/useT'
 
 const t = useT()
-const confirmReset = ref(false)
+const ask = useConfirm()
 
 async function reset() {
+	if (!(await ask({ title: t.value.demo.resetTitle, description: t.value.demo.resetDesc, confirmLabel: t.value.demo.reset, color: 'error' }))) return
 	const { resetDemo } = await import('~/demo/api')
 	resetDemo()
 	location.reload()
@@ -17,16 +19,8 @@ async function reset() {
 		<UTooltip :text="t.demo.badgeTooltip">
 			<UBadge :label="t.demo.badge" color="primary" variant="subtle" size="sm" />
 		</UTooltip>
-		<UButton :label="t.demo.reset" icon="i-lucide-rotate-ccw" size="xs" color="neutral" variant="ghost" data-guide="reset" @click="confirmReset = true" />
+		<UButton :label="t.demo.reset" icon="i-lucide-rotate-ccw" size="xs" color="neutral" variant="ghost" data-guide="reset" @click="reset" />
 		<UButton :label="t.demo.getApp" icon="i-lucide-download" size="xs" :to="`${PROJECT.repo}/releases/latest`" target="_blank" data-guide="get" />
-		<ConfirmModal
-			v-model:open="confirmReset"
-			:title="t.demo.resetTitle"
-			:description="t.demo.resetDesc"
-			:confirm-label="t.demo.reset"
-			color="error"
-			@confirm="reset"
-		/>
 	</div>
 </template>
 

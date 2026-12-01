@@ -64,16 +64,16 @@ watch(active, async () => {
 	height: 100%;
 	border-right: 1px solid var(--ui-border);
 	background: var(--cd-sidebar);
+
+	.cd-pane-bar {
+		background: transparent;
+		border-bottom: none;
+	}
 }
 
 .count {
 	font-weight: 400;
 	margin-left: 4px;
-}
-
-.ed-outline .cd-pane-bar {
-	background: transparent;
-	border-bottom: none;
 }
 
 .search {
@@ -100,35 +100,35 @@ button {
 	font-size: 12px;
 	color: var(--ui-text-toned);
 	cursor: pointer;
-}
 
-button:hover {
-	background: var(--ui-bg-accented);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+	}
 
-button.chapter {
-	margin-top: 8px;
-	font-weight: 700;
-	color: var(--cd-syn-chapter);
-}
+	&.chapter {
+		margin-top: 8px;
+		font-weight: 700;
+		color: var(--cd-syn-chapter);
+	}
 
-button .label {
-	white-space: nowrap;
-}
+	.label {
+		white-space: nowrap;
+	}
 
-button.article .label {
-	color: var(--cd-syn-article);
-	flex-shrink: 0;
-	font-variant-numeric: tabular-nums;
-}
+	&.article .label {
+		color: var(--cd-syn-article);
+		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+	}
 
-button.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
-}
+	&.on {
+		background: var(--cd-selected);
+		color: var(--ui-text-highlighted);
+	}
 
-button.deleted .title {
-	color: var(--ui-text-dimmed);
+	&.deleted .title {
+		color: var(--ui-text-dimmed);
+	}
 }
 
 .title {

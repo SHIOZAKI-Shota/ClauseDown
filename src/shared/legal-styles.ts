@@ -8,6 +8,9 @@ export type StyleId = (typeof STYLE_IDS)[number]
 export type StyleChoice = 'auto' | StyleId
 export type DocLang = 'ja' | 'en' | 'de' | 'fr'
 
+export const isLatinDoc = (doc: { styleId?: StyleId }) => !!doc.styleId && doc.styleId !== 'ja'
+export const isLatinLang = (lang: DocLang | undefined) => !!lang && lang !== 'ja'
+
 // 画面に出す書式の名前。読むたびに今の言語で返す
 export const STYLE_NAMES: Record<StyleId, string> = liveRecord(STYLE_IDS, (id) => t().styles.names[id])
 
@@ -29,7 +32,7 @@ export interface RefTarget {
 	items: (RefPart & { level: number })[]
 }
 
-export interface CompareWords {
+export interface DocWords {
 	revised: string
 	current: string
 	omitted: string
@@ -37,6 +40,9 @@ export interface CompareWords {
 	added: string
 	deletedText: string
 	addedText: string
+	figure(alt: string): string
+	figureInPdf: string
+	toc: string
 }
 
 export interface ArticleHead {
@@ -66,10 +72,10 @@ export interface LegalStyle {
 	deletedLine(label: string): string
 	supplementName: string
 	appendixName: string
-	compare: CompareWords
+	words: DocWords
 }
 
-const JA_WORDS: CompareWords = {
+const JA_WORDS: DocWords = {
 	revised: '改正後',
 	current: '改正前',
 	omitted: '（略）',
@@ -77,8 +83,11 @@ const JA_WORDS: CompareWords = {
 	added: '（新設）',
 	deletedText: '削除文字',
 	addedText: '追加文字',
+	figure: (alt) => (alt ? `［図：${alt}］` : '［図］'),
+	figureInPdf: '［図］（図は PDF 版をご覧ください）',
+	toc: '目次',
 }
-const EN_WORDS: CompareWords = {
+const EN_WORDS: DocWords = {
 	revised: 'Revised',
 	current: 'Current',
 	omitted: '(Omitted)',
@@ -86,8 +95,11 @@ const EN_WORDS: CompareWords = {
 	added: '(New)',
 	deletedText: 'Deleted text',
 	addedText: 'Added text',
+	figure: (alt) => (alt ? `[Figure: ${alt}]` : '[Figure]'),
+	figureInPdf: '[Figure] (see the PDF version)',
+	toc: 'Contents',
 }
-const DE_WORDS: CompareWords = {
+const DE_WORDS: DocWords = {
 	revised: 'Neue Fassung',
 	current: 'Bisherige Fassung',
 	omitted: '(ausgelassen)',
@@ -95,8 +107,11 @@ const DE_WORDS: CompareWords = {
 	added: '(neu)',
 	deletedText: 'Gestrichener Text',
 	addedText: 'Eingefügter Text',
+	figure: (alt) => (alt ? `[Abbildung: ${alt}]` : '[Abbildung]'),
+	figureInPdf: '[Abbildung] (siehe PDF-Fassung)',
+	toc: 'Inhaltsverzeichnis',
 }
-const FR_WORDS: CompareWords = {
+const FR_WORDS: DocWords = {
 	revised: 'Nouvelle rédaction',
 	current: 'Rédaction actuelle',
 	omitted: '(Omis)',
@@ -104,12 +119,14 @@ const FR_WORDS: CompareWords = {
 	added: '(Nouveau)',
 	deletedText: 'Texte supprimé',
 	addedText: 'Texte ajouté',
+	figure: (alt) => (alt ? `[Figure : ${alt}]` : '[Figure]'),
+	figureInPdf: '[Figure] (voir la version PDF)',
+	toc: 'Table des matières',
 }
 
-export const compareWords = (lang: DocLang | undefined): CompareWords =>
-	lang === 'en' ? EN_WORDS : lang === 'de' ? DE_WORDS : lang === 'fr' ? FR_WORDS : JA_WORDS
+export const docWords = (lang: DocLang | undefined): DocWords => (lang === 'en' ? EN_WORDS : lang === 'de' ? DE_WORDS : lang === 'fr' ? FR_WORDS : JA_WORDS)
 
-const branchSuffixJa = (path: number[] | undefined, style: NumeralStyle) => (path ?? []).map((b) => `の${formatNumber(b, style)}`).join('')
+export const branchSuffixJa = (path: number[] | undefined, style: NumeralStyle) => (path ?? []).map((b) => `の${formatNumber(b, style)}`).join('')
 
 function jaSubitemStyles(config: DocConfig): NumeralStyle[] {
 	const order: NumeralStyle[] = ['iroha', 'paren', 'roman']
@@ -162,7 +179,7 @@ const ja: LegalStyle = {
 	deletedLine: (label) => `${label}　削除`,
 	supplementName: '附則',
 	appendixName: '別表',
-	compare: JA_WORDS,
+	words: JA_WORDS,
 }
 
 const lower = (n: number) => {
@@ -289,7 +306,7 @@ function latin(spec: LatinSpec): LegalStyle {
 		deletedLine: (label) => `${headLabel(label)} ${spec.deleted}`,
 		supplementName: spec.supplementName,
 		appendixName: spec.appendixName,
-		compare: compareWords(spec.lang),
+		words: docWords(spec.lang),
 	}
 }
 
@@ -469,35 +486,4 @@ export function spellLang(id: StyleId | undefined, lang: DocLang | undefined): S
 	if (lang === 'de') return 'de-DE'
 	if (lang === 'fr') return 'fr-FR'
 	return lang === 'en' ? 'en-US' : null
-}
-
-const MASKS = [
-	/^﻿?---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/g,
-	/<!--[\s\S]*?-->/g,
-	/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*$/gm,
-	/\[\[[^\]\n]*\]\]/g,
-	/\{[^{}\n]*\}/g,
-	/https?:\/\/\S+/g,
-	/!?\[[^\]\n]*\]\([^)\n]*\)/g,
-]
-
-export const MIN_DETECT_CHARS = 200
-export const LATIN_RATIO = 0.7
-
-export function detectLang(source: string, minChars = MIN_DETECT_CHARS): DocLang {
-	let text = source
-	for (const re of MASKS) text = text.replace(re, ' ')
-	const cjk = (text.match(/[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]/g) ?? []).length
-	const latinChars = (text.match(/[A-Za-zÀ-ɏ]/g) ?? []).length
-	const total = cjk + latinChars
-	if (total < Math.max(1, minChars)) return 'ja'
-	return latinChars / total >= LATIN_RATIO ? 'en' : 'ja'
-}
-
-export function resolveStyle(config: DocConfig, source: string): { id: StyleId; lang: DocLang } {
-	const choice = config.doc?.style ?? 'auto'
-	const detected = detectLang(source)
-	const id: StyleId = choice === 'auto' ? (detected === 'en' ? 'contract' : 'ja') : choice
-	const style = legalStyle(id, config, id === 'decimal' ? detectLang(source, 20) : detected)
-	return { id, lang: style.lang }
 }

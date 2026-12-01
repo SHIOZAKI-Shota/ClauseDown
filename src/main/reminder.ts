@@ -1,32 +1,26 @@
 import { app, Notification } from 'electron'
-import { todayISO } from '../shared/date'
+import { todayISO, DAY_MS } from '../shared/date'
 import { t } from '../shared/i18n'
-import { promises as fsp } from 'node:fs'
-import { writeAtomic } from './atomic'
+import { readJsonOr, writeAtomic } from './atomic'
 import { join } from 'node:path'
 import { dueReminders, type ScheduleItem } from '../shared/schedule'
 import type { OpenScheduleEvent } from '../shared/api'
 import { scheduleAll } from './schedule'
 import { loadSettings } from './settings'
+import { docStem } from '../shared/doc-path'
 
 const HOUR = 60 * 60 * 1000
 const notifiedPath = () => join(app.getPath('userData'), 'notified.json')
 
 const keyOf = (o: ScheduleItem) => `${o.dir}|${o.key}${o.overdue ? '|overdue' : ''}`
 
-async function readNotified(): Promise<Record<string, string>> {
-	try {
-		return JSON.parse(await fsp.readFile(notifiedPath(), 'utf8'))
-	} catch {
-		return {}
-	}
-}
+const readNotified = () => readJsonOr<Record<string, string>>(notifiedPath(), {})
 
 function bodyOf(o: ScheduleItem, today: string): string {
-	const days = Math.round((Date.parse(o.date) - Date.parse(today)) / 86400000)
+	const days = Math.round((Date.parse(o.date) - Date.parse(today)) / DAY_MS)
 	const r = t().notify.reminder
 	const when = o.overdue ? r.overdue : days === 0 ? r.today : days === 1 ? r.tomorrow : r.inDays(days, o.date)
-	const doc = o.docPath ? o.docPath.replace(/\.md$/i, '').split('/').pop() : r.wholeRepo
+	const doc = o.docPath ? docStem(o.docPath) : r.wholeRepo
 	return `${o.repo}・${doc}\n${when}`
 }
 

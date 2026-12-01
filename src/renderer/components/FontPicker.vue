@@ -60,9 +60,9 @@ function useInstalledFonts() {
 .cd-font-menu {
 	max-height: 420px;
 	min-width: 340px;
-}
 
-.cd-font-menu [role='option'] {
-	font-size: 15px;
+	& [role='option'] {
+		font-size: 15px;
+	}
 }
 </style>

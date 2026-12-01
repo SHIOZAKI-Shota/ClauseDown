@@ -3,6 +3,8 @@ import { errText } from './util'
 import * as pkijs from 'pkijs'
 import { CryptoKeySigner, HttpTimestampAuthority, P12Signer, PDF, TimestampError, type Signer } from '@libpdf/core'
 import { t } from '../shared/i18n'
+import type { CertInfo } from '../shared/signing'
+import { DAY_MS } from '../shared/date'
 
 const subtle = () => globalThis.crypto.subtle
 const own = (u: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(u)
@@ -17,16 +19,6 @@ const OID = {
 	subjectKeyId: '2.5.29.14',
 	emailProtection: '1.3.6.1.5.5.7.3.4',
 	documentSigning: '1.3.6.1.4.1.311.10.3.12',
-}
-
-export interface CertSummary {
-	subject: string
-	issuer: string
-	email: string
-	notBefore: string
-	notAfter: string
-	selfSigned: boolean
-	fingerprint: string
 }
 
 export interface SelfSigned {
@@ -54,7 +46,7 @@ function displayName(rdn: pkijs.RelativeDistinguishedNames): string {
 	return [nameOf(rdn, OID.commonName), nameOf(rdn, OID.organization)].filter(Boolean).join(' / ')
 }
 
-export async function certSummary(der: Uint8Array): Promise<CertSummary> {
+export async function certSummary(der: Uint8Array): Promise<CertInfo> {
 	const c = parseCert(der)
 	const digest = await subtle().digest('SHA-256', own(der))
 	return {
@@ -68,7 +60,7 @@ export async function certSummary(der: Uint8Array): Promise<CertSummary> {
 	}
 }
 
-export function assertValid(summary: CertSummary, now = new Date()): void {
+export function assertValid(summary: CertInfo, now = new Date()): void {
 	if (now < new Date(summary.notBefore)) throw new Error(t().signing.errors.notYet(summary.notBefore.slice(0, 10)))
 	if (now > new Date(summary.notAfter)) throw new Error(t().signing.errors.expired(summary.notAfter.slice(0, 10)))
 }
@@ -106,7 +98,7 @@ export async function createSelfSigned(opts: { name: string; email?: string; org
 	cert.issuer = rdn(entries)
 	const now = Date.now()
 	cert.notBefore.value = new Date(now - 60_000)
-	cert.notAfter.value = new Date(now + (opts.years ?? 3) * 365 * 86_400_000)
+	cert.notAfter.value = new Date(now + (opts.years ?? 3) * 365 * DAY_MS)
 	await cert.subjectPublicKeyInfo.importKey(keys.publicKey)
 	const keyId = await subtle().digest('SHA-1', own(cert.subjectPublicKeyInfo.subjectPublicKey.valueBlock.valueHexView))
 	cert.extensions = [

@@ -2,22 +2,12 @@ import fs, { promises as fsp } from 'node:fs'
 import git from './igit'
 import { author } from './git-base'
 import { t } from '../shared/i18n'
-import { safeJoin, walkMd } from './git'
+import { readHead, safeJoin, walkMd } from './git'
 import { fromHouritsu, isHouritsu, type HouritsuConversion } from '../shared/houritsu'
 import { signOpts } from './signing'
+import { writeAtomic } from './atomic'
 
 const HEAD_BYTES = 16 * 1024
-
-async function readHead(full: string): Promise<string> {
-	const fh = await fsp.open(full, 'r')
-	try {
-		const buf = Buffer.alloc(HEAD_BYTES)
-		const { bytesRead } = await fh.read(buf, 0, buf.length, 0)
-		return buf.subarray(0, bytesRead).toString('utf8')
-	} finally {
-		await fh.close()
-	}
-}
 
 async function inPool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
 	const out = Array.from<R>({ length: items.length })
@@ -36,7 +26,7 @@ const yieldToLoop = () => new Promise<void>((r) => setImmediate(r))
 
 export async function detectHouritsu(dir: string): Promise<string[]> {
 	const paths = await walkMd(dir)
-	const hits = await inPool(paths, 16, async (path) => isHouritsu(await readHead(safeJoin(dir, path)).catch(() => '')))
+	const hits = await inPool(paths, 16, async (path) => isHouritsu(await readHead(safeJoin(dir, path), HEAD_BYTES).catch(() => '')))
 	return paths.filter((_, i) => hits[i])
 }
 
@@ -60,7 +50,7 @@ export async function convertHouritsu(dir: string, paths: string[]): Promise<Hou
 				continue
 			}
 			const r = fromHouritsu(text)
-			await fsp.writeFile(full, r.text, 'utf8')
+			await writeAtomic(full, r.text)
 			done.push(path)
 			if (r.warnings.length) warnings.push({ path, messages: r.warnings })
 			await yieldToLoop()
@@ -72,7 +62,7 @@ export async function convertHouritsu(dir: string, paths: string[]): Promise<Hou
 	} catch (e) {
 		for (const path of done) {
 			const { blob } = await git.readBlob({ fs, dir, oid: head, filepath: path })
-			await fsp.writeFile(safeJoin(dir, path), blob)
+			await writeAtomic(safeJoin(dir, path), blob)
 			await git.resetIndex({ fs, dir, filepath: path }).catch(() => {})
 		}
 		throw e

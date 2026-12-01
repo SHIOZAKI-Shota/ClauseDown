@@ -5,7 +5,7 @@ import os from 'node:os'
 import { delimiter, join } from 'node:path'
 import { t } from '../shared/i18n'
 import { DEFAULT_SIGNING, type KeyStorage, type SigningSettings, type SshKeyInfo } from '../shared/signing'
-import { loadSecret, loadSettings, saveSecret, updateSettings } from './settings'
+import { loadSecret, loadSettings, saveSecret, updateSigning } from './settings'
 import { chipSigner, createChipKey, parseChipKey, removeChipKey } from './keychip'
 import { fingerprintOf, generateSshKey, loadSshKey, NS_GIT, publicKeyLine, sshSign, type KeySigner } from './ssh-sig'
 
@@ -65,23 +65,17 @@ export async function generateSigningKey(storage: KeyStorage = 'app'): Promise<S
 	}
 	await dropKeys()
 	await store()
-	await updateSettings((s) => {
-		const signing = s.signing ?? structuredClone(DEFAULT_SIGNING)
+	await updateSigning((signing) => {
 		const old = signing.commit.key?.publicKey
 		const previousKeys = [...(signing.commit.previousKeys ?? []), ...(old ? [old] : [])].slice(-10)
-		signing.commit = { ...signing.commit, key: info, previousKeys, registered: {} }
-		return { ...s, signing }
+		return { ...signing, commit: { ...signing.commit, key: info, previousKeys, registered: {} } }
 	})
 	return info
 }
 
 export async function deleteSigningKey(): Promise<void> {
 	await dropKeys()
-	await updateSettings((s) => {
-		const signing = s.signing ?? structuredClone(DEFAULT_SIGNING)
-		signing.commit = { ...signing.commit, key: undefined, registered: {} }
-		return { ...s, signing }
-	})
+	await updateSigning((signing) => ({ ...signing, commit: { ...signing.commit, key: undefined, registered: {} } }))
 }
 
 function run(cmd: string, args: string[], opts: { cwd?: string; input?: string } = {}): Promise<{ stdout: string; stderr: string }> {

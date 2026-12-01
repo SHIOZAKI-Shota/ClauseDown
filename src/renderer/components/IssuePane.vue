@@ -1,18 +1,9 @@
 <script setup lang="ts">
 import type { LegalDoc } from '@shared/legal-parser'
-import { positionLabel } from '~/utils/legal-editor'
+import { positionLabel, type EditorIssue } from '~/utils/legal-editor'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
-
-export interface EditorIssue {
-	from: number
-	to: number
-	line: number
-	severity: 'error' | 'warning'
-	message: string
-	source?: string
-}
 
 const props = defineProps<{ items: EditorIssue[]; doc: LegalDoc; active: number | null }>()
 const filter = defineModel<'all' | 'error' | 'warning'>('filter', { default: 'all' })
@@ -106,11 +97,11 @@ watch(
 	height: 6px;
 	z-index: 2;
 	cursor: row-resize;
-}
 
-.grip:hover,
-.grip.dragging {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	&:hover,
+	&.dragging {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	}
 }
 
 .list {
@@ -129,14 +120,22 @@ watch(
 	text-align: left;
 	font-size: 12px;
 	cursor: pointer;
-}
 
-.row:hover {
-	background: var(--ui-bg-elevated);
-}
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 
-.row.on {
-	background: var(--ui-bg-accented);
+	&.on {
+		background: var(--ui-bg-accented);
+	}
+
+	&.error .mark {
+		color: var(--cd-syn-ref-bad);
+	}
+
+	&.warning .mark {
+		color: var(--cd-draft);
+	}
 }
 
 .mark {
@@ -144,14 +143,6 @@ watch(
 	width: 13px;
 	height: 13px;
 	align-self: center;
-}
-
-.row.error .mark {
-	color: var(--cd-syn-ref-bad);
-}
-
-.row.warning .mark {
-	color: var(--cd-draft);
 }
 
 .msg {

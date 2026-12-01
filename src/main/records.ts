@@ -3,7 +3,7 @@ import { t } from '../shared/i18n'
 import git from './igit'
 import http from 'isomorphic-git/http/node'
 import { withRepoLock } from './repo-lock'
-import { author, hasRemote, onAuth, RECORDS_BRANCH, tryResolve } from './git-base'
+import { author, hasRemote, onAuth, ORIGIN, RECORDS_BRANCH, tryResolve } from './git-base'
 import { signOpts } from './signing'
 
 const LOCAL = `refs/heads/${RECORDS_BRANCH}`
@@ -168,7 +168,7 @@ export async function pushRecords(dir: string): Promise<void> {
 		await git.writeRef({ fs, dir, ref: LOCAL, value: parents[0], force: true })
 		return
 	}
-	const res = await git.push({ fs, http, dir, remote: 'origin', ref: RECORDS_BRANCH, onAuth })
+	const res = await git.push({ fs, http, dir, remote: ORIGIN, ref: RECORDS_BRANCH, onAuth })
 	if (!res.ok) throw new Error(t().errors.records.pushFailed)
 	await git.writeRef({ fs, dir, ref: REMOTE, value: local, force: true })
 }

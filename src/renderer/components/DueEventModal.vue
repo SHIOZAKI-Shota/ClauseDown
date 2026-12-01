@@ -105,7 +105,7 @@ function save() {
 							:key="k.id"
 							type="button"
 							role="radio"
-							class="kind"
+							class="kind cd-kind"
 							:class="{ on: kind === k.id }"
 							:aria-checked="kind === k.id"
 							:style="{ '--k': KIND_COLORS[k.color] }"
@@ -186,33 +186,22 @@ function save() {
 }
 
 .kind {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+	--kd: 8px;
 	padding: 3px 10px;
 	border-radius: 999px;
 	border: 1px solid var(--ui-border);
 	font-size: 13px;
 	cursor: pointer;
-}
 
-.kind::before {
-	content: '';
-	width: 8px;
-	height: 8px;
-	border-radius: 2px;
-	transform: rotate(45deg);
-	background: var(--k);
-}
+	&:hover {
+		border-color: var(--k);
+	}
 
-.kind:hover {
-	border-color: var(--k);
-}
-
-.kind.on {
-	border-color: var(--k);
-	background: color-mix(in oklab, var(--k) 15%, transparent);
-	font-weight: 600;
+	&.on {
+		border-color: var(--k);
+		background: color-mix(in oklab, var(--k) 15%, transparent);
+		font-weight: 600;
+	}
 }
 
 .dates {
@@ -220,10 +209,10 @@ function save() {
 	align-items: flex-end;
 	gap: 12px;
 	flex-wrap: wrap;
-}
 
-.dates > .cd-muted {
-	align-self: center;
+	& > .cd-muted {
+		align-self: center;
+	}
 }
 
 .sw {

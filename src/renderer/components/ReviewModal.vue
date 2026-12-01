@@ -3,12 +3,13 @@ import type { ReviewAction } from '@shared/api'
 import { compareSources } from '@shared/article-diff'
 import { renderCompareTable } from '@shared/legal-renderer'
 import { docLang } from '@shared/legal-parser'
-import { compareWords } from '@shared/legal-styles'
+import { docWords } from '@shared/legal-styles'
 import { canApprove, prOf, STATE_COLOR, STATE_LABEL } from '@shared/review'
 import { FORGE_LABEL, reviewRefLabel } from '@shared/forge'
 import { useApp } from '~/stores/app'
 import { fmtDate } from '~/utils/format'
 import { useT } from '~/composables/useT'
+import { isMdPath } from '@shared/doc-path'
 
 const props = defineProps<{ branch: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -26,7 +27,7 @@ const rendered = ref<{ html: string; lang: ReturnType<typeof docLang> } | null>(
 const table = computed(() => {
 	const r = rendered.value
 	if (!r) return ''
-	const w = compareWords(r.lang)
+	const w = docWords(r.lang)
 	return r.html.replace(`<th>${w.revised}</th><th>${w.current}</th>`, `<th>${t.value.review.headDraft}</th><th>${t.value.review.headCurrent}</th>`)
 })
 
@@ -46,7 +47,7 @@ onMounted(async () => {
 	await app.refreshDocs()
 	if (!app.mainBranch) return
 	const p = await window.api.previewMerge(app.repoDir!, props.branch, app.mainBranch.name).catch(() => null)
-	files.value = (p?.files ?? []).filter((f) => f.toLowerCase().endsWith('.md'))
+	files.value = (p?.files ?? []).filter(isMdPath)
 	file.value = files.value[0] ?? ''
 })
 
@@ -212,26 +213,26 @@ async function act(action: ReviewAction) {
 	flex: 0 1 auto;
 	min-height: 60px;
 	overflow: auto;
-}
 
-.timeline li {
-	display: flex;
-	gap: 8px;
-	font-size: 13px;
+	li {
+		display: flex;
+		gap: 8px;
+		font-size: 13px;
+	}
 }
 
 .ev-icon {
 	margin-top: 2px;
 	flex-shrink: 0;
 	color: var(--ui-text-muted);
-}
 
-.ev-icon.approve {
-	color: var(--ui-color-success-500);
-}
+	&.approve {
+		color: var(--ui-color-success-500);
+	}
 
-.ev-icon.changes {
-	color: var(--ui-color-warning-500);
+	&.changes {
+		color: var(--ui-color-warning-500);
+	}
 }
 
 .text {
@@ -270,15 +271,15 @@ async function act(action: ReviewAction) {
 	padding: 0 8px 8px;
 	background: var(--cd-paper);
 	color: var(--cd-ink);
-}
 
-.diff-body :deep(.cd-compare thead th) {
-	position: sticky;
-	top: 0;
-	z-index: 1;
-	box-shadow:
-		inset 0 -1px 0 var(--cd-rule),
-		inset 0 1px 0 var(--cd-rule),
-		0 -8px 0 var(--cd-paper);
+	& :deep(.cd-compare thead th) {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		box-shadow:
+			inset 0 -1px 0 var(--cd-rule),
+			inset 0 1px 0 var(--cd-rule),
+			0 -8px 0 var(--cd-paper);
+	}
 }
 </style>

@@ -1,16 +1,16 @@
 import fs from 'node:fs'
 import { errText } from './util'
 import { pad2 } from '../shared/date'
-import { GITHUB_BASE, knownBases, matchRemote } from '../shared/forge'
+import { GITHUB_BASE } from '../shared/forge'
 import type { KeyRegistration } from '../shared/api'
 import type { ReviewEvent } from '../shared/review'
 import type { SigInfo } from '../shared/signing'
 import git from './igit'
-import { remoteUrl } from './git-base'
+import { remoteForge } from './git-base'
 import * as gh from './github'
 import * as gl from './gitlab'
 import { RECORD, readRecords } from './records'
-import { loadCredential, loadSettings, updateSettings } from './settings'
+import { loadCredential, loadSettings, updateSigning } from './settings'
 import { signingSettings } from './signing'
 import { blobOfPublicKey, commitPayload, fingerprintOf, sshVerify, NS_GIT } from './ssh-sig'
 import { getRules } from './workflow'
@@ -44,11 +44,10 @@ export async function registerSigningKey(base: string): Promise<KeyRegistration>
 }
 
 async function markRegistered(base: string, manual = false): Promise<KeyRegistration> {
-	await updateSettings((st) => {
-		if (!st.signing) return st
-		const registered = { ...st.signing.commit.registered, [base]: { at: new Date().toISOString(), manual: manual || undefined } }
-		return { ...st, signing: { ...st.signing, commit: { ...st.signing.commit, registered } } }
-	})
+	await updateSigning((s) => ({
+		...s,
+		commit: { ...s.commit, registered: { ...s.commit.registered, [base]: { at: new Date().toISOString(), manual: manual || undefined } } },
+	}))
 	return { ok: true }
 }
 
@@ -93,7 +92,7 @@ export async function keyring(dir: string, emails: string[] = []): Promise<Map<s
 	for (const s of await readRecords<SignerEntry & { publicKey: string }>(dir, RECORD.signers).catch(() => [])) {
 		if (typeof s?.publicKey === 'string') add({ publicKey: s.publicKey, name: s.name, login: s.login, source: 'repo' })
 	}
-	const m = matchRemote(await remoteUrl(dir).catch(() => ''), knownBases(settings))
+	const m = await remoteForge(dir, settings)
 	if (m) {
 		const logins = new Set<string>()
 		const me = (await loadCredential(m.base))?.login
@@ -149,7 +148,7 @@ export async function verifyCommits(dir: string, oids: string[]): Promise<Record
 }
 
 export async function forgePublicKeys(dir: string, login: string): Promise<string[]> {
-	const m = matchRemote(await remoteUrl(dir).catch(() => ''), knownBases(await loadSettings()))
+	const m = await remoteForge(dir)
 	if (!m || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(login)) return []
 	return forgeKeys(m.base, login)
 }
@@ -162,7 +161,7 @@ const principal = (v: string) => v.trim().replace(/[\s,"*?!]+/g, '_') || 'unknow
 
 export async function allowedSigners(dir: string): Promise<string> {
 	const settings = await loadSettings()
-	const m = matchRemote(await remoteUrl(dir).catch(() => ''), knownBases(settings))
+	const m = await remoteForge(dir, settings)
 	const host = m ? new URL(m.base).host : ''
 	const lines = new Map<string, string>()
 	const add = (who: string, publicKey: string, validFrom?: string, validUntil?: string) => {
@@ -187,10 +186,9 @@ export async function allowedSigners(dir: string): Promise<string> {
 }
 
 export async function exportAllowedSigners(parent: Electron.BrowserWindow | null, dir: string): Promise<string | null> {
-	const { dialog } = await import('electron')
-	const opts = { defaultPath: 'allowed_signers' }
-	const r = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts)
-	if (r.canceled || !r.filePath) return null
-	await fs.promises.writeFile(r.filePath, await allowedSigners(dir), 'utf8')
-	return r.filePath
+	const { saveAs } = await import('./dialogs')
+	const path = await saveAs(parent, { defaultPath: 'allowed_signers' })
+	if (!path) return null
+	await fs.promises.writeFile(path, await allowedSigners(dir), 'utf8')
+	return path
 }

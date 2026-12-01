@@ -31,7 +31,7 @@ const when = computed(() => {
 		</template>
 		<span class="title">{{ o.title }}</span>
 		<template #sub>
-			<span class="kind" :style="{ '--k': KIND_COLORS[kind.color] }">{{ kind.label }}</span>
+			<KindChip class="kind" :kind="kind" />
 			<span v-if="o.end" class="span">{{ t.shell.occurrence.until(md(o.end)) }}</span>
 			<UIcon v-if="o.repeat" name="i-lucide-repeat" class="rep" />
 			<span class="when">{{ when }}</span>
@@ -61,20 +61,10 @@ const when = computed(() => {
 }
 
 .kind {
-	display: inline-flex;
-	align-items: center;
+	--kd: 7px;
 	gap: 4px;
 	margin-right: 6px;
 	color: var(--ui-text-toned);
-}
-
-.kind::before {
-	content: '';
-	width: 7px;
-	height: 7px;
-	border-radius: 2px;
-	transform: rotate(45deg);
-	background: var(--k);
 }
 
 .span {
@@ -88,12 +78,14 @@ const when = computed(() => {
 	vertical-align: -1px;
 }
 
-.overdue .when {
-	color: var(--ui-color-error-500);
-	font-weight: 700;
-}
+.overdue {
+	.when {
+		color: var(--ui-color-error-500);
+		font-weight: 700;
+	}
 
-.overdue :deep(.tile) {
-	border-color: var(--ui-color-error-500);
+	& :deep(.tile) {
+		border-color: var(--ui-color-error-500);
+	}
 }
 </style>

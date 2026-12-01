@@ -13,6 +13,17 @@ import type { ProofreadIssue } from '@shared/api'
 import { backRefs, lineLabels, type BackRef } from '@shared/doc-view'
 import { t as i18n } from '@shared/i18n'
 import { scopeGuides, scopeTheme, type GuideOptions } from './scope-guides'
+import { langFenceRe } from '@shared/md-patterns'
+import { isLatinDoc } from '@shared/legal-styles'
+
+export interface EditorIssue {
+	from: number
+	to: number
+	line: number
+	severity: 'error' | 'warning'
+	message: string
+	source?: string
+}
 
 export const legalTheme = EditorView.theme({
 	'&': { height: '100%', fontSize: 'var(--cd-ed-size, 14px)', backgroundColor: 'var(--cd-ed-bg)', color: 'var(--cd-ed-text)' },
@@ -123,7 +134,7 @@ interface Hint {
 
 export function hintsOf(doc: LegalDoc): Hint[] {
 	const out: Hint[] = []
-	const latin = !!doc.styleId && doc.styleId !== 'ja'
+	const latin = isLatinDoc(doc)
 	const deleted = (label: string) => (latin ? docStyle(doc).deletedLine(label) : `${label} 削除`)
 	const items = (list: Item[]) => {
 		for (const it of list) {
@@ -296,7 +307,7 @@ function refCompletions(ctx: CompletionContext) {
 			if (a.deleted) continue
 			const id = a.id ?? idFor(a, ld)
 			options.push({
-				label: `${a.refLabel}${a.title ? (ld.styleId && ld.styleId !== 'ja' ? ` (${articleTitle(a, ld)})` : `（${articleTitle(a, ld)}）`) : ''}`,
+				label: `${a.refLabel}${a.title ? (isLatinDoc(ld) ? ` (${articleTitle(a, ld)})` : `（${articleTitle(a, ld)}）`) : ''}`,
 				detail: a.id ? `[[${a.id}]]` : i18n().editor.lint.refDetail,
 				apply: (view, _c, from, to) => {
 					from -= 2
@@ -344,13 +355,13 @@ const legalLinter = linter(
 				out.push({ from: r.index, to: r.index + r[0].length, severity: 'error', message: msg.noArticle(r[1]) })
 			}
 		}
-		for (const f of text.matchAll(/^[ \t]*(`{3,}|~{3,})\s*mermaid[^\n]*\n([\s\S]*?)\n[ \t]*\1[ \t]*$/gm)) {
+		for (const f of text.matchAll(langFenceRe('mermaid'))) {
 			const fence = parseFence(f[0].replace(/^[ \t]+/gm, ''))
 			if (!fence) continue
 			const error = mermaidError(fence.body)
 			if (error) out.push({ from: f.index, to: f.index + f[0].length, severity: 'warning', message: msg.figure(error) })
 		}
-		for (const f of text.matchAll(/^[ \t]*(`{3,}|~{3,})\s*math[^\n]*\n([\s\S]*?)\n[ \t]*\1[ \t]*$/gm)) {
+		for (const f of text.matchAll(langFenceRe('math'))) {
 			const error = mathError(f[2], true)
 			if (error) out.push({ from: f.index, to: f.index + f[0].length, severity: 'warning', source: msg.mathSource, message: msg.math(error) })
 		}
@@ -450,7 +461,7 @@ function positionIndex(ld: LegalDoc): PositionIndex {
 		idx.lines.push(line)
 		idx.labels.push(label)
 	}
-	if (ld.styleId && ld.styleId !== 'ja') {
+	if (isLatinDoc(ld)) {
 		for (const [line, label] of [...lineLabels(ld)].sort((a, b) => a[0] - b[0])) if (label) add(line, label)
 		positionIndexes.set(ld, idx)
 		return idx

@@ -4,6 +4,7 @@ import { noHankakuKana } from './proofread-hankaku'
 import { legalEnglish } from './proofread-legal-en'
 import { LEGAL_OKURIGANA_YAML, LEGAL_TERMS_YAML } from './proofread-legal'
 import { DEFAULT_JOSHI_ALLOW, MAX_TEN, PROOFREAD_RULES, ruleLabel, ruleOn } from '../shared/proofread-rules'
+import { FENCED_BLOCK_RE, FRONTMATTER_RE, globalRe } from '../shared/md-patterns'
 
 const MAX_CHARS = 200_000
 
@@ -106,9 +107,9 @@ export function ignoredRanges(source: string): [number, number][] {
 	const add = (re: RegExp) => {
 		for (const m of source.matchAll(re)) out.push([m.index, m.index + m[0].length])
 	}
-	add(/^---\n[\s\S]*?\n---(?=\n|$)/g)
+	add(globalRe(FRONTMATTER_RE))
 	add(/<!--[\s\S]*?-->/g)
-	add(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*$/gm)
+	add(FENCED_BLOCK_RE)
 	add(/\[\[[^\]\n]*\]\]/g)
 	add(/\{[^{}\n]*\}/g)
 	add(/^[ \t]*:{3,}[^\n]*$/gm)

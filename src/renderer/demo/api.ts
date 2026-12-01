@@ -1,4 +1,4 @@
-import { fromTagPath } from '@shared/tag-path'
+import { effectiveTag, fromTagPath, parseEffectiveTag } from '@shared/tag-path'
 import type {
 	Api,
 	BranchInfo,
@@ -15,7 +15,8 @@ import type {
 import { newDocText } from '@shared/doc-preset'
 import { issueRefs } from '@shared/issue-refs'
 import { autoMerge } from '@shared/merge3'
-import { DELIVERY_KIND, effectivePeriods, expand, fromEffective, kindMap, type Occurrence, type ScheduleItem } from '@shared/schedule'
+import { buildSchedule, expand, fromEffective, kindMap, type Occurrence, type ScheduleItem } from '@shared/schedule'
+import { localYmd } from '@shared/date'
 import { t } from '@shared/i18n'
 import { DEFAULT_SIGNING } from '@shared/signing'
 import { proofreadInBrowser } from './proofread'
@@ -25,7 +26,6 @@ import {
 	branchLabel,
 	DEMO_LANG,
 	draftRef,
-	effectiveTag,
 	firstParentLine,
 	headOf,
 	LANG_PARAM,
@@ -37,6 +37,7 @@ import {
 	type DemoRepo,
 	type DemoState,
 } from './state'
+import { docTitleOf, isMdPath } from '@shared/doc-path'
 
 // 見本の言語ごとに別に保存する（サイトの言語を切り替えても、もう一方の言語の状態を消さない）
 const KEY = DEMO_LANG === 'en' ? 'clausedown-demo-en' : 'clausedown-demo'
@@ -73,13 +74,10 @@ function repoOf(dir: string): DemoRepo {
 
 const nowIso = () => new Date().toISOString()
 const nowSec = () => Math.floor(Date.now() / 1000)
-const pad = (n: number) => String(n).padStart(2, '0')
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const titleOf = (path: string, text: string) => /^# (.+)$/m.exec(text)?.[1].trim() ?? path.replace(/^.*\//, '').replace(/\.md$/i, '')
 const docsOf = (repo: DemoRepo) =>
 	Object.entries(workOf(repo))
-		.filter(([p]) => p.toLowerCase().endsWith('.md'))
-		.map(([path, text]) => ({ path, title: titleOf(path, text) }))
+		.filter(([p]) => isMdPath(p))
+		.map(([path, text]) => ({ path, title: docTitleOf(path, text) }))
 		.sort((a, b) => a.path.localeCompare(b.path, 'ja'))
 
 function setWork(repo: DemoRepo, path: string, text: string | null) {
@@ -97,9 +95,9 @@ function tagsByOid(repo: DemoRepo): Map<string, string[]> {
 
 function allEffective(repo: DemoRepo) {
 	return Object.entries(repo.tags).flatMap(([tag, oid]) => {
-		const m = /^施行\/(.+)\/(\d{4}-\d{2}-\d{2})$/.exec(tag)
+		const m = parseEffectiveTag(tag)
 		const c = repo.commits[oid]
-		return m && c ? [{ docPath: `${fromTagPath(m[1])}.md`, date: m[2], oid, message: c.message.split('\n')[0], tag }] : []
+		return m && c ? [{ docPath: `${fromTagPath(m.path)}.md`, date: m.date, oid, message: c.message.split('\n')[0], tag }] : []
 	})
 }
 
@@ -214,40 +212,8 @@ function analyze(repo: DemoRepo, into: string, from: string) {
 }
 
 function occurrencesOf(repo: DemoRepo, from: string, to: string, today: string) {
-	const tags = allEffective(repo)
-	const items: Occurrence[] = expand(repo.events, repo.kinds, from, to, today)
-	items.push(
-		...fromEffective(
-			tags.filter((t) => t.date >= from && t.date <= to),
-			repo.kinds,
-		),
-	)
-	const k = kindMap(repo.kinds)(DELIVERY_KIND)
-	for (const d of repo.deliveries) {
-		const date = ymd(new Date(d.at))
-		if (date < from || date > to) continue
-		items.push({
-			key: `delivery:${d.id}`,
-			source: 'delivery',
-			id: d.id,
-			kind: DELIVERY_KIND,
-			title: `${d.title}${d.to ? ` → ${d.to}` : ''}`,
-			docPath: d.docPath,
-			date,
-			task: false,
-			done: false,
-			overdue: false,
-			repeat: false,
-			remind: k.remind,
-			oid: d.oid,
-		})
-	}
-	return {
-		kinds: repo.kinds,
-		events: repo.events.filter((e) => !e.deleted),
-		items: items.sort((a, b) => a.date.localeCompare(b.date)),
-		periods: effectivePeriods(tags),
-	}
+	const built = buildSchedule({ kinds: repo.kinds, events: repo.events, tags: allEffective(repo), deliveries: repo.deliveries }, from, to, today)
+	return { kinds: repo.kinds, events: repo.events.filter((e) => !e.deleted), ...built }
 }
 
 const toItem = (repo: DemoRepo, o: Occurrence): ScheduleItem => {
@@ -544,7 +510,7 @@ const impl: Omit<Api, DemoUnsupported> = {
 		repo.current = input.into
 		delete repo.work[input.into]
 		if (input.effectiveDate) {
-			const docs = a.files.filter((p) => p.toLowerCase().endsWith('.md'))
+			const docs = a.files.filter(isMdPath)
 			for (const p of docs.length ? docs : ['all']) repo.tags[effectiveTag(p, input.effectiveDate)] = oid
 		}
 		closeByMessage(repo, input.into, oid, input.message)
@@ -588,7 +554,7 @@ const impl: Omit<Api, DemoUnsupported> = {
 	scheduleAll: async (today, days = 365) => {
 		const d = new Date(`${today}T00:00:00`)
 		d.setDate(d.getDate() + Math.max(1, Math.min(3650, Math.trunc(days) || 365)))
-		const to = ymd(d)
+		const to = localYmd(d)
 		return state.repos
 			.flatMap((repo) => {
 				const occ = [

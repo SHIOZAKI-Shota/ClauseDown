@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useConfirmHost } from '~/composables/useConfirm'
 
-const { current, open, settle } = useConfirmHost()
+const { current, open, busy, confirm } = useConfirmHost()
 </script>
 
 <template>
@@ -13,6 +13,20 @@ const { current, open, settle } = useConfirmHost()
 		:confirm-label="current.confirmLabel"
 		:cancel-label="current.cancelLabel"
 		:color="current.color"
-		@confirm="settle(true)"
-	/>
+		:loading="busy"
+		@confirm="confirm"
+	>
+		<template v-if="current.body || current.note" #default>
+			<p v-if="current.body" class="cd-confirm-body">{{ current.body }}</p>
+			<p v-if="current.note" class="cd-confirm-body cd-muted">{{ current.note }}</p>
+		</template>
+	</ConfirmModal>
 </template>
+
+<style scoped>
+.cd-confirm-body {
+	margin: 0 0 8px;
+	font-size: 13px;
+	line-height: 1.7;
+}
+</style>

@@ -276,30 +276,36 @@ const repoKey = computed(() => (app.repoDir ? (props.md.repoKeys[app.repoDir] ??
 	font-weight: 600;
 	color: var(--ui-text-muted);
 }
+
 .note {
 	font-size: 12px;
 	margin: 4px 0 8px;
 }
+
 .key {
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
 	padding: 12px 14px;
 	margin: 8px 0;
+
+	&.add {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
 }
-.key.add {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
+
 .key-head {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	margin-bottom: 8px;
 }
+
 .key-name {
 	font-weight: 600;
 }
+
 dl {
 	display: grid;
 	grid-template-columns: max-content 1fr;
@@ -307,19 +313,23 @@ dl {
 	margin: 0;
 	font-size: 13px;
 }
+
 dt {
 	color: var(--ui-text-muted);
 }
+
 dd {
 	margin: 0;
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
+
 .mono,
 code {
 	font-family: var(--cd-mono, ui-monospace, monospace);
 	font-size: 12px;
 }
+
 .record {
 	display: flex;
 	flex-wrap: wrap;
@@ -327,25 +337,29 @@ code {
 	gap: 8px;
 	margin-top: 10px;
 	font-size: 12px;
+
+	code {
+		flex: 1 1 100%;
+		padding: 6px 8px;
+		border-radius: 4px;
+		background: var(--ui-bg-elevated);
+		overflow-wrap: anywhere;
+	}
 }
-.record code {
-	flex: 1 1 100%;
-	padding: 6px 8px;
-	border-radius: 4px;
-	background: var(--ui-bg-elevated);
-	overflow-wrap: anywhere;
-}
+
 .actions {
 	display: flex;
 	justify-content: flex-end;
 	align-items: center;
 	gap: 8px;
 }
+
 .pages {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 }
+
 .page {
 	display: flex;
 	align-items: center;

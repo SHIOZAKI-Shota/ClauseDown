@@ -94,10 +94,10 @@ const saved = computed(() =>
 	padding: 4px 12px;
 	text-align: left;
 	cursor: pointer;
-}
 
-.row:hover {
-	background: var(--ui-bg-elevated);
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 }
 
 .when {
@@ -111,14 +111,14 @@ const saved = computed(() =>
 	border-radius: 4px;
 	font-size: 11px;
 	background: var(--ui-bg-accented);
-}
 
-.kind.changed {
-	color: var(--ui-color-primary-600);
-}
+	&.changed {
+		color: var(--ui-color-primary-600);
+	}
 
-.kind.added {
-	color: var(--ui-color-success-600);
+	&.added {
+		color: var(--ui-color-success-600);
+	}
 }
 
 .msg {

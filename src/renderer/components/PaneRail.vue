@@ -32,19 +32,19 @@ const openIcon = computed(() => (props.side === 'left' ? 'i-lucide-panel-left-op
 	color: var(--ui-text-muted);
 	cursor: pointer;
 	min-height: 0;
-}
 
-.cd-rail.left {
-	border-right: 1px solid var(--ui-border);
-}
+	&.left {
+		border-right: 1px solid var(--ui-border);
+	}
 
-.cd-rail.right {
-	border-left: 1px solid var(--ui-border);
-}
+	&.right {
+		border-left: 1px solid var(--ui-border);
+	}
 
-.cd-rail:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 }
 
 .label {

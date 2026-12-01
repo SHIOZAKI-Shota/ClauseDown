@@ -5,6 +5,7 @@ import { folderOf, type FolderNode } from '~/utils/folders'
 import { useStoredRef } from '~/composables/useStoredRef'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
+import { matchesAll, queryWords } from '~/utils/search'
 
 const props = withDefaults(
 	defineProps<{
@@ -25,7 +26,7 @@ const { dragging, dropFolder, onDragStart, onDragEnd, onDragOver, onDragLeave, o
 
 const closed = useStoredRef<string[]>('clausedown.folderTreeClosed', [])
 const keyOf = (path: string) => `${app.repoDir}::${path}`
-const words = computed(() => props.query.trim().toLowerCase().split(/\s+/).filter(Boolean))
+const words = computed(() => queryWords(props.query))
 const filtering = computed(() => words.value.length > 0)
 const isOpen = (path: string) => filtering.value || !closed.value.includes(keyOf(path))
 function toggle(path: string) {
@@ -50,7 +51,7 @@ const withDocs = computed(() => props.docs !== undefined)
 const shown = computed(() => {
 	const list = props.docs ?? []
 	if (!filtering.value) return list
-	return list.filter((d) => words.value.every((w) => `${d.title} ${d.path}`.toLowerCase().includes(w)))
+	return list.filter((d) => matchesAll(words.value, `${d.title} ${d.path}`))
 })
 const docsIn = computed(() => {
 	const map = new Map<string, DocFile[]>()
@@ -186,26 +187,26 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 14}px` })
 	color: var(--ui-text-toned);
 	text-align: left;
 	cursor: pointer;
-}
 
-.row:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 
-.row.on {
-	background: var(--cd-selected);
-	color: var(--ui-text-highlighted);
-	font-weight: 600;
-}
+	&.on {
+		background: var(--cd-selected);
+		color: var(--ui-text-highlighted);
+		font-weight: 600;
+	}
 
-.row.drop {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
-	outline: 1px dashed var(--ui-color-primary-500);
-}
+	&.drop {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
+		outline: 1px dashed var(--ui-color-primary-500);
+	}
 
-.row.dragging {
-	opacity: 0.5;
+	&.dragging {
+		opacity: 0.5;
+	}
 }
 
 .chev,
@@ -221,20 +222,20 @@ const indent = (depth: number) => ({ paddingLeft: `${6 + depth * 14}px` })
 	border-radius: 4px;
 	color: var(--ui-text-dimmed);
 	cursor: pointer;
-}
 
-.chev:hover {
-	background: var(--ui-bg-elevated);
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
+
+	&.open .chev-icon {
+		transform: rotate(90deg);
+	}
 }
 
 .chev-icon {
 	width: 14px;
 	height: 14px;
 	transition: transform 0.15s;
-}
-
-.chev.open .chev-icon {
-	transform: rotate(90deg);
 }
 
 .ficon {

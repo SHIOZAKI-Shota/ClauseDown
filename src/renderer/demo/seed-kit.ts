@@ -4,7 +4,9 @@ import { messagesOf, type Locale } from '@shared/i18n'
 import { DEFAULT_PREFS } from '@shared/prefs'
 import type { ReviewAction } from '@shared/review'
 import { DEFAULT_KINDS, type DueEvent } from '@shared/schedule'
-import { effectiveTag, MAIN, newId, newOid, type DemoIssue, type DemoRepo, type DemoState } from './state'
+import { MAIN, newId, newOid, type DemoIssue, type DemoRepo, type DemoState } from './state'
+import { effectiveTag } from '@shared/tag-path'
+import { DAY_MS } from '@shared/date'
 
 export const STATE_VERSION = 3
 
@@ -27,7 +29,6 @@ export function insertBefore(text: string, heading: string, block: string): stri
 	return `${text.slice(0, at + 1)}${block.trimEnd()}\n\n${text.slice(at + 1)}`
 }
 
-const DAY = 86_400_000
 const startOfToday = () => {
 	const d = new Date()
 	d.setHours(0, 0, 0, 0)
@@ -35,11 +36,11 @@ const startOfToday = () => {
 }
 const pad = (n: number) => String(n).padStart(2, '0')
 export function day(offset: number): string {
-	const d = new Date(startOfToday() + offset * DAY)
+	const d = new Date(startOfToday() + offset * DAY_MS)
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
-export const at = (offset: number, hour = 10) => new Date(startOfToday() + offset * DAY + hour * 3_600_000).toISOString()
-const seconds = (offset: number, hour = 10) => Math.floor((startOfToday() + offset * DAY + hour * 3_600_000) / 1000)
+export const at = (offset: number, hour = 10) => new Date(startOfToday() + offset * DAY_MS + hour * 3_600_000).toISOString()
+const seconds = (offset: number, hour = 10) => Math.floor((startOfToday() + offset * DAY_MS + hour * 3_600_000) / 1000)
 
 export class Repo {
 	repo: DemoRepo

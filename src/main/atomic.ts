@@ -19,3 +19,11 @@ export async function writeAtomic(full: string, data: string | Uint8Array): Prom
 		}
 	}
 }
+
+export async function readJsonOr<T>(full: string, fallback: T, clean: (v: unknown) => T = (v) => v as T): Promise<T> {
+	try {
+		return clean(JSON.parse(await fsp.readFile(full, 'utf8')))
+	} catch {
+		return fallback
+	}
+}

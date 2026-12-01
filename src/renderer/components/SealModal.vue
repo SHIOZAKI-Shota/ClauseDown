@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { SegmentItem } from '~/components/SegmentSwitch.vue'
 import type { SealMeta } from '@shared/api'
-import { SEAL_COLOR, SIGN_INK, sealSvg, type SealStyle } from '@shared/seal'
+import { SEAL_COLOR, SIGN_INK, sealSvg, type SealStyle, DEFAULT_MARK_MM } from '@shared/seal'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import { imageToPng, pngUrl, svgToPng } from '~/utils/seal-image'
+import { useSealThumbs } from '~/composables/useSealThumbs'
 
 export interface SealInsert {
 	png: Uint8Array
@@ -67,26 +68,16 @@ async function renderImage() {
 }
 watch([transparent, threshold], renderImage)
 
-const saved = ref<SealMeta[]>([])
-const savedUrls = ref<Record<string, string>>({})
+const { seals: saved, urls: savedUrls, load: loadSaved } = useSealThumbs(() => window.api.listSeals().catch(() => []))
 const picked = ref<SealMeta | null>(null)
-async function loadSaved() {
-	saved.value = (await window.api.listSeals().catch(() => [])) ?? []
-	for (const s of saved.value) {
-		if (savedUrls.value[s.id]) continue
-		const png = await window.api.readSeal(s.id).catch(() => null)
-		if (png) savedUrls.value = { ...savedUrls.value, [s.id]: pngUrl(png) }
-	}
-}
 watch(open, (v) => v && void loadSaved(), { immediate: true })
 onBeforeUnmount(() => {
-	Object.values(savedUrls.value).forEach((u) => URL.revokeObjectURL(u))
 	if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
 })
 
 const keep = ref(true)
-const size = ref(15)
-watch(tab, (v) => (size.value = v === 'draw' ? 12 : 15))
+const size = ref<number>(DEFAULT_MARK_MM.seal)
+watch(tab, (v) => (size.value = DEFAULT_MARK_MM[v === 'draw' ? 'sign' : 'seal']))
 
 async function build(): Promise<{ png: Uint8Array; kind: SealMeta['kind']; label: string } | null> {
 	if (tab.value === 'seal') {
@@ -222,17 +213,20 @@ async function submit() {
 	flex-direction: column;
 	gap: 14px;
 }
+
 .grid {
 	display: grid;
 	grid-template-columns: 1fr 180px;
 	gap: 16px;
 	align-items: start;
 }
+
 .fields {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 }
+
 .preview {
 	display: grid;
 	place-items: center;
@@ -240,15 +234,18 @@ async function submit() {
 	height: 180px;
 	border: 1px solid var(--ui-border);
 	border-radius: 6px;
+
+	img {
+		max-width: 160px;
+		max-height: 160px;
+	}
 }
-.preview img {
-	max-width: 160px;
-	max-height: 160px;
-}
+
 .checker {
 	background-image: conic-gradient(var(--ui-bg-elevated) 25%, transparent 0 50%, var(--ui-bg-elevated) 0 75%, transparent 0);
 	background-size: 16px 16px;
 }
+
 .color {
 	width: 36px;
 	height: 24px;
@@ -257,28 +254,34 @@ async function submit() {
 	border-radius: 4px;
 	background: none;
 }
+
 .row {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
+
 .options {
 	justify-content: space-between;
 	border-top: 1px solid var(--ui-border);
 	padding-top: 12px;
 }
+
 .hint {
 	font-size: 12px;
 	margin: 0;
 }
+
 .pick {
 	display: inline-block;
 }
+
 .library {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 10px;
 }
+
 .saved {
 	width: 104px;
 	padding: 8px;
@@ -287,15 +290,17 @@ async function submit() {
 	background: none;
 	font-size: 12px;
 	cursor: pointer;
-}
-.saved.on {
-	border-color: var(--ui-primary);
-	box-shadow: 0 0 0 1px var(--ui-primary);
-}
-.saved img {
-	display: block;
-	width: 100%;
-	height: 64px;
-	object-fit: contain;
+
+	&.on {
+		border-color: var(--ui-primary);
+		box-shadow: 0 0 0 1px var(--ui-primary);
+	}
+
+	img {
+		display: block;
+		width: 100%;
+		height: 64px;
+		object-fit: contain;
+	}
 }
 </style>

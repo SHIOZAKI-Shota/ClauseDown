@@ -86,7 +86,7 @@ describe('文書のファイル操作', () => {
 	})
 
 	it('文書でないものは扱わない', async () => {
-		await expect(ops.deleteDoc(dir, '.git/config')).rejects.toThrow('文書（.md）')
+		await expect(ops.deleteDoc(dir, '.git/config')).rejects.toThrow('.md の文書だけ')
 		await expect(ops.copyDoc(dir, '../x.md')).rejects.toThrow()
 	})
 })

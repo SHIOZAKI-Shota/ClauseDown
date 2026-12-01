@@ -1,6 +1,7 @@
 import { articleLabel, articleTitle, parseLegal, resolveRefs, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
 import { toFullwidth, toKanji } from './numerals'
 import { stripInlineProps } from './cd-prop'
+import { CONFIG_MARK_RE } from './md-patterns'
 
 export interface HouritsuConversion {
 	converted: number
@@ -9,7 +10,6 @@ export interface HouritsuConversion {
 }
 
 const FM_RE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
-const CONFIG_MARK_RE = /<!--\s*clausedown/
 
 export function splitFrontmatter(text: string): { fm: string; body: string } {
 	const m = FM_RE.exec(text)

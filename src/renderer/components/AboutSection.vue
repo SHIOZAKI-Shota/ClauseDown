@@ -154,22 +154,22 @@ async function install() {
 	padding: 12px 0 4px;
 	font-size: 13px;
 	line-height: 1.8;
-}
 
-.sources h3 {
-	margin: 0 0 6px;
-	font-size: 13px;
-	font-weight: 600;
-}
+	h3 {
+		margin: 0 0 6px;
+		font-size: 13px;
+		font-weight: 600;
+	}
 
-.sources p {
-	margin: 0 0 8px;
-	color: var(--ui-text-muted);
-}
+	p {
+		margin: 0 0 8px;
+		color: var(--ui-text-muted);
+	}
 
-.sources a {
-	color: var(--ui-primary);
-	text-decoration: underline;
-	text-underline-offset: 2px;
+	a {
+		color: var(--ui-primary);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
 }
 </style>

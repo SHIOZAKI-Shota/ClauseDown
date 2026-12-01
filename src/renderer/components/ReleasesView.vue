@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import type { DeliveryRecord, EffectiveVersion, ReceivedPdf } from '@shared/api'
 import { addDays, effectivePeriods, inForceAt, KIND_COLORS, type DueEventInput, type Occurrence } from '@shared/schedule'
 import { FORGE_LABEL } from '@shared/forge'
-import { isEnabled } from '@shared/experiments'
 import type { ReceivedCdsign } from '@shared/mdsig'
 import { useApp } from '~/stores/app'
 import { usePane } from '~/composables/usePane'
@@ -10,20 +10,20 @@ import { useSchedule } from '~/composables/useSchedule'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useStoredRef } from '~/composables/useStoredRef'
-import { daysUntil, firstLine, fmtDate, untilLabel } from '~/utils/format'
+import { daysUntil, firstLine, fmtDate, fmtRange, shortOid, untilLabel } from '~/utils/format'
 import { todayISO } from '@shared/date'
 import { useT } from '~/composables/useT'
-import type { TimelineBand, TimelineItem } from '~/components/TimelineChart.vue'
+import type { TimelineBand, TimelineItem } from '~/utils/timeline-layout'
 
 const app = useApp()
 const t = useT()
+const ask = useConfirm()
 const path = app.currentPath!
 const listPane = usePane('releases', { size: 380, min: 280, max: 720 })
 const versions = ref<EffectiveVersion[]>([])
 const deliveries = ref<DeliveryRecord[]>([])
 const loaded = ref(false)
 const delivering = ref<{ oid: string; baseOid?: string; date?: string } | null>(null)
-const removing = ref<EffectiveVersion | null>(null)
 const sel = ref<{ kind: 'v' | 'd' | 'e'; id: string } | null>(null)
 const strip = useVerticalResize('clausedown.pane.releasesTimeline', 132, { min: 80, max: () => Math.round(window.innerHeight * 0.7), grow: 'down' })
 
@@ -49,10 +49,9 @@ const editing = ref<null | { event?: string; date?: string }>(null)
 async function savedDue(input: DueEventInput) {
 	if (await s.save(input)) editing.value = null
 }
-const removingDue = ref<string | null>(null)
-async function removeDue() {
-	const id = removingDue.value!
-	removingDue.value = null
+async function removeDue(id: string) {
+	const m = t.value.schedule
+	if (!(await ask({ title: m.removeTitle, body: m.removeBody, confirmLabel: m.remove, color: 'error' }))) return
 	editing.value = null
 	await s.remove(id)
 	if (sel.value?.kind === 'e') sel.value = null
@@ -98,7 +97,7 @@ const received = ref<ReceivedPdf | null>(null)
 async function pickReceived() {
 	received.value = (await app.run(() => window.api.pickReceivedPdf())) ?? null
 }
-const cdsign = computed(() => isEnabled(app.settings, 'cdsign'))
+const cdsign = computed(() => app.experiment('cdsign'))
 const cdsignExport = ref(false)
 const cdsignFile = ref<ReceivedCdsign | null>(null)
 async function pickCdsignFile() {
@@ -119,9 +118,9 @@ watch(
 	{ immediate: true },
 )
 
-async function remove() {
-	const v = removing.value!
-	removing.value = null
+async function remove(v: EffectiveVersion) {
+	const r = t.value.releases
+	if (!(await ask({ title: r.removeEffective, body: r.removeEffectiveBody(v.date), confirmLabel: r.removeEffectiveConfirm, color: 'error' }))) return
 	await app.run(() => window.api.removeEffective(app.repoDir!, path, v.date), t.value.releases.removedEffective(fmtDate(v.date, 'ymd')))
 	await load()
 	app.touchSchedule(app.repoDir!)
@@ -141,8 +140,7 @@ const openUrl = (u: string) => window.api.openExternal(u)
 const forgeOf = (d: DeliveryRecord) => FORGE_LABEL[d.releaseForge ?? 'github']
 
 const itemsOf = (d: DeliveryRecord) => d.items.map((x) => (t.value.releases.item as Record<string, string>)[x] ?? x)
-const versionLabel = (oid: string, date?: string) =>
-	date ? t.value.releases.effectiveVersion(fmtDate(date, 'ymd')) : t.value.releases.version(oid.slice(0, 7))
+const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.effectiveVersion(fmtDate(date, 'ymd')) : t.value.releases.version(shortOid(oid)))
 </script>
 
 <template>
@@ -298,22 +296,11 @@ const versionLabel = (oid: string, date?: string) =>
 				<template v-if="selDue">
 					<div class="cd-toolbar bar">
 						<div class="what">
-							<span class="due-kind" :style="{ '--k': KIND_COLORS[s.kindOf.value(selDue.kind).color] }">{{
-								s.kindOf.value(selDue.kind).label
-							}}</span>
+							<KindChip class="due-kind" :kind="s.kindOf.value(selDue.kind)" />
 							<strong>{{ selDue.title }}</strong>
-							<UBadge v-if="selDue.overdue" :label="t.schedule.overdue" color="error" variant="subtle" size="sm" />
-							<UBadge v-else-if="selDue.done" :label="t.schedule.done" color="success" variant="subtle" size="sm" />
+							<DueBadges :o="selDue" />
 						</div>
-						<UButton
-							v-if="selDue.task"
-							:label="selDue.done ? t.schedule.undoDone : t.schedule.markDone"
-							:icon="selDue.done ? 'i-lucide-undo-2' : 'i-lucide-check'"
-							size="sm"
-							:color="selDue.done ? 'neutral' : 'primary'"
-							:variant="selDue.done ? 'outline' : 'solid'"
-							@click="s.toggleDone(selDue)"
-						/>
+						<DoneToggle v-if="selDue.task" :o="selDue" @toggle="s.toggleDone(selDue)" />
 						<UButton
 							:label="t.schedule.edit"
 							icon="i-lucide-pencil"
@@ -322,12 +309,12 @@ const versionLabel = (oid: string, date?: string) =>
 							variant="outline"
 							@click="editing = { event: selDue.id }"
 						/>
-						<UButton :label="t.schedule.remove" icon="i-lucide-trash-2" size="sm" color="error" variant="ghost" @click="removingDue = selDue.id" />
+						<UButton :label="t.schedule.remove" icon="i-lucide-trash-2" size="sm" color="error" variant="ghost" @click="removeDue(selDue.id)" />
 					</div>
 					<dl class="facts">
 						<dt>{{ t.schedule.f.date }}</dt>
 						<dd>
-							{{ selDue.end ? t.schedule.span(fmtDate(selDue.date, 'ymd'), fmtDate(selDue.end, 'ymd')) : fmtDate(selDue.date, 'ymd') }}
+							{{ fmtRange(selDue.date, selDue.end) }}
 							<span class="cd-muted">{{ t.schedule.paren(untilLabel(daysUntil(selDue.date, today))) }}</span>
 						</dd>
 						<template v-if="selDueEvent?.repeat">
@@ -388,7 +375,7 @@ const versionLabel = (oid: string, date?: string) =>
 								size="sm"
 								color="error"
 								variant="ghost"
-								@click="removing = selVersion"
+								@click="remove(selVersion)"
 							/>
 						</UTooltip>
 					</div>
@@ -449,7 +436,7 @@ const versionLabel = (oid: string, date?: string) =>
 					<dl class="facts">
 						<dt>{{ t.releases.givenVersion }}</dt>
 						<dd>
-							{{ versionLabel(selDelivery.oid, selDelivery.effectiveDate ? fmtDate(selDelivery.effectiveDate, 'ymd') : undefined) }}
+							{{ versionLabel(selDelivery.oid, selDelivery.effectiveDate) }}
 						</dd>
 						<dt>{{ t.releases.givenItems }}</dt>
 						<dd class="chips"><span v-for="x in itemsOf(selDelivery)" :key="x" class="cd-chip">{{ x }}</span></dd>
@@ -510,18 +497,8 @@ const versionLabel = (oid: string, date?: string) =>
 				fixed-doc
 				@close="editing = null"
 				@save="savedDue"
-				@remove="(id) => (removingDue = id)"
+				@remove="removeDue"
 			/>
-			<ConfirmModal
-				:open="!!removingDue"
-				:title="t.schedule.removeTitle"
-				:confirm-label="t.schedule.remove"
-				color="error"
-				@update:open="(v) => !v && (removingDue = null)"
-				@confirm="removeDue"
-			>
-				<p>{{ t.schedule.removeBody }}</p>
-			</ConfirmModal>
 			<DeliveryModal
 				v-if="delivering"
 				:path="path"
@@ -537,20 +514,10 @@ const versionLabel = (oid: string, date?: string) =>
 				:path="selDelivery.docPath"
 				:title="selDelivery.title"
 				:oid="selDelivery.oid"
-				:version-label="versionLabel(selDelivery.oid, selDelivery.effectiveDate ? fmtDate(selDelivery.effectiveDate, 'ymd') : undefined)"
+				:version-label="versionLabel(selDelivery.oid, selDelivery.effectiveDate)"
 				@close="cdsignExport = false"
 			/>
 			<CdsignReceiveModal v-if="cdsignFile && selDelivery" :file="cdsignFile" :delivery-id="selDelivery.id" @close="cdsignFile = null" @done="load" />
-			<ConfirmModal
-				:open="!!removing"
-				:title="t.releases.removeEffective"
-				:confirm-label="t.releases.removeEffectiveConfirm"
-				color="error"
-				@update:open="(v) => !v && (removing = null)"
-				@confirm="remove"
-			>
-				<p>{{ t.releases.removeEffectiveBody(removing?.date ?? '') }}</p>
-			</ConfirmModal>
 		</div>
 	</div>
 </template>
@@ -574,11 +541,11 @@ const versionLabel = (oid: string, date?: string) =>
 	height: 6px;
 	margin: -3px 0;
 	cursor: row-resize;
-}
 
-.strip-grip:hover,
-.strip-grip.dragging {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	&:hover,
+	&.dragging {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
+	}
 }
 
 .releases {
@@ -588,21 +555,9 @@ const versionLabel = (oid: string, date?: string) =>
 }
 
 .due-kind {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
 	flex-shrink: 0;
 	font-size: 12px;
 	font-weight: 700;
-}
-
-.due-kind::before {
-	content: '';
-	width: 9px;
-	height: 9px;
-	border-radius: 2px;
-	transform: rotate(45deg);
-	background: var(--k);
 }
 
 .empty {
@@ -622,10 +577,10 @@ const versionLabel = (oid: string, date?: string) =>
 
 .bar {
 	flex-wrap: nowrap;
-}
 
-.bar :deep(button) {
-	flex-shrink: 0;
+	& :deep(button) {
+		flex-shrink: 0;
+	}
 }
 
 .what {
@@ -635,12 +590,12 @@ const versionLabel = (oid: string, date?: string) =>
 	gap: 8px;
 	min-width: 0;
 	font-size: 13px;
-}
 
-.what > strong,
-.what > :deep(span:not(.msg)) {
-	flex-shrink: 0;
-	white-space: nowrap;
+	& > strong,
+	& > :deep(span:not(.msg)) {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
 }
 
 .msg {

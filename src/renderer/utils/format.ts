@@ -1,5 +1,5 @@
 import { locale, t } from '@shared/i18n'
-import { localHm, todayISO } from '@shared/date'
+import { localHm, todayISO, DAY_MS } from '@shared/date'
 
 function toDate(t: number | string): Date {
 	if (typeof t === 'number') return new Date(t * 1000)
@@ -47,7 +47,7 @@ export function firstLine(m: string): string {
 }
 
 export function daysUntil(date: string, today = todayISO()): number {
-	return Math.round((Date.parse(date) - Date.parse(today)) / 86400000)
+	return Math.round((Date.parse(date) - Date.parse(today)) / DAY_MS)
 }
 
 export function untilLabel(n: number): string {
@@ -58,3 +58,9 @@ export function untilLabel(n: number): string {
 export function urgencyOf(n: number): '' | 'soon' | 'near' {
 	return n < 0 ? '' : n <= 7 ? 'soon' : n <= 30 ? 'near' : ''
 }
+
+export const shortOid = (oid: string) => oid.slice(0, 7)
+
+export const fmtSpan = (from: string, until?: string | null) => t().schedule.span(fmtDate(from, 'ymd'), until ? fmtDate(until, 'ymd') : '')
+
+export const fmtRange = (date: string, end?: string | null) => (end ? fmtSpan(date, end) : fmtDate(date, 'ymd'))

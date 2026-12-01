@@ -9,6 +9,8 @@ const DOC_VIEWS = new Set<View>(['editor', 'history', 'compare', 'releases'])
 const PAGES = new Set<View>(['issues', 'schedule'])
 
 export const isDocView = (v: View): v is DocView => DOC_VIEWS.has(v)
+export const isRepolessView = (v: View) => v === 'home' || v === 'setup' || v === 'about'
+export const hidesDocSelection = (v: View) => v === 'home' || v === 'docs' || OVERLAY.has(v)
 
 export function backTargetOf(from: View | null, o: { hasRepo: boolean; hasDoc: boolean }): View {
 	if (!o.hasRepo || !from) return 'home'

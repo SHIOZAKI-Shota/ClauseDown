@@ -1,4 +1,5 @@
 import { parseLegal, type Article, type LegalDoc } from './legal-parser'
+import { escRegExp } from './escape'
 
 export interface ClauseRef {
 	id: string
@@ -25,8 +26,6 @@ export interface ClauseInsert {
 
 const REF_RE = /\[\[([^\]:]+)((?::\d+)*)\]\]/g
 const ATTR_RE = /\s\{([^{}]*)\}\s*$/
-
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export const targetArticles = (doc: LegalDoc): Article[] => doc.chapters.flatMap((c) => c.articles).filter((a) => !a.deleted)
 
@@ -102,7 +101,7 @@ export function applyClause(clause: Clause, target: LegalDoc, targetLines: strin
 	if (clause.id && used.has(clause.id)) {
 		const next = uniqueId(clause.id, used)
 		renames.set(clause.id, next)
-		block = block.replace(new RegExp(`\\{#${esc(clause.id)}\\b`), `{#${next}`)
+		block = block.replace(new RegExp(`\\{#${escRegExp(clause.id)}\\b`), `{#${next}`)
 	} else if (clause.id) used.add(clause.id)
 
 	for (const ref of clause.refs) {
@@ -119,7 +118,7 @@ export function applyClause(clause: Clause, target: LegalDoc, targetLines: strin
 			renames.set(ref.id, id)
 		} else if (c.kind === 'text') {
 			const words = ref.title ? `${ref.title}の条` : 'ほかの条'
-			block = block.replace(new RegExp(`\\[\\[${esc(ref.id)}((?::\\d+)*)\\]\\]`, 'g'), words)
+			block = block.replace(new RegExp(`\\[\\[${escRegExp(ref.id)}((?::\\d+)*)\\]\\]`, 'g'), words)
 		}
 	}
 

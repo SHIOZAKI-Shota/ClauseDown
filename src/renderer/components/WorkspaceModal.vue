@@ -53,11 +53,11 @@ const t = useT()
 	align-items: baseline;
 	gap: 12px;
 	min-width: 0;
-}
 
-.ws-title strong {
-	font-size: 14px;
-	white-space: nowrap;
+	strong {
+		font-size: 14px;
+		white-space: nowrap;
+	}
 }
 
 .summary {
@@ -71,11 +71,11 @@ const t = useT()
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-}
 
-.ws-main > :deep(*) {
-	flex: 1;
-	min-height: 0;
+	& > :deep(*) {
+		flex: 1;
+		min-height: 0;
+	}
 }
 
 .ws-foot {

@@ -69,6 +69,7 @@ async function submit() {
 	margin: 0;
 	font-weight: 500;
 }
+
 .note {
 	font-size: 12px;
 	margin: 0;

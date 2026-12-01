@@ -1,5 +1,7 @@
 import type { MarkdownIt as Md } from 'markdown-it'
 import { localHms, localYmd } from './date'
+import { escHtml, unescHtml } from './escape'
+import { docStem } from './doc-path'
 
 export type ImageExt = 'png' | 'jpg' | 'jpeg' | 'gif' | 'webp'
 
@@ -113,20 +115,17 @@ export const markdownSrc = (rel: string): string => rel.replace(/[ ()]/g, (c) =>
 
 export function imageDest(docPath: string, ext: ImageExt, now = new Date()): { path: string; src: string } {
 	const stamp = `${localYmd(now, '')}-${localHms(now)}`
-	const base = docPath.split('/').pop()!.replace(/\.md$/i, '')
+	const base = docStem(docPath)
 	const rel = `images/${base}/${stamp}.${ext}`
 	return { path: [...folderOf(docPath), rel].join('/'), src: markdownSrc(rel) }
 }
 
 const IMG_RE = /<img\b([^>]*?)\ssrc="([^"]*)"/g
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
-const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, k: string) => ENTITIES[k])
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 export function rewriteImages(html: string, fn: (src: string) => string | null): string {
 	return html.replace(IMG_RE, (m, pre: string, src: string) => {
-		const next = fn(unescape(src))
-		return next === null ? m : `<img${pre} src="${escape(next)}"`
+		const next = fn(unescHtml(src))
+		return next === null ? m : `<img${pre} src="${escHtml(next)}"`
 	})
 }
 

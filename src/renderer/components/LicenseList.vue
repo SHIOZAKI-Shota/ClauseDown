@@ -97,10 +97,10 @@ h3 {
 	align-items: center;
 	gap: 8px;
 	margin-bottom: 6px;
-}
 
-.row h3 {
-	margin: 0;
+	h3 {
+		margin: 0;
+	}
 }
 
 .cd-muted {
@@ -134,24 +134,28 @@ h3 {
 
 .pkg {
 	border-bottom: 1px solid var(--ui-border);
-}
 
-.pkg summary {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 6px 4px;
-	cursor: pointer;
-	list-style: none;
-	font-size: 13px;
-}
+	summary {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 4px;
+		cursor: pointer;
+		list-style: none;
+		font-size: 13px;
 
-.pkg summary::-webkit-details-marker {
-	display: none;
-}
+		&::-webkit-details-marker {
+			display: none;
+		}
 
-.pkg summary:hover {
-	background: var(--ui-bg-elevated);
+		&:hover {
+			background: var(--ui-bg-elevated);
+		}
+	}
+
+	&[open] .chev {
+		transform: rotate(90deg);
+	}
 }
 
 .chev {
@@ -160,20 +164,16 @@ h3 {
 	transition: transform 0.15s;
 }
 
-.pkg[open] .chev {
-	transform: rotate(90deg);
-}
-
 .name {
 	font-weight: 600;
 }
 
 .body {
 	padding: 0 4px 12px 28px;
-}
 
-.body p {
-	margin: 0 0 4px;
+	p {
+		margin: 0 0 4px;
+	}
 }
 
 .url {

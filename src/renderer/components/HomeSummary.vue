@@ -63,39 +63,39 @@ function review() {
 	align-items: center;
 	gap: 4px;
 	white-space: nowrap;
-}
 
-.fact.url {
-	max-width: 280px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	display: inline-block;
-}
+	&.url {
+		max-width: 280px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		display: inline-block;
 
-.fact.url :deep(svg) {
-	vertical-align: -2px;
-	margin-right: 4px;
-}
+		& :deep(svg) {
+			vertical-align: -2px;
+			margin-right: 4px;
+		}
+	}
 
-.fact.draft {
-	color: var(--cd-draft);
-	font-weight: 600;
+	&.draft {
+		color: var(--cd-draft);
+		font-weight: 600;
+	}
+
+	&.warn {
+		color: var(--ui-color-warning-600);
+		background: color-mix(in oklab, var(--ui-color-warning-500) 12%, transparent);
+	}
+
+	&.primary {
+		color: var(--ui-color-primary-600);
+		background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
+	}
 }
 
 button.fact {
 	cursor: pointer;
 	padding: 0 6px;
 	border-radius: 999px;
-}
-
-.fact.warn {
-	color: var(--ui-color-warning-600);
-	background: color-mix(in oklab, var(--ui-color-warning-500) 12%, transparent);
-}
-
-.fact.primary {
-	color: var(--ui-color-primary-600);
-	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
 }
 
 .pop {
@@ -105,11 +105,11 @@ button.fact {
 	gap: 2px;
 	max-width: 320px;
 	font-size: 13px;
-}
 
-.pop p {
-	font-size: 12px;
-	margin: 0 4px 4px;
+	p {
+		font-size: 12px;
+		margin: 0 4px 4px;
+	}
 }
 
 .item {
@@ -120,9 +120,9 @@ button.fact {
 	border-radius: 6px;
 	text-align: left;
 	cursor: pointer;
-}
 
-.item:hover {
-	background: var(--ui-bg-elevated);
+	&:hover {
+		background: var(--ui-bg-elevated);
+	}
 }
 </style>

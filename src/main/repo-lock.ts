@@ -1,10 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { resolve } from 'node:path'
-
-export const repoKey = (dir: string) => {
-	const r = resolve(dir)
-	return process.platform === 'win32' || process.platform === 'darwin' ? r.toLowerCase() : r
-}
+import { repoKey } from './paths'
 
 const held = new AsyncLocalStorage<ReadonlySet<string>>()
 const tails = new Map<string, Promise<void>>()

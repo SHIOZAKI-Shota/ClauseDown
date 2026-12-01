@@ -51,22 +51,22 @@ const isButton = computed(() => props.as === 'button')
 	padding: 7px 12px;
 	text-align: left;
 	min-width: 0;
+
+	&:hover:not(:disabled) {
+		background: var(--ui-bg-elevated);
+	}
+
+	&.on {
+		background: var(--cd-selected);
+	}
+
+	&.off {
+		opacity: 0.55;
+	}
 }
 
 .clickable {
 	cursor: pointer;
-}
-
-.cd-list-row:hover:not(:disabled) {
-	background: var(--ui-bg-elevated);
-}
-
-.cd-list-row.on {
-	background: var(--cd-selected);
-}
-
-.cd-list-row.off {
-	opacity: 0.55;
 }
 
 .cd-list-row:disabled {

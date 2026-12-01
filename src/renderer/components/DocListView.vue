@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import type { ContextMenuItem } from '@nuxt/ui'
-import type { DocFile, RepoActivity } from '@shared/api'
+import type { DocFile } from '@shared/api'
 import { useApp } from '~/stores/app'
 import { findFolder, folderOf, folderTree, isUnder, type FolderNode } from '~/utils/folders'
-import { fmtDate, relTime } from '~/utils/format'
-import { todayISO } from '@shared/date'
 import { useStoredRef } from '~/composables/useStoredRef'
 import { usePane } from '~/composables/usePane'
 import { useDocActions } from '~/composables/useDocActions'
+import { useDocSort } from '~/composables/useDocSort'
+import { useRepoActivity } from '~/composables/useRepoActivity'
 import { useT } from '~/composables/useT'
-
-type SortKey = 'name' | 'articles' | 'effective' | 'next' | 'updated'
-type SortDir = 'asc' | 'desc'
+import { matchesAll, queryWords } from '~/utils/search'
 
 const app = useApp()
 const t = useT()
@@ -20,44 +18,16 @@ const showPreview = useStoredRef('clausedown.docListPreview', true)
 const sidePane = usePane('home-side', { size: 320, min: 260, max: 560 })
 const treePane = usePane('home-tree', { size: 240, min: 180, max: 420 })
 const viewMode = useStoredRef<'cards' | 'list' | 'table'>('clausedown.docListView', 'cards')
-const sortKey = useStoredRef<SortKey>('clausedown.docListSort', 'name')
-const sortDir = useStoredRef<SortDir>('clausedown.docListSortDir', 'asc')
 const recursive = useStoredRef('clausedown.docListRecursive', false)
 const cwds = useStoredRef<Record<string, string>>('clausedown.docListCwd', {})
 
 const actions = useDocActions()
 const { dragging, dropFolder, onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop } = actions
 
-const activity = ref<RepoActivity | null>(null)
-let loadSeq = 0
-async function loadActivity() {
-	if (!app.repoDir) return
-	const seq = ++loadSeq
-	const a = await window.api.repoActivity(app.repoDir).catch(() => null)
-	if (seq === loadSeq) activity.value = a
-}
-watch(
-	() => [app.repoDir, app.currentBranch?.oid, app.reloadKey, app.docs.map((d) => d.path).join('|')],
-	() => void loadActivity(),
-	{ immediate: true },
-)
+const { activity, info, effectiveOf } = useRepoActivity()
+const stats = { info, effectiveOf }
+const { sortItems, sortSelect, sortBy, sortIcon, sortDocs } = useDocSort(stats)
 onMounted(() => app.refreshDocs())
-
-const today = todayISO()
-
-const info = (d: DocFile) => activity.value?.docs[d.path]
-const effective = computed(() => {
-	const out = new Map<string, { current?: string; next?: string }>()
-	for (const e of activity.value?.effective ?? []) {
-		const o = out.get(e.docPath) ?? {}
-		if (e.date <= today) {
-			if (!o.current || e.date > o.current) o.current = e.date
-		} else if (!o.next || e.date < o.next) o.next = e.date
-		out.set(e.docPath, o)
-	}
-	return out
-})
-const effectiveOf = (d: DocFile) => effective.value.get(d.path) ?? {}
 
 const tree = computed(() => folderTree(app.docs))
 const cwd = computed({
@@ -77,56 +47,9 @@ const crumbs = computed(() => {
 })
 const goUp = () => (cwd.value = cwd.value.includes('/') ? cwd.value.slice(0, cwd.value.lastIndexOf('/')) : '')
 
-const DEFAULT_DIR: Record<SortKey, SortDir> = { name: 'asc', articles: 'desc', effective: 'desc', next: 'asc', updated: 'desc' }
-const sortItems = computed(() => {
-	const labels: Record<SortKey, string> = t.value.docs.list.sort
-	return (Object.keys(DEFAULT_DIR) as SortKey[]).map((k) => ({
-		value: k,
-		label: k === sortKey.value && sortDir.value !== DEFAULT_DIR[k] ? t.value.docs.list.reversed(labels[k]) : labels[k],
-	}))
-})
-const sortSelect = computed({
-	get: () => sortKey.value,
-	set: (k: SortKey) => {
-		sortKey.value = k
-		sortDir.value = DEFAULT_DIR[k]
-	},
-})
-function sortBy(k: SortKey) {
-	if (sortKey.value === k) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
-	else sortSelect.value = k
-}
-const sortIcon = (k: SortKey) => (sortKey.value !== k ? '' : sortDir.value === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down')
-
-const byName = (a: DocFile, b: DocFile) => a.title.localeCompare(b.title, 'ja', { numeric: true })
-function sortValue(d: DocFile): string | number | null {
-	switch (sortKey.value) {
-		case 'articles':
-			return info(d)?.articles ?? null
-		case 'effective':
-			return effectiveOf(d).current ?? null
-		case 'next':
-			return effectiveOf(d).next ?? null
-		case 'updated':
-			return info(d)?.timestamp ?? null
-		default:
-			return null
-	}
-}
-function sortDocs(list: DocFile[]): DocFile[] {
-	const sign = sortDir.value === 'asc' ? 1 : -1
-	if (sortKey.value === 'name') return [...list].sort((a, b) => sign * byName(a, b))
-	return [...list].sort((a, b) => {
-		const x = sortValue(a)
-		const y = sortValue(b)
-		if (x === null || y === null) return x === y ? byName(a, b) : x === null ? 1 : -1
-		return (x < y ? -1 : x > y ? 1 : 0) * sign || byName(a, b)
-	})
-}
-
-const words = computed(() => q.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
+const words = computed(() => queryWords(q.value))
 const searching = computed(() => words.value.length > 0)
-const matches = (hay: string) => words.value.every((w) => hay.toLowerCase().includes(w))
+const matches = (hay: string) => matchesAll(words.value, hay)
 
 const allNodes = computed(() => {
 	const out: FolderNode[] = []
@@ -141,18 +64,12 @@ const docs = computed(() => {
 		: app.docs.filter((d) => (recursive.value ? isUnder(d.path, cwd.value) : folderOf(d.path) === cwd.value))
 	return sortDocs(list)
 })
-const showPath = computed(() => searching.value || recursive.value)
-const relPath = (d: DocFile) => (cwd.value && !searching.value ? d.path.slice(cwd.value.length + 1) : d.path)
-
-const target = ref<{ doc?: DocFile; folder?: string } | null>(null)
-function onContextMenu(e: MouseEvent) {
-	const el = e.target as HTMLElement
-	const path = el.closest<HTMLElement>('[data-path]')?.dataset.path
-	const folder = el.closest<HTMLElement>('[data-folder]')?.dataset.folder
-	const doc = path ? app.docs.find((d) => d.path === path) : undefined
-	target.value = doc ? { doc } : folder !== undefined ? { folder } : null
+const shownPath = (d: DocFile) => {
+	if (!searching.value && !recursive.value) return d.path.split('/').pop()!
+	return cwd.value && !searching.value ? d.path.slice(cwd.value.length + 1) : d.path
 }
-const newDocIn = (folder: string) => (app.dialog = { kind: 'newDoc', folder: folder || undefined })
+
+const { contextTarget: target, onContextMenu, newDocIn } = actions
 const menu = computed<ContextMenuItem[][]>(() => {
 	const m = t.value.docs
 	const tg = target.value
@@ -279,98 +196,18 @@ const VIEWS = computed(() => [
 							{{ searching ? t.docs.list.noResults : t.docs.list.emptyFolder }}
 						</p>
 
-						<table v-if="viewMode === 'table' && (folders.length || docs.length)" class="table">
-							<thead>
-								<tr>
-									<th>
-										<button class="th" @click="sortBy('name')">
-											{{ t.docs.list.col.name }}
-											<UIcon v-if="sortIcon('name')" :name="sortIcon('name')" />
-										</button>
-									</th>
-									<th class="num">
-										<button class="th" @click="sortBy('articles')">
-											{{ t.docs.list.col.articles }}
-											<UIcon v-if="sortIcon('articles')" :name="sortIcon('articles')" />
-										</button>
-									</th>
-									<th>
-										<button class="th" @click="sortBy('effective')">
-											{{ t.docs.list.col.effective }}
-											<UIcon v-if="sortIcon('effective')" :name="sortIcon('effective')" />
-										</button>
-									</th>
-									<th>
-										<button class="th" @click="sortBy('next')">
-											{{ t.docs.list.col.next }}
-											<UIcon v-if="sortIcon('next')" :name="sortIcon('next')" />
-										</button>
-									</th>
-									<th>
-										<button class="th" @click="sortBy('updated')">
-											{{ t.docs.list.col.updated }}
-											<UIcon v-if="sortIcon('updated')" :name="sortIcon('updated')" />
-										</button>
-									</th>
-									<th>{{ t.docs.list.col.status }}</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr
-									v-for="f in folders"
-									:key="`f:${f.path}`"
-									class="frow"
-									:class="{ drop: dropFolder === f.path }"
-									:data-folder="f.path"
-									@click="cwd = f.path"
-									@dragover="onDragOver(f.path, $event)"
-									@dragleave="onDragLeave(f.path)"
-									@drop="onDrop(f.path, $event)"
-								>
-									<td colspan="6">
-										<div class="name">
-											<UIcon name="i-lucide-folder" class="ficon folder" />
-											<span class="t">{{ searching ? f.path : f.name }}</span>
-											<span class="muted">{{ t.docs.list.docsInFolder(f.count) }}</span>
-										</div>
-									</td>
-								</tr>
-								<tr
-									v-for="d in docs"
-									:key="d.path"
-									:data-path="d.path"
-									draggable="true"
-									:class="{ dragging: dragging?.path === d.path }"
-									@click="app.openDoc(d.path)"
-									@dragstart="onDragStart(d, $event)"
-									@dragend="onDragEnd"
-								>
-									<td>
-										<div class="name">
-											<UIcon name="i-lucide-file-text" class="ficon" />
-											<div class="min">
-												<div class="t">{{ d.title }}</div>
-												<div class="cd-muted path">{{ showPath ? relPath(d) : d.path.split('/').pop() }}</div>
-											</div>
-										</div>
-									</td>
-									<td class="num">{{ info(d)?.articles ?? '' }}</td>
-									<td>{{ effectiveOf(d).current ? fmtDate(effectiveOf(d).current!, 'ymd') : '—' }}</td>
-									<td :class="{ next: effectiveOf(d).next }">
-										{{ effectiveOf(d).next ? fmtDate(effectiveOf(d).next!, 'ymd') : '—' }}
-									</td>
-									<td>
-										<span v-if="info(d)?.timestamp" :title="fmtDate(info(d)!.timestamp!, 'ymdhm')">
-											{{ t.docs.list.byline(info(d)!.author, relTime(info(d)!.timestamp!)) }}
-										</span>
-										<span v-else class="cd-muted">{{ t.docs.list.noVersion }}</span>
-									</td>
-									<td>
-										<UBadge v-if="d.changed" :label="t.docs.list.unsaved" color="warning" variant="subtle" size="sm" />
-									</td>
-								</tr>
-							</tbody>
-						</table>
+						<DocTable
+							v-if="viewMode === 'table' && (folders.length || docs.length)"
+							:folders="folders"
+							:docs="docs"
+							:searching="searching"
+							:shown-path="shownPath"
+							:stats="stats"
+							:actions="actions"
+							:sort-icon="sortIcon"
+							@folder="(p) => (cwd = p)"
+							@sort="sortBy"
+						/>
 
 						<template v-else>
 							<div v-if="folders.length" class="ftiles">
@@ -411,67 +248,13 @@ const VIEWS = computed(() => [
 									<UIcon name="i-lucide-file-text" class="ficon" />
 									<span class="min">
 										<span class="t">{{ d.title }}</span>
-										<span class="cd-muted path">{{ showPath ? relPath(d) : d.path.split('/').pop() }}</span>
+										<span class="cd-muted path">{{ shownPath(d) }}</span>
 									</span>
 									<UIcon v-if="d.changed" name="i-lucide-circle-dot" class="dot" :title="t.docs.unsavedChanges" />
 								</button>
 							</div>
 
-							<div v-else-if="docs.length" class="grid">
-								<UCard
-									v-for="d in docs"
-									:key="d.path"
-									class="doc"
-									:class="{ 'has-preview': showPreview, dragging: dragging?.path === d.path }"
-									:ui="{ body: 'p-0 sm:p-0' }"
-									:data-path="d.path"
-									draggable="true"
-									@click="app.openDoc(d.path)"
-									@dragstart="onDragStart(d, $event)"
-									@dragend="onDragEnd"
-								>
-									<div v-if="showPreview" class="preview">
-										<DocThumb :path="d.path" />
-										<UBadge v-if="d.changed" :label="t.docs.list.unsaved" color="warning" variant="solid" size="sm" class="flag" />
-									</div>
-									<div class="info">
-										<div class="t">{{ d.title }}</div>
-										<div class="cd-muted path">{{ showPath ? relPath(d) : d.path.split('/').pop() }}</div>
-										<div class="stats">
-											<span v-if="info(d)"> <UIcon name="i-lucide-list-ordered" />{{ t.docs.list.articles(info(d)!.articles) }} </span>
-											<span v-if="effectiveOf(d).current" :title="t.docs.list.effectiveTitle(effectiveOf(d).current!)">
-												<UIcon name="i-lucide-badge-check" />{{ t.docs.list.effectiveOn(fmtDate(effectiveOf(d).current!, 'ymd')) }}
-											</span>
-											<span v-if="effectiveOf(d).next" class="next" :title="t.docs.list.nextTitle(effectiveOf(d).next!)">
-												<UIcon name="i-lucide-calendar-clock" />{{ t.docs.list.nextOn(fmtDate(effectiveOf(d).next!, 'ymd')) }}
-											</span>
-										</div>
-										<div class="foot">
-											<UBadge v-if="d.changed && !showPreview" :label="t.docs.list.unsaved" color="warning" variant="subtle" size="sm" />
-											<span v-else-if="info(d)?.timestamp" class="cd-muted updated" :title="fmtDate(info(d)!.timestamp!, 'ymdhm')">{{
-												t.docs.list.byline(info(d)!.author, relTime(info(d)!.timestamp!))
-											}}</span>
-											<span class="cd-grow" />
-											<UButton
-												:label="t.docs.list.history"
-												size="xs"
-												color="neutral"
-												variant="ghost"
-												data-guide="history"
-												@click.stop="app.openDoc(d.path, 'history')"
-											/>
-											<UButton
-												:label="t.docs.list.releases"
-												size="xs"
-												color="neutral"
-												variant="ghost"
-												data-guide="releases"
-												@click.stop="app.openDoc(d.path, 'releases')"
-											/>
-										</div>
-									</div>
-								</UCard>
-							</div>
+							<DocCards v-else-if="docs.length" :docs="docs" :preview="showPreview" :shown-path="shownPath" :stats="stats" :actions="actions" />
 						</template>
 					</div>
 				</UContextMenu>
@@ -486,8 +269,6 @@ const VIEWS = computed(() => [
 				</div>
 			</SidePane>
 		</div>
-
-		<DocActionModals :actions="actions" />
 	</div>
 </template>
 
@@ -569,21 +350,20 @@ h2 {
 	color: var(--ui-text-toned);
 	white-space: nowrap;
 	cursor: pointer;
-}
 
-.crumb:hover {
-	background: var(--ui-bg-accented);
-	color: var(--ui-text-highlighted);
-}
+	&:hover {
+		background: var(--ui-bg-accented);
+		color: var(--ui-text-highlighted);
+	}
 
-.crumb.on {
-	color: var(--ui-text-highlighted);
-	font-weight: 700;
+	&.on {
+		color: var(--ui-text-highlighted);
+		font-weight: 700;
+	}
 }
 
 .crumb.drop,
-.ftile.drop,
-.frow.drop {
+.ftile.drop {
 	background: color-mix(in oklab, var(--ui-color-primary-500) 12%, transparent);
 	outline: 1px dashed var(--ui-color-primary-500);
 }
@@ -643,23 +423,23 @@ h2 {
 	width: 18px;
 	height: 18px;
 	color: var(--ui-text-muted);
-}
 
-.ficon.folder {
-	color: var(--ui-color-warning-500);
+	&.folder {
+		color: var(--ui-color-warning-500);
+	}
 }
 
 .min {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-}
 
-.min .t,
-.min .path {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	.t,
+	.path {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 }
 
 .ftiles {
@@ -701,12 +481,14 @@ h2 {
 	gap: 8px;
 }
 
-.item .min {
-	flex: 1;
-}
+.item {
+	.min {
+		flex: 1;
+	}
 
-.item .path {
-	font-size: 11px;
+	.path {
+		font-size: 11px;
+	}
 }
 
 .dot {
@@ -720,51 +502,6 @@ h2 {
 	opacity: 0.5;
 }
 
-.grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(280px, 380px));
-	gap: 16px;
-	padding: 2px;
-}
-
-.doc {
-	cursor: pointer;
-	overflow: hidden;
-	display: flex;
-	flex-direction: column;
-	transition: box-shadow 0.15s;
-}
-
-.doc:hover {
-	outline: 1px solid var(--ui-primary);
-	box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
-}
-
-.preview {
-	position: relative;
-	height: 240px;
-	border-bottom: 1px solid var(--ui-border);
-}
-
-.preview :deep(.sheet) {
-	transition: transform 0.2s;
-	box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
-}
-
-.doc:hover .preview :deep(.sheet) {
-	transform: translateY(-3px);
-}
-
-.flag {
-	position: absolute;
-	top: 10px;
-	right: 10px;
-}
-
-.info {
-	padding: 14px 16px 12px;
-}
-
 .t {
 	font-size: 16px;
 	font-weight: 700;
@@ -772,102 +509,5 @@ h2 {
 
 .path {
 	font-size: 12px;
-}
-
-.stats {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 12px;
-	margin-top: 6px;
-	font-size: 12px;
-	color: var(--ui-text-toned);
-}
-
-.stats span {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-}
-
-.next {
-	color: var(--ui-color-primary-500);
-}
-
-.foot {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	margin-top: 8px;
-}
-
-.updated {
-	font-size: 12px;
-}
-
-.table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: 13px;
-}
-
-.table th {
-	text-align: left;
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--ui-text-muted);
-	padding: 0 10px 6px;
-	border-bottom: 1px solid var(--ui-border-accented);
-}
-
-.th {
-	display: inline-flex;
-	align-items: center;
-	gap: 3px;
-	font-weight: 600;
-	cursor: pointer;
-}
-
-.th:hover {
-	color: var(--ui-text-highlighted);
-}
-
-.table td {
-	padding: 7px 10px;
-	border-bottom: 1px solid var(--ui-border);
-	vertical-align: middle;
-}
-
-.table tbody tr {
-	cursor: pointer;
-}
-
-.table tbody tr:hover {
-	background: var(--ui-bg-elevated);
-}
-
-.table .name {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-}
-
-.table .t {
-	font-size: 14px;
-	font-weight: 600;
-}
-
-.frow .muted {
-	margin-left: 8px;
-}
-
-.num {
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-	width: 48px;
-}
-
-.table th.num .th {
-	justify-content: flex-end;
 }
 </style>

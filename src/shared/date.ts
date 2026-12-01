@@ -7,3 +7,5 @@ export const localHm = (d: Date, sep = ':') => `${pad2(d.getHours())}${sep}${pad
 export const localHms = (d: Date, sep = '') => `${localHm(d, sep)}${sep}${pad2(d.getSeconds())}`
 
 export const todayISO = () => localYmd()
+
+export const DAY_MS = 86_400_000

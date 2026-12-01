@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { STATE_COLOR, STATE_LABEL } from '@shared/review'
 import { useApp } from '~/stores/app'
@@ -6,7 +7,7 @@ import { useT } from '~/composables/useT'
 
 const app = useApp()
 const t = useT()
-const confirmDiscard = ref(false)
+const ask = useConfirm()
 
 const status = computed(() => app.currentStatus)
 const stateColor = computed(() => STATE_COLOR[status.value?.state ?? 'none'])
@@ -28,14 +29,18 @@ const more = computed<DropdownMenuItem[]>(() => [
 		icon: 'i-lucide-download',
 		onSelect: () => (app.dialog = { kind: 'merge', from: app.mainBranch!.name, into: app.currentBranch!.name }),
 	},
-	{ label: t.value.sync.banner.discard, icon: 'i-lucide-trash-2', color: 'error', onSelect: () => (confirmDiscard.value = true) },
+	{ label: t.value.sync.banner.discard, icon: 'i-lucide-trash-2', color: 'error', onSelect: () => void confirmDiscard() },
 ])
 
-async function discard() {
-	await app.flushEditor()
+async function confirmDiscard() {
 	const b = app.currentBranch!
+	const s = t.value.sync.banner
+	await ask({ title: s.discardTitle, body: s.discardBody(b.label, !!b.remote), confirmLabel: s.discardConfirm, color: 'error', action: () => discard(b) })
+}
+
+async function discard(b: NonNullable<typeof app.currentBranch>) {
+	await app.flushEditor()
 	const ok = await app.runOk(() => window.api.deleteBranch(app.repoDir!, b.name))
-	confirmDiscard.value = false
 	if (!ok) return
 	await app.afterBranchChange()
 	app.notify(t.value.sync.banner.discarded(b.label))
@@ -71,16 +76,6 @@ async function discard() {
 		<UDropdownMenu :items="more">
 			<UButton icon="i-lucide-ellipsis" size="sm" color="neutral" variant="ghost" :aria-label="t.common.more" />
 		</UDropdownMenu>
-		<ConfirmModal
-			v-model:open="confirmDiscard"
-			:title="t.sync.banner.discardTitle"
-			:confirm-label="t.sync.banner.discardConfirm"
-			color="error"
-			:loading="app.busy"
-			@confirm="discard"
-		>
-			<p>{{ t.sync.banner.discardBody(app.currentBranch.label, !!app.currentBranch.remote) }}</p>
-		</ConfirmModal>
 	</div>
 </template>
 

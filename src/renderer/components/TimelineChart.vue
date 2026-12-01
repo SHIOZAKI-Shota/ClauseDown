@@ -1,19 +1,10 @@
 <script setup lang="ts">
-import { addDays, dayNum, fromDayNum, KIND_COLORS, type EventKind, type Occurrence, type Period } from '@shared/schedule'
-import { useStoredRef } from '~/composables/useStoredRef'
-import { todayISO } from '@shared/date'
-import { fmtDate } from '~/utils/format'
-import { buildAxis, packLanes } from '~/utils/timeline-layout'
+import { dayNum, fromDayNum, KIND_COLORS, type EventKind } from '@shared/schedule'
+import { fmtDate, fmtRange, fmtSpan } from '~/utils/format'
+import { BAND_H, LANE_H, buildAxis, groupBands, placeItems, type Placed, type TimelineBand, type TimelineItem, type TimelineRow } from '~/utils/timeline-layout'
+import { useTimelineViewport } from '~/composables/useTimelineViewport'
+import { useTimelineDrag } from '~/composables/useTimelineDrag'
 import { useT } from '~/composables/useT'
-
-export interface TimelineRow {
-	id: string
-	label: string
-	sub?: string
-	title?: string
-}
-export type TimelineItem = Occurrence & { row: string; movable?: boolean; dir?: string }
-export type TimelineBand = Period & { row: string; dir?: string }
 
 const props = withDefaults(
 	defineProps<{
@@ -38,110 +29,27 @@ const emit = defineEmits<{
 }>()
 
 const t = useT()
-const SCALES = [
-	{ value: 'month', ppd: 32 },
-	{ value: 'quarter', ppd: 10 },
-	{ value: 'year', ppd: 2.6 },
-	{ value: 'years', ppd: 0.6 },
-] as const
-const scaleItems = computed(() => SCALES.map((s) => ({ value: s.value, label: t.value.schedule.scale[s.value] })))
-const MIN_PPD = 0.3
-const MAX_PPD = 64
-const ppd = useStoredRef(`clausedown.timeline.${props.storageKey}`, 10, { delay: 400 })
-const scale = computed({
-	get: () => [...SCALES].sort((a, b) => Math.abs(Math.log(a.ppd / ppd.value)) - Math.abs(Math.log(b.ppd / ppd.value)))[0].value,
-	set: (v) => {
-		const tx = xOf(todayN)
-		zoomTo(SCALES.find((s) => s.value === v)!.ppd, tx >= 0 && tx <= trackW.value ? tx : trackW.value / 2)
-	},
-})
-
 const LABEL_W = 180
-const LANE_H = 24
 const AXIS_H = 44
-const BAND_H = 12
 const labelW = computed(() => (props.bare ? 0 : LABEL_W))
-
-const today = todayISO()
-const todayN = dayNum(today)
 const scroller = ref<HTMLElement | null>(null)
-const trackW = ref(0)
-const start = ref<number | null>(null)
-let ro: ResizeObserver | null = null
-onMounted(() => {
-	ro = new ResizeObserver(() => {
-		const w = Math.max(0, (scroller.value?.clientWidth ?? 0) - labelW.value)
-		trackW.value = w
-		if (start.value === null && w) start.value = todayN - (w / ppd.value) * 0.25
-	})
-	if (scroller.value) ro.observe(scroller.value)
-})
-onBeforeUnmount(() => ro?.disconnect())
-
-const left = computed(() => start.value ?? todayN)
-const days = computed(() => trackW.value / ppd.value)
-const xOf = (n: number) => (n - left.value) * ppd.value
-const offX = computed(() => left.value * ppd.value)
-
-function zoomTo(next: number, anchorX = trackW.value / 2) {
-	const p = Math.min(MAX_PPD, Math.max(MIN_PPD, next))
-	const at = left.value + anchorX / ppd.value
-	ppd.value = p
-	start.value = at - anchorX / p
-}
-const panBy = (px: number) => (start.value = left.value + px / ppd.value)
-function goToday() {
-	start.value = todayN - days.value * 0.25
-}
-function reveal(date: string) {
-	const n = dayNum(date)
-	if (n < left.value + days.value * 0.05 || n > left.value + days.value * 0.95) start.value = n - days.value / 2
-}
+const { SCALES, ppd, todayN, trackW, left, days, xOf, offX, scale, panBy, goToday, reveal, onTrackDown, onTrackMove, onTrackUp, onWheel, onKey, dateAt } =
+	useTimelineViewport({ storageKey: props.storageKey, labelW, scroller })
+const scaleItems = computed(() => SCALES.map((s) => ({ value: s.value, label: t.value.schedule.scale[s.value] })))
 defineExpose({ reveal, goToday })
 
 const axis = computed(() => buildAxis(left.value, days.value, ppd.value, t.value.schedule))
 
-interface Placed {
-	it: TimelineItem
-	x: number
-	w: number
-	lane: number
-	range: boolean
-	color: string
-}
-const CHAR_W = 12.5
-const layout = computed(() => {
-	const p = ppd.value
-	const byRow = new Map<string, Placed[]>()
-	for (const r of props.rows) byRow.set(r.id, [])
-	for (const it of props.items) {
-		const list = byRow.get(it.row)
-		if (!list) continue
-		const a = dayNum(it.date)
-		const range = !!it.end && it.end > it.date
-		const x = range ? a * p : (a + 0.5) * p - 6
-		const barW = range ? (dayNum(it.end!) + 1 - a) * p : 0
-		const textW = 18 + [...it.title].length * CHAR_W
-		list.push({ it, x, w: Math.max(barW, range ? 8 : textW), lane: 0, range, color: KIND_COLORS[props.kindOf(it.kind, it.dir).color] })
-	}
-	const heights = new Map<string, number>()
-	for (const [row, list] of byRow) {
-		const lanes = packLanes(list)
-		heights.set(row, Math.max(1, lanes) * LANE_H + 10 + (bandRows.value.has(row) ? BAND_H : 0))
-	}
-	return { byRow, heights }
-})
-
-const bandRows = computed(() => {
-	const m = new Map<string, TimelineBand[]>()
-	for (const b of props.bands) {
-		const l = m.get(b.row)
-		if (l) l.push(b)
-		else m.set(b.row, [b])
-	}
-	for (const l of m.values()) l.sort((a, b) => a.date.localeCompare(b.date))
-	return m
-})
+const bandRows = computed(() => groupBands(props.bands))
+const layout = computed(() =>
+	placeItems(
+		props.rows,
+		props.items,
+		ppd.value,
+		(it) => KIND_COLORS[props.kindOf(it.kind, it.dir).color],
+		(row) => bandRows.value.has(row),
+	),
+)
 const bandsOf = (row: string) => {
 	const p = ppd.value
 	const edge = left.value + days.value + 2
@@ -154,93 +62,21 @@ const bandsOf = (row: string) => {
 		})
 		.filter((v) => v.x + v.w >= -40 && v.x <= trackW.value + 40)
 }
-const bandTip = (b: TimelineBand) => [t.value.schedule.span(fmtDate(b.date, 'ymd'), b.until ? fmtDate(b.until, 'ymd') : ''), b.title].filter(Boolean).join('\n')
+const bandTip = (b: TimelineBand) => [fmtSpan(b.date, b.until), b.title].filter(Boolean).join('\n')
 const xIn = (pl: Placed) => pl.x - offX.value
 const visible = (pl: Placed) => xIn(pl) + pl.w >= -40 && xIn(pl) <= trackW.value + 40
 const rowHeight = (id: string) => layout.value.heights.get(id) ?? LANE_H + 10
 
-let pan: { x: number; start: number } | null = null
-function onTrackDown(e: PointerEvent) {
-	if (e.button !== 0 || (e.target as HTMLElement).closest('.item, .band')) return
-	pan = { x: e.clientX, start: left.value }
-	;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-}
-let frame = 0
-let panX: number | null = null
-let wheelZoom = 0
-let wheelAnchor = 0
-let wheelPan = 0
-function applyFrame() {
-	frame = 0
-	if (pan && panX !== null) start.value = pan.start - (panX - pan.x) / ppd.value
-	panX = null
-	if (wheelZoom) zoomTo(ppd.value * Math.exp(-wheelZoom * 0.0015), wheelAnchor)
-	if (wheelPan) panBy(wheelPan)
-	wheelZoom = 0
-	wheelPan = 0
-}
-const schedule = () => (frame ||= requestAnimationFrame(applyFrame))
-onBeforeUnmount(() => cancelAnimationFrame(frame))
-function onTrackMove(e: PointerEvent) {
-	if (!pan) return
-	panX = e.clientX
-	schedule()
-}
-const onTrackUp = () => {
-	if (frame) applyFrame()
-	pan = null
-}
-
-function dateAt(e: MouseEvent): string {
-	const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-	return fromDayNum(Math.floor(left.value + (e.clientX - rect.left) / ppd.value))
-}
 function onTrackDbl(e: MouseEvent, row: string) {
 	if ((e.target as HTMLElement).closest('.item, .band')) return
 	emit('add', { date: dateAt(e), row })
 }
 
-function onWheel(e: WheelEvent) {
-	const rect = scroller.value!.getBoundingClientRect()
-	if (e.ctrlKey || e.metaKey) {
-		e.preventDefault()
-		wheelZoom += e.deltaY
-		wheelAnchor = Math.max(0, e.clientX - rect.left - labelW.value)
-		schedule()
-	} else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-		e.preventDefault()
-		wheelPan += e.shiftKey ? e.deltaY : e.deltaX
-		schedule()
-	}
-}
-
-const drag = ref<{ key: string; x: number; days: number; moved: boolean } | null>(null)
-function onItemDown(e: PointerEvent, pl: Placed) {
-	if (e.button !== 0) return
-	e.stopPropagation()
-	drag.value = { key: pl.it.key, x: e.clientX, days: 0, moved: false }
-	;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-}
-function onItemMove(e: PointerEvent, pl: Placed) {
-	const d = drag.value
-	if (!d || d.key !== pl.it.key) return
-	const dx = e.clientX - d.x
-	if (Math.abs(dx) > 4) d.moved = true
-	if (pl.it.movable && d.moved) d.days = Math.round(dx / ppd.value)
-}
-function onItemUp(pl: Placed) {
-	const d = drag.value
-	drag.value = null
-	if (!d || d.key !== pl.it.key) return
-	if (!d.moved) emit('select', pl.it)
-	else if (pl.it.movable && d.days) emit('move', pl.it, addDays(pl.it.date, d.days))
-}
-const shiftOf = (pl: Placed) => (drag.value?.key === pl.it.key && drag.value.days ? drag.value.days * ppd.value : 0)
-const dragLabel = computed(() => {
-	const d = drag.value
-	if (!d?.days) return ''
-	const it = props.items.find((i) => i.key === d.key)
-	return it ? addDays(it.date, d.days) : ''
+const { drag, onItemDown, onItemMove, onItemUp, shiftOf, dragLabel } = useTimelineDrag({
+	ppd,
+	items: () => props.items,
+	onSelect: (it) => emit('select', it),
+	onMove: (it, date) => emit('move', it, date),
 })
 
 // 予定にフォーカスが移ると隠している横スクロールが動くので
@@ -249,18 +85,9 @@ function noScroll(e: Event) {
 	if (el.scrollLeft) el.scrollLeft = 0
 }
 
-function onKey(e: KeyboardEvent) {
-	if (e.key === 'ArrowLeft') panBy(-trackW.value / 6)
-	else if (e.key === 'ArrowRight') panBy(trackW.value / 6)
-	else if (e.key === '+' || e.key === '=') zoomTo(ppd.value * 1.5)
-	else if (e.key === '-') zoomTo(ppd.value / 1.5)
-	else return
-	e.preventDefault()
-}
-
 const todayX = computed(() => xOf(todayN) + ppd.value / 2)
 const asOfX = computed(() => (props.asOf ? xOf(dayNum(props.asOf)) + ppd.value / 2 : null))
-const asOfLabel = computed(() => (props.asOf ? `${props.asOf.slice(0, 4)}/${Number(props.asOf.slice(5, 7))}/${Number(props.asOf.slice(8))}` : ''))
+const asOfLabel = computed(() => (props.asOf ? fmtDate(props.asOf, 'ymd') : ''))
 const rangeLabel = computed(() => {
 	const a = fromDayNum(Math.floor(left.value))
 	const b = fromDayNum(Math.floor(left.value + days.value))
@@ -270,7 +97,7 @@ const rangeLabel = computed(() => {
 const tipOf = (it: TimelineItem) =>
 	[
 		t.value.schedule.tip(props.kindOf(it.kind, it.dir).label, it.title),
-		it.end ? t.value.schedule.span(fmtDate(it.date, 'ymd'), fmtDate(it.end, 'ymd')) : fmtDate(it.date, 'ymd'),
+		fmtRange(it.date, it.end),
 		it.done ? t.value.schedule.done : it.overdue ? t.value.schedule.overdue : '',
 		it.note ?? '',
 	]
@@ -459,6 +286,7 @@ const tipOf = (it: TimelineItem) =>
 	position: relative;
 	flex: 1;
 	overflow: hidden;
+	cursor: pointer;
 }
 
 .major,
@@ -502,18 +330,20 @@ const tipOf = (it: TimelineItem) =>
 	pointer-events: none;
 }
 
-.minor .tick {
-	justify-content: center;
-	font-variant-numeric: tabular-nums;
-	border-left-color: color-mix(in oklab, var(--ui-border) 60%, transparent);
-}
+.minor {
+	.tick {
+		justify-content: center;
+		font-variant-numeric: tabular-nums;
+		border-left-color: color-mix(in oklab, var(--ui-border) 60%, transparent);
 
-.minor .tick.strong {
-	border-left-color: var(--ui-border-accented);
-}
+		&.strong {
+			border-left-color: var(--ui-border-accented);
+		}
 
-.minor .tick.weekend {
-	color: var(--ui-text-dimmed);
+		&.weekend {
+			color: var(--ui-text-dimmed);
+		}
+	}
 }
 
 .today-tag {
@@ -543,10 +373,6 @@ const tipOf = (it: TimelineItem) =>
 	pointer-events: none;
 }
 
-.axis-track {
-	cursor: pointer;
-}
-
 .asof {
 	position: absolute;
 	top: 0;
@@ -563,20 +389,20 @@ const tipOf = (it: TimelineItem) =>
 	background: color-mix(in oklab, var(--ui-color-primary-500) 35%, var(--ui-bg));
 	border-left: 2px solid var(--ui-color-primary-500);
 	cursor: pointer;
-}
 
-.band.odd {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 20%, var(--ui-bg));
-}
+	&.odd {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 20%, var(--ui-bg));
+	}
 
-.band.open {
-	border-top-right-radius: 0;
-	border-bottom-right-radius: 0;
-}
+	&.open {
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
 
-.band:hover,
-.band.on {
-	background: color-mix(in oklab, var(--ui-color-primary-500) 60%, var(--ui-bg));
+	&:hover,
+	&.on {
+		background: color-mix(in oklab, var(--ui-color-primary-500) 60%, var(--ui-bg));
+	}
 }
 
 .rows {
@@ -585,10 +411,7 @@ const tipOf = (it: TimelineItem) =>
 
 .bg {
 	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: var(--label-w);
-	right: 0;
+	inset: 0 0 0 var(--label-w);
 	overflow: hidden;
 	pointer-events: none;
 }
@@ -598,14 +421,14 @@ const tipOf = (it: TimelineItem) =>
 	top: 0;
 	bottom: 0;
 	border-left: 1px solid color-mix(in oklab, var(--ui-border) 55%, transparent);
-}
 
-.line.strong {
-	border-left-color: var(--ui-border);
-}
+	&.strong {
+		border-left-color: var(--ui-border);
+	}
 
-.line.weekend {
-	background: color-mix(in oklab, var(--ui-bg-elevated) 70%, transparent);
+	&.weekend {
+		background: color-mix(in oklab, var(--ui-bg-elevated) 70%, transparent);
+	}
 }
 
 .today {
@@ -636,10 +459,10 @@ const tipOf = (it: TimelineItem) =>
 	border-right: 1px solid var(--ui-border);
 	cursor: pointer;
 	min-width: 0;
-}
 
-.rlabel:hover .rname {
-	color: var(--ui-color-primary-500);
+	&:hover .rname {
+		color: var(--ui-color-primary-500);
+	}
 }
 
 .rname,
@@ -665,10 +488,10 @@ const tipOf = (it: TimelineItem) =>
 	overflow: hidden;
 	cursor: grab;
 	touch-action: none;
-}
 
-.track:active {
-	cursor: grabbing;
+	&:active {
+		cursor: grabbing;
+	}
 }
 
 .item {
@@ -684,16 +507,16 @@ const tipOf = (it: TimelineItem) =>
 	white-space: nowrap;
 	cursor: pointer;
 	color: var(--ui-text);
-}
 
-.item:hover,
-.item:focus-visible {
-	background: color-mix(in oklab, var(--k) 12%, transparent);
-	outline: none;
-}
+	&:hover,
+	&:focus-visible {
+		background: color-mix(in oklab, var(--k) 12%, transparent);
+		outline: none;
+	}
 
-.item.movable {
-	cursor: ew-resize;
+	&.movable {
+		cursor: ew-resize;
+	}
 }
 
 .mark {
@@ -711,15 +534,21 @@ const tipOf = (it: TimelineItem) =>
 	border-radius: 50%;
 }
 
-.item.range {
-	padding: 0 6px;
-	overflow: hidden;
-	background: color-mix(in oklab, var(--k) 20%, var(--ui-bg));
-	border-left: 3px solid var(--k);
-}
+.item {
+	&.range {
+		padding: 0 6px;
+		overflow: hidden;
+		background: color-mix(in oklab, var(--k) 20%, var(--ui-bg));
+		border-left: 3px solid var(--k);
 
-.item.range:hover {
-	background: color-mix(in oklab, var(--k) 30%, var(--ui-bg));
+		&:hover {
+			background: color-mix(in oklab, var(--k) 30%, var(--ui-bg));
+		}
+	}
+
+	&.done {
+		opacity: 0.55;
+	}
 }
 
 .name {
@@ -734,34 +563,34 @@ const tipOf = (it: TimelineItem) =>
 	color: var(--ui-color-success-500);
 }
 
-.item.done {
-	opacity: 0.55;
-}
+.item {
+	&.done .name {
+		text-decoration: line-through;
+	}
 
-.item.done .name {
-	text-decoration: line-through;
-}
+	&.overdue {
+		.name {
+			color: var(--ui-color-error-500);
+			font-weight: 700;
+		}
 
-.item.overdue .name {
-	color: var(--ui-color-error-500);
-	font-weight: 700;
-}
+		.mark {
+			box-shadow:
+				0 0 0 2px var(--ui-bg),
+				0 0 0 3.5px var(--ui-color-error-500);
+		}
+	}
 
-.item.overdue .mark {
-	box-shadow:
-		0 0 0 2px var(--ui-bg),
-		0 0 0 3.5px var(--ui-color-error-500);
-}
+	&.on {
+		outline: 2px solid var(--ui-color-primary-500);
+		outline-offset: 1px;
+		z-index: 1;
+	}
 
-.item.on {
-	outline: 2px solid var(--ui-color-primary-500);
-	outline-offset: 1px;
-	z-index: 1;
-}
-
-.item.dragging {
-	z-index: 2;
-	opacity: 0.85;
+	&.dragging {
+		z-index: 2;
+		opacity: 0.85;
+	}
 }
 
 .drag-date {

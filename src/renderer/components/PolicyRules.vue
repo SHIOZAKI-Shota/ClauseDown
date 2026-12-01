@@ -277,37 +277,44 @@ const openPending = ref<string | null>(null)
 	gap: 8px;
 	margin-bottom: 8px;
 }
+
 .head {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
+
 .fp {
 	font-size: 12px;
 	font-family: var(--cd-mono, monospace);
 }
+
 .note {
 	font-size: 12px;
 	margin: 0;
 }
+
 .people {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 	width: 100%;
 }
+
 .person {
 	display: grid;
 	grid-template-columns: 140px 140px 1fr auto auto;
 	align-items: center;
 	gap: 6px;
 }
+
 .keys {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px;
 	font-size: 12px;
 }
+
 .key {
 	display: inline-flex;
 	align-items: center;
@@ -315,19 +322,23 @@ const openPending = ref<string | null>(null)
 	padding: 0 2px 0 6px;
 	border: 1px solid var(--ui-border);
 	border-radius: 4px;
+
+	&.ended {
+		opacity: 0.55;
+	}
 }
-.key.ended {
-	opacity: 0.55;
-}
+
 .actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
 }
+
 .sub {
 	margin: 12px 0 0;
 	font-size: 13px;
 }
+
 .pending .row {
 	display: flex;
 	align-items: center;

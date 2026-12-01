@@ -70,6 +70,7 @@ async function save() {
 	font-weight: 500;
 	word-break: break-all;
 }
+
 .checks {
 	margin: 0;
 	padding: 0;
@@ -78,22 +79,29 @@ async function save() {
 	flex-direction: column;
 	gap: 4px;
 	font-size: 13px;
+
+	li {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+	}
+
+	.ok :deep(.iconify),
+	li.ok > span:first-child {
+		color: var(--ui-success);
+	}
+
+	li {
+		&.bad {
+			color: var(--ui-error);
+		}
+
+		&.warn {
+			color: var(--ui-warning);
+		}
+	}
 }
-.checks li {
-	display: flex;
-	align-items: baseline;
-	gap: 6px;
-}
-.checks .ok :deep(.iconify),
-.checks li.ok > span:first-child {
-	color: var(--ui-success);
-}
-.checks li.bad {
-	color: var(--ui-error);
-}
-.checks li.warn {
-	color: var(--ui-warning);
-}
+
 .pane {
 	display: flex;
 	flex-direction: column;
