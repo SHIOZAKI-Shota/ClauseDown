@@ -18,7 +18,7 @@ const setSize = (px: number) => {
 }
 const sidePane: Pane = {
 	state: stored,
-	collapsed: computed(() => stored.value.collapsed),
+	collapsed: computed(() => collapsed.value),
 	opts: OPTS,
 	measure: ref(null),
 	setSize,

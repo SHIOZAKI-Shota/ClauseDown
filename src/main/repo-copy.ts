@@ -1,7 +1,8 @@
 import fs, { promises as fsp } from 'node:fs'
 import { sleep } from './util'
 import { t } from '../shared/i18n'
-import { join, resolve, sep } from 'node:path'
+import { join, sep } from 'node:path'
+import { repoKey } from './repo-lock'
 import git from './igit'
 import { disconnectRemote } from './git'
 import { remoteUrl } from './git-base'
@@ -24,7 +25,7 @@ async function emptyTarget(dest: string) {
 
 export async function duplicateRepo(src: string, parent: string, rawName: string): Promise<string> {
 	const dest = join(parent, checkFolderName(rawName))
-	if ((resolve(dest) + sep).toLowerCase().startsWith((resolve(src) + sep).toLowerCase())) throw new Error(t().errors.repoCopy.insideSource)
+	if ((repoKey(dest) + sep).startsWith(repoKey(src) + sep)) throw new Error(t().errors.repoCopy.insideSource)
 	await emptyTarget(dest)
 	await fsp.cp(src, dest, { recursive: true, errorOnExist: true, force: false })
 	try {

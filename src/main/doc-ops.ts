@@ -3,11 +3,8 @@ import { t } from '../shared/i18n'
 import { dirname, join, posix } from 'node:path'
 import git from './igit'
 import { tryResolve } from './git-base'
-import { changedPaths, commitPaths, safeJoin } from './git'
-
-function assertDoc(path: unknown): asserts path is string {
-	if (typeof path !== 'string' || !path.toLowerCase().endsWith('.md')) throw new Error(t().errors.docOps.mdRequired)
-}
+import { assertDocPath, changedPaths, commitPaths, safeJoin } from './git'
+import { writeAtomic } from './atomic'
 
 function cleanFolder(folder: unknown): string {
 	if (typeof folder !== 'string') throw new Error(t().errors.docOps.folderRequired)
@@ -46,7 +43,7 @@ export interface MoveResult {
 }
 
 export async function moveDoc(dir: string, from: string, toFolder: string): Promise<MoveResult> {
-	assertDoc(from)
+	assertDocPath(from)
 	const folder = cleanFolder(toFolder)
 	const to = posix.join(folder, posix.basename(from))
 	if (to === from) return { path: from, recorded: false }
@@ -68,27 +65,27 @@ export async function moveDoc(dir: string, from: string, toFolder: string): Prom
 }
 
 export async function copyDoc(dir: string, path: string): Promise<string> {
-	assertDoc(path)
+	assertDocPath(path)
 	const text = await fsp.readFile(safeJoin(dir, path), 'utf8')
 	const to = copyName(dir, folderOf(path), posix.basename(path, '.md'))
 	const out = text.replace(/^# (.+)$/m, (_m, title: string) => `# ${t().notify.docs.copyTitle(title.trim())}`)
-	await fsp.writeFile(safeJoin(dir, to), out, 'utf8')
+	await writeAtomic(safeJoin(dir, to), out)
 	return to
 }
 
 export async function copyDocToRepo(dir: string, path: string, destDir: string): Promise<string> {
-	assertDoc(path)
+	assertDocPath(path)
 	if (!fs.existsSync(join(destDir, '.git'))) throw new Error(t().errors.docOps.destNotRepo)
 	const text = await fsp.readFile(safeJoin(dir, path), 'utf8')
 	const to = fs.existsSync(safeJoin(destDir, path)) ? copyName(destDir, folderOf(path), posix.basename(path, '.md')) : path
 	const full = safeJoin(destDir, to)
 	await fsp.mkdir(dirname(full), { recursive: true })
-	await fsp.writeFile(full, text, 'utf8')
+	await writeAtomic(full, text)
 	return to
 }
 
 export async function deleteDoc(dir: string, path: string): Promise<{ recorded: boolean }> {
-	assertDoc(path)
+	assertDocPath(path)
 	const full = safeJoin(dir, path)
 	if (!fs.existsSync(full)) throw new Error(t().errors.docOps.docNotFound)
 	const tracked = await inHead(dir, path)

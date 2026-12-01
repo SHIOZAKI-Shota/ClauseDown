@@ -124,11 +124,11 @@ function imageRun(src: string, attrs: string | undefined, maxPx: number, ctx: Ct
 	return new ImageRun({ type: img.type, data: img.data, transformation: { width: Math.round(img.width * scale), height: Math.round(img.height * scale) } })
 }
 
-const missing = (alt: string) => (alt ? `［図：${alt}］` : '［図］')
+const missing = (alt: string, ctx: Ctx) => docStyle(ctx.doc).compare.figure(alt)
 
 function imagePara(src: string, alt: string, indent: number, ctx: Ctx, attrs?: string, props?: CdProps): DocxParagraph {
 	const run = imageRun(src, attrs, ((ctx.width - Math.round(indent * EM)) / 1440) * 96, ctx)
-	if (!run) return para(missing(alt), indent, 0, { props })
+	if (!run) return para(missing(alt, ctx), indent, 0, { props })
 	return new DocxParagraph({
 		alignment: alignmentOf(props),
 		indent: { left: Math.round(indent * EM) },
@@ -142,7 +142,7 @@ function lineWithImages(line: string, ctx: Ctx, props?: CdProps): DocxParagraph 
 	for (const im of inlineImages(line)) {
 		if (im.index > last) children.push(...runs(plain(line.slice(last, im.index), ctx.doc), { props }))
 		const run = imageRun(im.src, im.attrs, (ctx.width / 1440) * 96, ctx)
-		children.push(run ?? new TextRun(missing(im.alt)))
+		children.push(run ?? new TextRun(missing(im.alt, ctx)))
 		last = im.index + im.length
 	}
 	if (last < line.length) children.push(...runs(plain(line.slice(last), ctx.doc), { props }))
@@ -263,7 +263,7 @@ function attachBlocks(blocks: string[], indent: number, out: Block[], ctx: Ctx, 
 		const fence = parseFence(raw)
 		if (fence?.lang === 'mermaid') {
 			const fig = ctx.figures?.get(fence.body)
-			out.push(fig ? figurePara(fig, indent, ctx) : para('［図］（図は PDF 版をご覧ください）', indent, 0))
+			out.push(fig ? figurePara(fig, indent, ctx) : para(docStyle(ctx.doc).compare.figureInPdf, indent, 0))
 			return
 		}
 		if (fence?.lang === 'math') {

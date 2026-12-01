@@ -255,6 +255,16 @@ describe('描画と書き出し', () => {
 		const xml = strFromU8(unzipSync(new Uint8Array(await compareToDocx(rows, { lang: 'en' })))['word/document.xml'])
 		expect(xml).toContain('Revised')
 	})
+
+	it('Word の図の代わりの文言を、文書の言語で出す', async () => {
+		const fig = '### A\n\n- Text.\n\n```mermaid\ngraph TD\n```\n\n![Map](missing.png)\n'
+		const en = strFromU8(unzipSync(new Uint8Array(await docToDocx(parseLegal(withStyle('contract', fig)))))['word/document.xml'])
+		expect(en).toContain('[Figure] (see the PDF version)')
+		expect(en).toContain('[Figure: Map]')
+		expect(en).not.toContain('［図')
+		const de = strFromU8(unzipSync(new Uint8Array(await docToDocx(parseLegal(withStyle('de', fig)))))['word/document.xml'])
+		expect(de).toContain('[Abbildung] (siehe PDF-Fassung)')
+	})
 })
 
 describe('英語の定義語', () => {

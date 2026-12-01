@@ -50,6 +50,11 @@ describe('サンプルリポジトリ', () => {
 		expect((await sch.listEvents(dest)).length).toBe(5)
 		await expect(duplicateRepo(src.dir, parent, '別会社_社内規程')).rejects.toThrow('同じ名前のフォルダ')
 		await expect(duplicateRepo(src.dir, src.dir, '中')).rejects.toThrow('元のリポジトリの中')
+		if (process.platform === 'linux') {
+			const sub = join(parent, 'Case')
+			fs.mkdirSync(join(sub, '.git'), { recursive: true })
+			await expect(duplicateRepo(sub, parent, 'case')).resolves.toBe(join(parent, 'case'))
+		} else await expect(duplicateRepo(src.dir, src.dir.toUpperCase(), '中')).rejects.toThrow('元のリポジトリの中')
 		await expect(duplicateRepo(src.dir, parent, 'a/b')).rejects.toThrow('名前が正しくありません')
 	})
 })

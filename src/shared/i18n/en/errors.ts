@@ -65,7 +65,6 @@ export const errors: Messages['errors'] = {
 		noForge: "Issues can't be moved because you're not connected to GitHub or GitLab",
 	},
 	docOps: {
-		mdRequired: 'Specify a document (.md)',
 		folderRequired: 'Specify a destination folder',
 		badFolder: (folder) => `Invalid folder name: ${folder}`,
 		copyNamesUsed: 'All names for the copy are already taken',

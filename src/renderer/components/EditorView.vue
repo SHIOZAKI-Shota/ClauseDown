@@ -611,7 +611,11 @@ const offDocChanged = app.onDocChanged(async (e) => {
 	if (e.by === 'ai') aiChanged.value = true
 	else app.notify(t.value.editor.externalAi)
 })
-onBeforeUnmount(offDocChanged)
+onBeforeUnmount(() => {
+	offDocChanged()
+	clearTimeout(parseTimer)
+	clearTimeout(issueTimer)
+})
 
 async function onAiStart() {
 	await writeNow()

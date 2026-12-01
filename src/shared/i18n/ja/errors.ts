@@ -64,7 +64,6 @@ export const errors = {
 		noForge: 'GitHub・GitLab に接続していないため、課題を移せません',
 	},
 	docOps: {
-		mdRequired: '文書（.md）を指定してください',
 		folderRequired: '移動先のディレクトリを指定してください',
 		badFolder: (folder: string) => `使えないディレクトリ名です: ${folder}`,
 		copyNamesUsed: 'コピーに付ける名前がすべて使われています',

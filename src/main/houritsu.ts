@@ -5,6 +5,7 @@ import { t } from '../shared/i18n'
 import { safeJoin, walkMd } from './git'
 import { fromHouritsu, isHouritsu, type HouritsuConversion } from '../shared/houritsu'
 import { signOpts } from './signing'
+import { writeAtomic } from './atomic'
 
 const HEAD_BYTES = 16 * 1024
 
@@ -60,7 +61,7 @@ export async function convertHouritsu(dir: string, paths: string[]): Promise<Hou
 				continue
 			}
 			const r = fromHouritsu(text)
-			await fsp.writeFile(full, r.text, 'utf8')
+			await writeAtomic(full, r.text)
 			done.push(path)
 			if (r.warnings.length) warnings.push({ path, messages: r.warnings })
 			await yieldToLoop()
@@ -72,7 +73,7 @@ export async function convertHouritsu(dir: string, paths: string[]): Promise<Hou
 	} catch (e) {
 		for (const path of done) {
 			const { blob } = await git.readBlob({ fs, dir, oid: head, filepath: path })
-			await fsp.writeFile(safeJoin(dir, path), blob)
+			await writeAtomic(safeJoin(dir, path), blob)
 			await git.resetIndex({ fs, dir, filepath: path }).catch(() => {})
 		}
 		throw e

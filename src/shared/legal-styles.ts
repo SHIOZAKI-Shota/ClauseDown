@@ -37,6 +37,8 @@ export interface CompareWords {
 	added: string
 	deletedText: string
 	addedText: string
+	figure(alt: string): string
+	figureInPdf: string
 }
 
 export interface ArticleHead {
@@ -77,6 +79,8 @@ const JA_WORDS: CompareWords = {
 	added: '（新設）',
 	deletedText: '削除文字',
 	addedText: '追加文字',
+	figure: (alt) => (alt ? `［図：${alt}］` : '［図］'),
+	figureInPdf: '［図］（図は PDF 版をご覧ください）',
 }
 const EN_WORDS: CompareWords = {
 	revised: 'Revised',
@@ -86,6 +90,8 @@ const EN_WORDS: CompareWords = {
 	added: '(New)',
 	deletedText: 'Deleted text',
 	addedText: 'Added text',
+	figure: (alt) => (alt ? `[Figure: ${alt}]` : '[Figure]'),
+	figureInPdf: '[Figure] (see the PDF version)',
 }
 const DE_WORDS: CompareWords = {
 	revised: 'Neue Fassung',
@@ -95,6 +101,8 @@ const DE_WORDS: CompareWords = {
 	added: '(neu)',
 	deletedText: 'Gestrichener Text',
 	addedText: 'Eingefügter Text',
+	figure: (alt) => (alt ? `[Abbildung: ${alt}]` : '[Abbildung]'),
+	figureInPdf: '[Abbildung] (siehe PDF-Fassung)',
 }
 const FR_WORDS: CompareWords = {
 	revised: 'Nouvelle rédaction',
@@ -104,6 +112,8 @@ const FR_WORDS: CompareWords = {
 	added: '(Nouveau)',
 	deletedText: 'Texte supprimé',
 	addedText: 'Texte ajouté',
+	figure: (alt) => (alt ? `[Figure : ${alt}]` : '[Figure]'),
+	figureInPdf: '[Figure] (voir la version PDF)',
 }
 
 export const compareWords = (lang: DocLang | undefined): CompareWords =>
