@@ -1,26 +1,22 @@
 <script setup lang="ts">
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
+import { useZoom } from '~/composables/useZoom'
+import { PREVIEW_ZOOM_RANGE } from '@shared/prefs'
 
 const app = useApp()
 const t = useT()
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-function setPreviewZoom(v: number | number[] | null | undefined) {
-	const n = Number(Array.isArray(v) ? v[0] : v)
-	if (!Number.isFinite(n)) return
-	const next = clamp(Math.round(n), 50, 200)
-	const steps = app.prefs.zoomLinked ? Math.round((next - app.prefs.previewZoom) / 10) : 0
-	app.setPrefsLive({ previewZoom: next, editorFontSize: clamp(app.prefs.editorFontSize + steps, 10, 28) })
-}
+const { setPreviewZoom } = useZoom()
+const Z = PREVIEW_ZOOM_RANGE
 </script>
 
 <template>
 	<div class="zoom" data-guide="zoom">
 		<USlider
 			:model-value="app.prefs.previewZoom"
-			:min="50"
-			:max="200"
-			:step="10"
+			:min="Z.min"
+			:max="Z.max"
+			:step="Z.step"
 			size="xs"
 			class="zoom-slider"
 			:aria-label="t.editor.panes.zoom"
@@ -28,8 +24,8 @@ function setPreviewZoom(v: number | number[] | null | undefined) {
 		/>
 		<UInputNumber
 			:model-value="app.prefs.previewZoom"
-			:min="50"
-			:max="200"
+			:min="Z.min"
+			:max="Z.max"
 			:step="1"
 			size="xs"
 			class="zoom-input"

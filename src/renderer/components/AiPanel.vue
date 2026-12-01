@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
 import type { AiEvent, AiStatus } from '@shared/api'
 import { aiPresets } from '@shared/ai-presets'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import type { Pane } from '~/composables/usePane'
+import { noteMarkdown } from '~/utils/markdown'
 
 const props = defineProps<{
 	pane?: Pane
@@ -22,7 +22,7 @@ const emit = defineEmits<{
 const app = useApp()
 const t = useT()
 const presets = computed(() => aiPresets(app.locale))
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable('image')
+const md = noteMarkdown()
 
 interface Turn {
 	role: 'user' | 'ai'

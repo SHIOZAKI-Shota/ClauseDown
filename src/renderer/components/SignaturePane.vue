@@ -3,7 +3,7 @@ import { describeRequirement, localizeMessage, type BlockResult, type Requiremen
 import { locale } from '@shared/i18n'
 import { overallStatus, type MdVerifyReport } from '@shared/mdsig'
 import { FINDING_ORDER, type Finding, type FindingKind } from '@shared/mdsig-layout'
-import { SIG_ICON } from '~/composables/useSignatureVerify'
+import { MD_SIG_ICON } from '~/utils/sig-icons'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
@@ -73,7 +73,7 @@ const findings = computed(() => {
 		<div class="cd-pane-bar">
 			<span class="cd-pane-title">{{ p.title }}</span>
 			<span class="overall" :class="overall">
-				<UIcon :name="busy ? 'i-lucide-loader-circle' : SIG_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
+				<UIcon :name="busy ? 'i-lucide-loader-circle' : MD_SIG_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
 					busy ? t.mdsig.status.checking : p.overall[overall]
 				}}
 			</span>

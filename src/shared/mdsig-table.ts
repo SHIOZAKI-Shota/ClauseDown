@@ -1,8 +1,6 @@
 import { renderSignatureTableHtml, signatureTable, type VerifyResult } from '@mdsig/core'
 import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-const unesc = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e]!)
+import { escHtml, unescHtml } from './escape'
 
 export function keySourceJa(source: string): string {
 	if (source === 'embedded pubkey') return '署名ブロックの公開鍵'
@@ -17,7 +15,7 @@ export function keySourceJa(source: string): string {
 }
 
 export function signatureTableHtml(result: VerifyResult | null | undefined, lang: 'ja' | 'en', empty: string): string {
-	if (!result || result.error || !result.signatures.length) return `<p class="mdsig-empty">${esc(empty)}</p>`
+	if (!result || result.error || !result.signatures.length) return `<p class="mdsig-empty">${escHtml(empty)}</p>`
 	const rows = signatureTable(result)
 	return renderSignatureTableHtml(lang === 'ja' ? rows.map((r) => ({ ...r, keySource: r.keySource && keySourceJa(r.keySource) })) : rows, lang)
 }
@@ -29,10 +27,11 @@ export const fillSignatureTable = (html: string, inner: string | undefined): str
 
 export function signatureTableCells(inner: string): string[][] {
 	const rows: string[][] = []
-	for (const tr of inner.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) rows.push([...tr[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => unesc(c[1])))
+	for (const tr of inner.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g))
+		rows.push([...tr[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => unescHtml(c[1])))
 	if (!rows.length) {
 		const p = /<p[^>]*>([\s\S]*?)<\/p>/.exec(inner)
-		if (p) rows.push([unesc(p[1])])
+		if (p) rows.push([unescHtml(p[1])])
 	}
 	return rows
 }

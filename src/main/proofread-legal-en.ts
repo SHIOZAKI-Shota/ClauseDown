@@ -1,8 +1,8 @@
 import { t } from '../shared/i18n'
+import { insideSkipped, type RuleContext, type RuleNode } from './proofread-rule-types'
 
 // 英文契約の言い回しを確かめる校正の規則（textlint の規則の形）。
 // 意味があいまいになりやすい書き方と、短く言い換えられる決まり文句を指摘する。和文には当たらない。
-const SKIP = new Set(['Link', 'Image', 'BlockQuote', 'Emphasis'])
 
 interface Phrase {
 	re: RegExp
@@ -27,28 +27,14 @@ const PHRASES: Phrase[] = [
 
 const INCLUDING = [/\bincluding,? but not limited to,?/gi, /\bincluding,? without limitation,?/gi]
 
-interface Node {
-	type: string
-	parent?: Node
-}
-
-interface Context {
-	Syntax: { Str: string; DocumentExit: string }
-	RuleError: new (message: string, options: { padding: unknown; fix?: unknown }) => unknown
-	report: (node: Node, error: unknown) => void
-	getSource: (node: Node) => string
-	locator: { range: (range: [number, number]) => unknown }
-	fixer: { replaceTextRange: (range: [number, number], text: string) => unknown }
-}
-
 const sameCase = (found: string, text: string) => (/^[A-Z]/.test(found) ? text[0].toUpperCase() + text.slice(1) : text)
 
-function reporter(context: Context) {
+function reporter(context: RuleContext) {
 	const { Syntax, RuleError, report, getSource, locator, fixer } = context
-	const including: { node: Node; range: [number, number]; kind: number; text: string }[] = []
+	const including: { node: RuleNode; range: [number, number]; kind: number; text: string }[] = []
 	return {
-		[Syntax.Str](node: Node) {
-			for (let p = node.parent; p; p = p.parent) if (SKIP.has(p.type)) return
+		[Syntax.Str](node: RuleNode) {
+			if (insideSkipped(node)) return
 			const src = getSource(node)
 			if (!/[A-Za-z]/.test(src)) return
 			for (const ph of PHRASES) {

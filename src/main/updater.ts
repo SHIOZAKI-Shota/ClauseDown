@@ -7,6 +7,7 @@ import { app, shell } from 'electron'
 import electronUpdater, { type UpdateInfo } from 'electron-updater'
 import type { UpdateState } from '../shared/api'
 import { appBundleOf, BREW_UPGRADE, brewFailure, brewUpgradeScript, isBrewInstall } from './brew'
+import { unescHtml } from '../shared/escape'
 
 const { autoUpdater } = electronUpdater
 
@@ -37,11 +38,7 @@ function notesOf(info: UpdateInfo): string {
 		.replace(/<\/(p|li|h\d)>/gi, '\n')
 		.replace(/<li>/gi, '・')
 		.replace(/<[^>]+>/g, '')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"')
-		.replace(/&#39;/g, "'")
-		.replace(/&amp;/g, '&')
+		.replace(/&(amp|lt|gt|quot|#39);/g, (e) => unescHtml(e))
 		.replace(/\n{3,}/g, '\n\n')
 		.trim()
 }

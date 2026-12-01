@@ -7,6 +7,8 @@ import { mathError, renderMath, useMath } from './math'
 import { useLocalImages } from './images'
 import { t } from './i18n'
 import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
+import { escHtml } from './escape'
+import { MERMAID_FENCE_RE, RICH_SPLIT_RE } from './md-patterns'
 
 interface CellTokens {
 	open: number
@@ -49,8 +51,6 @@ export function useTableSpans(m: Md): Md {
 
 const md = useLocalImages(useMath(useTableSpans(new MarkdownIt({ html: false, linkify: false, breaks: true }))))
 const plainMd = new MarkdownIt({ html: false, linkify: false, breaks: true })
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 const FENCE_RE = /^(`{3,}|~{3,})\s*([\w-]*)[^\n]*\n([\s\S]*?)\n?\1\s*$/
 
@@ -101,12 +101,12 @@ export function renderBlock(raw: string, props?: CdProps): string {
 	const fence = parseFence(raw)
 	if (fence?.lang === 'mermaid') {
 		const { svg, error } = mermaidSvg(fence.body)
-		if (error) return `<div class="cd-figure cd-figure-error">${esc(t().checks.figureError(error))}<pre>${esc(fence.body)}</pre></div>`
+		if (error) return `<div class="cd-figure cd-figure-error">${escHtml(t().checks.figureError(error))}<pre>${escHtml(fence.body)}</pre></div>`
 		return `<figure${propsAttrs(props, 'cd-figure')}>${svg}</figure>`
 	}
 	if (fence?.lang === 'math') {
 		const error = mathError(fence.body, true)
-		if (error) return `<div class="cd-figure cd-figure-error">${esc(t().checks.mathError(error))}<pre>${esc(fence.body)}</pre></div>`
+		if (error) return `<div class="cd-figure cd-figure-error">${escHtml(t().checks.mathError(error))}<pre>${escHtml(fence.body)}</pre></div>`
 		return `<div${propsAttrs(props, 'cd-math-block')}>${renderMath(fence.body, true)}</div>`
 	}
 	return `<div${propsAttrs(props, 'cd-block')}>${withCols(inlinePropsHtml(md.render(raw)), props)}</div>`
@@ -114,7 +114,7 @@ export function renderBlock(raw: string, props?: CdProps): string {
 
 export function renderRich(raw: string, props?: CdProps): string {
 	const out: string[] = []
-	const re = /^(`{3,}|~{3,})\s*mermaid[^\n]*\n[\s\S]*?\n\1\s*$/gim
+	const re = MERMAID_FENCE_RE
 	let last = 0
 	for (const m of raw.matchAll(re)) {
 		out.push(inlinePropsHtml(md.render(raw.slice(last, m.index))))
@@ -162,7 +162,7 @@ export function blockLines(raw: string): string[] {
 
 export function appendixLines(raw: string): string[] {
 	const out: string[] = []
-	const re = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1\s*$|^(?:\|.*\|\s*\n?)+/gm
+	const re = RICH_SPLIT_RE
 	let last = 0
 	for (const m of raw.matchAll(re)) {
 		out.push(

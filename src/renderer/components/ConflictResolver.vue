@@ -7,6 +7,7 @@ import { parseLegal } from '@shared/legal-parser'
 import { renderDoc } from '@shared/legal-renderer'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
+import { escHtml } from '@shared/escape'
 
 const app = useApp()
 const t = useT()
@@ -167,15 +168,14 @@ watch(
 	{ flush: 'post' },
 )
 
-const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)
 function marked(lines: string[], base: string[]): string {
-	if (!lines.length) return `<span class="none">${esc(t.value.merge.conflict.deletedMark)}</span>`
+	if (!lines.length) return `<span class="none">${escHtml(t.value.merge.conflict.deletedMark)}</span>`
 	return diffChars(base.join('\n'), lines.join('\n'))
 		.filter((p) => !p.removed)
-		.map((p) => (p.added ? `<u>${esc(p.value)}</u>` : esc(p.value)))
+		.map((p) => (p.added ? `<u>${escHtml(p.value)}</u>` : escHtml(p.value)))
 		.join('')
 }
-const plain = (lines: string[]) => (lines.length ? esc(lines.join('\n')) : `<span class="none">${esc(t.value.merge.conflict.none)}</span>`)
+const plain = (lines: string[]) => (lines.length ? escHtml(lines.join('\n')) : `<span class="none">${escHtml(t.value.merge.conflict.none)}</span>`)
 </script>
 
 <template>

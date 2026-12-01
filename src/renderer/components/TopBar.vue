@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useApp, type View } from '~/stores/app'
+import { useApp } from '~/stores/app'
+import type { View } from '~/stores/nav'
 import { firstLine, fmtDate } from '~/utils/format'
 
 const app = useApp()

@@ -1,4 +1,5 @@
 import { fontNames } from './fonts'
+import { FENCE_OPEN_RE } from './md-patterns'
 
 export interface CdProps {
 	fontSize?: string
@@ -97,7 +98,7 @@ export function extractProps(source: string): ExtractedProps {
 	let fence = ''
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i]
-		const f = /^\s*(`{3,}|~{3,})/.exec(line)
+		const f = FENCE_OPEN_RE.exec(line)
 		if (fence) {
 			if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = ''
 			continue

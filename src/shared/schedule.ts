@@ -1,5 +1,5 @@
 import { t, type Messages } from './i18n'
-import { pad2 } from './date'
+import { DAY_MS, pad2 } from './date'
 import { liveRecord } from './i18n/live'
 
 export interface EventKind {
@@ -137,9 +137,9 @@ export function kindMap(kinds: EventKind[]): (id: string) => EventKind {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 export const isDate = (s: unknown): s is string => typeof s === 'string' && DATE_RE.test(s) && fromDayNum(dayNum(s)) === s
-export const dayNum = (s: string) => Math.round(Date.parse(`${s}T00:00:00Z`) / 86400000)
+export const dayNum = (s: string) => Math.round(Date.parse(`${s}T00:00:00Z`) / DAY_MS)
 export function fromDayNum(n: number): string {
-	const d = new Date(n * 86400000)
+	const d = new Date(n * DAY_MS)
 	return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
 }
 export const addDays = (s: string, n: number) => fromDayNum(dayNum(s) + n)

@@ -1,6 +1,6 @@
 import * as iso from 'isomorphic-git'
 import { recent } from './memo'
-import { repoKey } from './repo-lock'
+import { repoKey } from './paths'
 
 const MAX_CACHED = 4
 // isomorphic-git のキャッシュはパックファイルを丸ごと抱えるので、最近使ったリポジトリの分だけ残す

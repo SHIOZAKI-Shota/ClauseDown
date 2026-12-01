@@ -1,5 +1,6 @@
 import { addDays, type ScheduleItem } from './schedule'
 import { t } from './i18n'
+import { docStem } from './doc-path'
 
 const esc = (s: string) =>
 	s
@@ -49,7 +50,7 @@ const stamp = (d: Date) =>
 
 const trigger = (days: number) => (days === 0 ? 'PT9H' : `-PT${days * 24 - 9}H`)
 
-const docName = (p: string) => (p ? p.replace(/\.md$/i, '').split('/').pop()! : t().labels.ics.wholeRepo)
+const docName = (p: string) => (p ? docStem(p) : t().labels.ics.wholeRepo)
 
 export const exportable = (o: ScheduleItem) => o.source !== 'delivery' && !o.done
 

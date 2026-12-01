@@ -5,9 +5,10 @@ import { usePane } from '~/composables/usePane'
 import { useSchedule, type RepoOccurrence, type RepoPeriod } from '~/composables/useSchedule'
 import { useStoredRef } from '~/composables/useStoredRef'
 import { baseName, folderOf } from '~/utils/folders'
-import { daysUntil, fmtDate, untilLabel } from '~/utils/format'
+import { daysUntil, fmtDate, fmtRange, fmtSpan, untilLabel } from '~/utils/format'
 import { useT } from '~/composables/useT'
 import type { TimelineBand, TimelineItem, TimelineRow } from '~/components/TimelineChart.vue'
+import { docStem } from '@shared/doc-path'
 
 const props = defineProps<{ all?: boolean }>()
 const app = useApp()
@@ -26,7 +27,7 @@ const repoMap = computed(() => new Map(s.repos.value.map((r) => [r.dir, r])))
 const docMaps = computed(() => new Map(s.repos.value.map((r) => [r.dir, new Map(r.docs.map((d) => [d.path, d]))])))
 const docOf = (path: string, dir: string) => docMaps.value.get(s.repoOf(dir)?.dir ?? '')?.get(path)
 const repoName = (dir: string) => repoMap.value.get(dir)?.name ?? baseName(dir)
-const titleOf = (path: string, dir: string) => (!path ? t.value.schedule.wholeRepo : (docOf(path, dir)?.title ?? baseName(path).replace(/\.md$/i, '')))
+const titleOf = (path: string, dir: string) => (!path ? t.value.schedule.wholeRepo : (docOf(path, dir)?.title ?? docStem(path)))
 const exists = (path: string, dir: string) => !!path && !!docOf(path, dir)
 const whereOf = (o: RepoOccurrence) => (isAll.value ? `${repoName(o.dir)}${t.value.common.sep}${titleOf(o.docPath, o.dir)}` : titleOf(o.docPath, o.dir))
 const kindOf = (o: RepoOccurrence): EventKind => s.kindOf.value(o.kind, o.dir)
@@ -92,7 +93,7 @@ const timelineBands = computed<TimelineBand[]>(() => {
 		.map((p) => ({ ...p, row: isAll.value ? `${p.dir}|${p.docPath}` : p.docPath }))
 })
 const periodOf = (o: RepoOccurrence) => s.periods.value.find((p) => p.dir === o.dir && p.docPath === o.docPath && p.date === o.date)
-const spanLabel = (p: RepoPeriod) => t.value.schedule.span(fmtDate(p.date, 'ymd'), p.until ? fmtDate(p.until, 'ymd') : '')
+const spanLabel = (p: RepoPeriod) => fmtSpan(p.date, p.until)
 function onBand(b: TimelineBand) {
 	const dir = b.dir ?? app.repoDir ?? ''
 	const o = isAll.value ? null : s.items.value.find((x) => x.source === 'tag' && x.docPath === b.docPath && x.date === b.date)
@@ -353,7 +354,7 @@ const moreItems = computed(() => [
 				<dl class="facts">
 					<dt>{{ t.schedule.f.date }}</dt>
 					<dd>
-						{{ sel.end ? t.schedule.span(fmtDate(sel.date, 'ymd'), fmtDate(sel.end, 'ymd')) : fmtDate(sel.date, 'ymd') }}
+						{{ fmtRange(sel.date, sel.end) }}
 						<span class="cd-muted">{{ t.schedule.paren(untilLabel(daysUntil(sel.date, today))) }}</span>
 					</dd>
 					<template v-if="sel.source === 'tag' && periodOf(sel)">

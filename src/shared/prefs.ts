@@ -1,6 +1,7 @@
 import { DEFAULT_JOSHI_ALLOW } from './proofread-rules'
 import { fontNames } from './fonts'
 import type { LanguagePref } from './i18n'
+import type { DocPreset } from './doc-preset'
 
 export interface DocStyle {
 	font: string
@@ -8,7 +9,7 @@ export interface DocStyle {
 	lineHeight: number
 	margin: number
 	pageNumbers: boolean
-	newDocPreset: 'law' | 'contract'
+	newDocPreset: DocPreset
 }
 
 export const DEFAULT_STYLE: DocStyle = {
@@ -60,6 +61,9 @@ export interface RecentDoc {
 	title: string
 	at: number
 }
+
+export const EDITOR_FONT_RANGE = { min: 10, max: 28, step: 1 } as const
+export const PREVIEW_ZOOM_RANGE = { min: 50, max: 200, step: 10 } as const
 
 export const DEFAULT_PREFS: AppPrefs = {
 	uiScale: 100,

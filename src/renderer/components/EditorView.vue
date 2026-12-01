@@ -10,7 +10,6 @@ import { CONTRACT_PRESET, DEFAULT_CONFIG, readConfig, writeConfig, type DocConfi
 import { extOfMime } from '@shared/images'
 import { clauseInsertLine, type ClauseInsert } from '@shared/clauses'
 import { backRefs } from '@shared/doc-view'
-import { isEnabled } from '@shared/experiments'
 import { spellLang } from '@shared/legal-styles'
 import { docTemplates } from '@shared/doc-templates'
 import { titleEndLine } from '@shared/toc'
@@ -31,7 +30,12 @@ import type { SealInsert } from '~/components/SealModal.vue'
 import { usePdfSign } from '~/composables/usePdfSign'
 import { usePrintPreview } from '~/composables/usePrintPreview'
 import { useAutosave } from '~/composables/useAutosave'
-import { SIG_COLOR, SIG_ICON, useSignatureVerify } from '~/composables/useSignatureVerify'
+import { useSignatureVerify } from '~/composables/useSignatureVerify'
+import { MD_SIG_COLOR, MD_SIG_ICON } from '~/utils/sig-icons'
+import type { DocPreset } from '@shared/doc-preset'
+import { docStem } from '@shared/doc-path'
+import { useZoom } from '~/composables/useZoom'
+import { DEFAULT_MARK_MM } from '@shared/seal'
 
 const app = useApp()
 const t = useT()
@@ -273,7 +277,7 @@ async function insertSeal(s: SealInsert) {
 	if (!app.repoDir) return
 	const saved = await app.run(() => window.api.saveImage(app.repoDir!, path, s.png, 'png'))
 	if (!saved) return
-	const size = s.size && s.size !== (s.mark === 'sign' ? 12 : 15) ? `=${s.size}mm` : ''
+	const size = s.size && s.size !== DEFAULT_MARK_MM[s.mark ?? 'seal'] ? `=${s.size}mm` : ''
 	const mark = `![${s.label.replace(/[[\]]/g, '')}](${saved.src}){${s.mark ?? 'seal'}${size}}`
 	const sm = t.value.signing.sealModal
 	if (!inClosing() && (await ask({ title: sm.outsideClosing, description: sm.outsideClosingDesc, confirmLabel: sm.toClosing, cancelLabel: sm.here }))) {
@@ -412,8 +416,8 @@ function toggleSignatures() {
 watch(issuesOpen, (v) => {
 	if (v) sigOpen.value = false
 })
-const clauseLibraryOn = computed(() => isEnabled(app.settings, 'clauseLibrary'))
-const houritsuExportOn = computed(() => isEnabled(app.settings, 'houritsuExport'))
+const clauseLibraryOn = computed(() => app.experiment('clauseLibrary'))
+const houritsuExportOn = computed(() => app.experiment('houritsuExport'))
 const showClauses = ref(false)
 const clauseLibrary = computed(() => (clauseLibraryOn.value ? (app.settings?.repos.find((r) => r.dir === app.settings?.clauseLibrary) ?? null) : null))
 function openClauses() {
@@ -505,7 +509,7 @@ function changeConfig(c: DocConfig) {
 	editor.value?.flush()
 	text.value = writeConfig(text.value, c)
 }
-function preset(kind: 'law' | 'contract') {
+function preset(kind: DocPreset) {
 	const doc = { ...readConfig(text.value).config.doc }
 	if (kind === 'law') return changeConfig({ ...structuredClone(DEFAULT_CONFIG), doc })
 	changeConfig({ doc, ...structuredClone(CONTRACT_PRESET) })
@@ -559,28 +563,7 @@ function onPreviewClick(e: MouseEvent) {
 	const el = (e.target as HTMLElement).closest<HTMLElement>('[data-line]')
 	if (el) editor.value?.goToLine(Number(el.dataset.line))
 }
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-const EDITOR_STEP = 1
-const PREVIEW_STEP = 10
-function zoomBy(editorSteps: number, previewSteps: number) {
-	const p = app.prefs
-	app.setPrefsLive({
-		editorFontSize: clamp(p.editorFontSize + editorSteps * EDITOR_STEP, 10, 28),
-		previewZoom: clamp(p.previewZoom + previewSteps * PREVIEW_STEP, 50, 200),
-	})
-}
-function zoomEditor(e: WheelEvent) {
-	if (!(e.ctrlKey || e.metaKey) || !e.deltaY) return
-	e.preventDefault()
-	const d = e.deltaY < 0 ? 1 : -1
-	zoomBy(d, app.prefs.zoomLinked ? d : 0)
-}
-function zoomPreview(e: WheelEvent) {
-	if (!(e.ctrlKey || e.metaKey) || !e.deltaY) return
-	e.preventDefault()
-	const d = e.deltaY < 0 ? 1 : -1
-	zoomBy(app.prefs.zoomLinked ? d : 0, d)
-}
+const { zoomEditor, zoomPreview } = useZoom()
 
 async function saveVersion(input: SaveRequest) {
 	await writeNow()
@@ -1022,11 +1005,11 @@ const viewModes = computed(() => [
 						</div>
 						<UTooltip v-if="cdsign" :text="t.mdsig.status.button">
 							<UButton
-								:icon="SIG_ICON[sigState]"
+								:icon="MD_SIG_ICON[sigState]"
 								:label="String(sigCount)"
 								size="xs"
 								variant="soft"
-								:color="SIG_COLOR[sigState]"
+								:color="MD_SIG_COLOR[sigState]"
 								class="count sig"
 								:class="{ on: sigOpen, spin: sigState === 'busy' }"
 								:disabled="mode === 'preview'"
@@ -1089,7 +1072,7 @@ const viewModes = computed(() => [
 			:on-main="!app.onDraft"
 			:has-history="app.branches.length > 0"
 			:new-doc="newDoc"
-			:doc-title="doc.title || path.replace(/\.md$/i, '').split('/').pop()!"
+			:doc-title="doc.title || docStem(path)"
 			@close="showSave = false"
 			@save="saveVersion"
 		/>

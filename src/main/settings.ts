@@ -8,7 +8,7 @@ import { cleanGitLabHosts, GITHUB_BASE, type ForgeKind, type ForgeLoginMethod } 
 import { cleanAiConfig } from '../shared/ai-providers'
 import { isEnabled } from '../shared/experiments'
 import { cleanStyle, DEFAULT_PREFS } from '../shared/prefs'
-import { cleanSigning } from '../shared/signing'
+import { cleanSigning, DEFAULT_SIGNING, type SigningSettings } from '../shared/signing'
 import { writeAtomic } from './atomic'
 
 const settingsPath = () => join(app.getPath('userData'), 'settings.json')
@@ -66,13 +66,30 @@ export async function saveSettings(s: AppSettings): Promise<void> {
 	cached = next
 }
 
-let settingsQueue: Promise<unknown> = Promise.resolve()
+function serialQueue() {
+	let tail: Promise<unknown> = Promise.resolve()
+	return <T>(job: () => Promise<T>): Promise<T> => {
+		const next = tail.then(job)
+		tail = next.catch(() => {})
+		return next
+	}
+}
 
-export function updateSettings(fn: (s: AppSettings) => AppSettings | Promise<AppSettings>): Promise<void> {
-	const next = settingsQueue.then(async () => saveSettings(await fn(await loadSettings())))
-	settingsQueue = next.catch(() => {})
+const settingsQueue = serialQueue()
+
+export const updateSettings = (fn: (s: AppSettings) => AppSettings | Promise<AppSettings>): Promise<void> =>
+	settingsQueue(async () => saveSettings(await fn(await loadSettings())))
+
+export async function updateSigning(fn: (s: SigningSettings) => SigningSettings): Promise<SigningSettings> {
+	let next = DEFAULT_SIGNING
+	await updateSettings((s) => {
+		next = cleanSigning(fn(s.signing ?? structuredClone(DEFAULT_SIGNING)))
+		return { ...s, signing: next }
+	})
 	return next
 }
+
+export const MAIN_OWNED_KEYS = ['mcp', 'ai', 'signing', 'policyPins'] as const satisfies readonly (keyof AppSettings)[]
 
 export function forgetCachedSettings() {
 	cached = null
@@ -140,16 +157,13 @@ async function saveStore(s: Store): Promise<void> {
 	await writeAtomic(tokenPath(), safeStorage.encryptString(JSON.stringify(s)))
 }
 
-let storeQueue: Promise<unknown> = Promise.resolve()
-function updateStore(fn: (s: Store) => void): Promise<void> {
-	const next = storeQueue.then(async () => {
+const storeQueue = serialQueue()
+const updateStore = (fn: (s: Store) => void): Promise<void> =>
+	storeQueue(async () => {
 		const s = await loadStore()
 		fn(s)
 		await saveStore(s)
 	})
-	storeQueue = next.catch(() => {})
-	return next
-}
 
 export async function saveCredential(base: string, c: Credential | null): Promise<void> {
 	await updateStore((s) => {
@@ -207,23 +221,14 @@ export function credentialFromResponse(
 	}
 }
 
-export type SecretName =
-	| 'ai-key'
-	| 'mcp-token'
-	| `ai-key-${string}`
-	| 'sign-ssh-key'
-	| 'sign-ssh-chip'
-	| 'sign-pdf-p12'
-	| 'sign-pdf-pass'
-	| 'sign-pdf-key'
-	| `sign-pdf-${'p12' | 'pass' | 'key'}-${string}`
-	| 'sign-tsa-pass'
+const SECRETS = ['ai-key', 'mcp-token', 'sign-ssh-key', 'sign-ssh-chip', 'sign-pdf-p12', 'sign-pdf-pass', 'sign-pdf-key', 'sign-tsa-pass'] as const
+const SCOPED_SECRETS = { 'ai-key': '[a-z0-9-]{1,80}', 'sign-pdf-p12': '[a-z0-9]{12}', 'sign-pdf-pass': '[a-z0-9]{12}', 'sign-pdf-key': '[a-z0-9]{12}' } as const
+const SECRET_RE = new RegExp(`^(${[...SECRETS, ...Object.entries(SCOPED_SECRETS).map(([k, v]) => `${k}-${v}`)].join('|')})$`)
+
+export type SecretName = (typeof SECRETS)[number] | `${keyof typeof SCOPED_SECRETS}-${string}`
 
 const secretPath = (name: SecretName) => {
-	if (
-		!/^(ai-key|mcp-token|ai-key-[a-z0-9-]{1,80}|sign-(ssh-key|ssh-chip|pdf-p12|pdf-pass|pdf-key|tsa-pass)|sign-pdf-(p12|pass|key)-[a-z0-9]{12})$/.test(name)
-	)
-		throw new Error(t().errors.settings.badName)
+	if (!SECRET_RE.test(name)) throw new Error(t().errors.settings.badName)
 	return join(app.getPath('userData'), `${name}.bin`)
 }
 

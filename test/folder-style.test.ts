@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
 import isogit from 'isomorphic-git'
-import { cleanOverride, folderChain, inheritedStyle, resolveStyle } from '../src/shared/folder-style'
+import { cleanOverride, folderChain, inheritedStyle, resolveFolderStyle } from '../src/shared/folder-style'
 import { DEFAULT_STYLE } from '../src/shared/prefs'
 
 vi.mock('../src/main/settings', () => ({
@@ -29,10 +29,10 @@ describe('書式の重ね合わせ', () => {
 	})
 
 	it('この PC → リポジトリ → フォルダの順に、項目ごとに上書きする', () => {
-		const r = resolveStyle(app, layers, '株式会社A/規程/就業規則.md')
+		const r = resolveFolderStyle(app, layers, '株式会社A/規程/就業規則.md')
 		expect(r.style).toMatchObject({ font: 'リポジトリのフォント', fontSize: 12, lineHeight: 2, margin: DEFAULT_STYLE.margin })
 		expect(r.from).toMatchObject({ font: '', fontSize: '株式会社A', lineHeight: '株式会社A/規程', margin: 'app' })
-		expect(resolveStyle(app, layers, 'B商店/就業規則.md').style.fontSize).toBe(10)
+		expect(resolveFolderStyle(app, layers, 'B商店/就業規則.md').style.fontSize).toBe(10)
 	})
 
 	it('フォルダ自身の上書きを除いた「受け継ぐ書式」', () => {

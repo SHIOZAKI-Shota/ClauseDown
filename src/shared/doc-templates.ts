@@ -1,4 +1,4 @@
-import type { DocLang } from './legal-styles'
+import { isLatinLang, type DocLang } from './legal-styles'
 
 // 挿入ボタンが文書に入れる雛形。文書の中身なので、画面の言語ではなく文書の言語に従う
 export interface Template {
@@ -36,4 +36,4 @@ const EN: typeof JA = {
 		`::: cover\n{right}\nConfidential\n\n{center size=26pt}\n${title}\n\n::: {center}\n[Subtitle]\n\n[Date]\n\n[Organization]\n:::\n:::\n`,
 }
 
-export const docTemplates = (lang: DocLang | undefined) => (lang && lang !== 'ja' ? EN : JA)
+export const docTemplates = (lang: DocLang | undefined) => (isLatinLang(lang) ? EN : JA)

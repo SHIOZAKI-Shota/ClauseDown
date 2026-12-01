@@ -1,4 +1,4 @@
-import type { View } from '~/stores/app'
+import type { View } from '~/stores/nav'
 
 export interface GuideMessage {
 	type: 'clausedown-guide'

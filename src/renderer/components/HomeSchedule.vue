@@ -2,15 +2,15 @@
 import { addDays } from '@shared/schedule'
 import { useApp } from '~/stores/app'
 import { useSchedule } from '~/composables/useSchedule'
-import { baseName } from '~/utils/folders'
 import { fmtDate } from '~/utils/format'
+import { docStem } from '@shared/doc-path'
 
 const app = useApp()
 const t = useT()
 const s = useSchedule()
 const LIMIT = 8
 
-const titleOf = (path: string) => (!path ? t.value.home.wholeRepo : (app.docs.find((d) => d.path === path)?.title ?? baseName(path).replace(/\.md$/i, '')))
+const titleOf = (path: string) => (!path ? t.value.home.wholeRepo : (app.docs.find((d) => d.path === path)?.title ?? docStem(path)))
 const exists = (path: string) => !!path && app.docs.some((d) => d.path === path)
 
 const upcoming = computed(() => {

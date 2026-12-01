@@ -1,12 +1,12 @@
-import { GITHUB_BASE, knownBases, matchRemote, type ForgeKind } from '../shared/forge'
+import { GITHUB_BASE, type ForgeKind } from '../shared/forge'
 import { ForgeHttpError } from './forge-http'
 import { t } from '../shared/i18n'
 import type { ReviewAction, ReviewEvent } from '../shared/review'
 import type { Issue, IssuePatch } from '../shared/api'
-import { remoteUrl } from './git-base'
+import { remoteForge } from './git-base'
 import * as gh from './github'
 import * as gl from './gitlab'
-import { loadCredential, loadSettings } from './settings'
+import { loadCredential } from './settings'
 
 export interface ReleaseFile {
 	name: string
@@ -62,7 +62,7 @@ export async function forgeOf(dir: string): Promise<Forge | null> {
 		const [base, path] = process.env.CLAUSEDOWN_GITLAB_REPO.split('|')
 		return gitlabForge({ base, path })
 	}
-	const m = matchRemote(await remoteUrl(dir), knownBases(await loadSettings()))
+	const m = await remoteForge(dir)
 	if (!m) return null
 	return m.kind === 'github' ? githubForge(m.path) : gitlabForge({ base: m.base, path: m.path })
 }

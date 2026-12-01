@@ -3,10 +3,11 @@ import { computed } from 'vue'
 import { CONFIG_CHOICES, getConfigValue, presetOf, setConfigValue, type ConfigKey, type DocConfig } from '@shared/config'
 import { STYLE_NAMES, type StyleId } from '@shared/legal-styles'
 import { useT } from '~/composables/useT'
+import type { DocPreset } from '@shared/doc-preset'
 
 const t = useT()
 const props = defineProps<{ config: DocConfig; warnings: string[]; styleId?: StyleId }>()
-const emit = defineEmits<{ change: [DocConfig]; preset: ['law' | 'contract']; close: [] }>()
+const emit = defineEmits<{ change: [DocConfig]; preset: [DocPreset]; close: [] }>()
 
 type Group = 'chapter' | 'article' | 'paragraph' | 'item'
 const COLUMNS: { id: Group; keys: ConfigKey[] }[][] = [

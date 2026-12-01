@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
 import { useApp } from '~/stores/app'
+import { noteMarkdown } from '~/utils/markdown'
 
 const app = useApp()
 const t = useT()
-const md = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable('image')
+const md = noteMarkdown()
 const text = ref('')
 const html = computed(() => md.render(text.value))
 const draft = ref('')

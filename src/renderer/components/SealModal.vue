@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SegmentItem } from '~/components/SegmentSwitch.vue'
 import type { SealMeta } from '@shared/api'
-import { SEAL_COLOR, SIGN_INK, sealSvg, type SealStyle } from '@shared/seal'
+import { SEAL_COLOR, SIGN_INK, sealSvg, type SealStyle, DEFAULT_MARK_MM } from '@shared/seal'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import { imageToPng, pngUrl, svgToPng } from '~/utils/seal-image'
@@ -85,8 +85,8 @@ onBeforeUnmount(() => {
 })
 
 const keep = ref(true)
-const size = ref(15)
-watch(tab, (v) => (size.value = v === 'draw' ? 12 : 15))
+const size = ref<number>(DEFAULT_MARK_MM.seal)
+watch(tab, (v) => (size.value = DEFAULT_MARK_MM[v === 'draw' ? 'sign' : 'seal']))
 
 async function build(): Promise<{ png: Uint8Array; kind: SealMeta['kind']; label: string } | null> {
 	if (tab.value === 'seal') {

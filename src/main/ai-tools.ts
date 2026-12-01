@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { locale, t } from '../shared/i18n'
 import git from './igit'
 import * as g from './git'
-import { RECORDS_BRANCH, tryResolve } from './git-base'
+import { ORIGIN, RECORDS_BRANCH, tryResolve } from './git-base'
 import { loadSettings } from './settings'
 import { checkDoc, numberedText } from '../shared/doc-view'
 import { compareSources, type Part } from '../shared/article-diff'
@@ -44,7 +44,7 @@ const currentBranchLabel = (dir: string) => g.currentLabel(dir)
 async function resolveVersion(dir: string, version: string): Promise<string> {
 	const v = version.trim()
 	const main = await g.mainBranch(dir)
-	const remote = await git.listBranches({ fs, dir, remote: 'origin' }).catch(() => [] as string[])
+	const remote = await git.listBranches({ fs, dir, remote: ORIGIN }).catch(() => [] as string[])
 	const names = [...new Set([...(await git.listBranches({ fs, dir })), ...remote])].filter((n) => n !== 'HEAD' && n !== RECORDS_BRANCH)
 	// 道具の説明は「現行版」で指定させているので、画面の言語によらず受け付ける
 	const name = names.find((n) => n === v || g.branchLabel(n, main) === v || (n === main && v === '現行版'))

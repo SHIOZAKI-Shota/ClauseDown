@@ -1,6 +1,7 @@
 import { diffArrays, diffChars, diffWordsWithSpace } from 'diff'
 import { articleLines, chapterHeading, introLines, parseLegal, type LegalDoc } from './legal-parser'
 import { appendixLines } from './blocks'
+import { isLatinDoc } from './legal-styles'
 
 export interface Part {
 	text: string
@@ -198,7 +199,7 @@ export function compareDocs(oldDoc: LegalDoc, newDoc: LegalDoc): CompareRow[] {
 	const a = units(oldDoc)
 	const b = units(newDoc)
 	deadline = performance.now() + DIFF_BUDGET
-	byWord = !!newDoc.styleId && newDoc.styleId !== 'ja'
+	byWord = isLatinDoc(newDoc)
 	return alignUnits(a, b).map((p) => (p.old && p.new ? pairRow(p.old, p.new) : p.old ? removed(p.old) : added(p.new!)))
 }
 

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { COMMIT_SIG_ICON } from '~/utils/sig-icons'
 import type { CommitInfo, SigInfo } from '@shared/api'
 import { layoutGraph } from '~/utils/graph'
 import { firstLine, fmtDate, relTime } from '~/utils/format'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
+import { parseEffectiveTag } from '@shared/tag-path'
 
 const app = useApp()
 const t = useT()
@@ -17,14 +19,13 @@ const props = defineProps<{
 	sigs?: Record<string, SigInfo>
 }>()
 
-const SIG_ICON = { verified: 'i-lucide-shield-check', 'unknown-key': 'i-lucide-shield-question', bad: 'i-lucide-shield-alert', pgp: 'i-lucide-shield' } as const
 function sigOf(oid: string) {
 	const s = props.sigs?.[oid]
 	if (!s || s.state === 'none') return null
 	const h = t.value.signing.history
 	const who = s.signer ? (s.signer.source === 'own' ? h.own : (s.signer.login ?? s.signer.name ?? h.repo)) : ''
 	const title = s.state === 'verified' ? h.verified(who) : s.state === 'unknown-key' ? h.unknownKey : s.state === 'bad' ? h.bad : h.pgp
-	return { icon: SIG_ICON[s.state], cls: `sig ${s.state}`, title }
+	return { icon: COMMIT_SIG_ICON[s.state], cls: `sig ${s.state}`, title }
 }
 const emit = defineEmits<{ select: [string] }>()
 
@@ -96,7 +97,7 @@ function chipsOf(c: CommitInfo): Chip[] {
 		out.push({ label: names[0], cls: names[0] === main ? 'branch main' : 'branch', title: names.join('\n') })
 		if (names.length > 1) out.push({ label: `+${names.length - 1}`, cls: 'branch more', title: names.slice(1).join('\n') })
 	}
-	const dates = [...new Set(c.tags.filter((t) => t.startsWith('施行/')).map((t) => t.replace(/^施行\/.*\/([^/]+)$/, '$1')))]
+	const dates = [...new Set(c.tags.flatMap((t) => parseEffectiveTag(t)?.date ?? []))]
 	if (!dates.length && effective(c.message)) dates.push(effective(c.message)!)
 	if (dates.length) out.push({ label: g.effective(fmtDate(dates[0], 'ymd')), cls: 'tag', title: dates.map((d) => g.effective(fmtDate(d, 'ymd'))).join('\n') })
 	const deliveries = c.tags.filter((t) => t.startsWith('納品/')).length

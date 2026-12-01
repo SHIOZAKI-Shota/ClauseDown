@@ -2,11 +2,15 @@ import type { DocConfig } from './config'
 import { formatNumber, toRoman, type NumeralStyle } from './numerals'
 import { t } from './i18n'
 import { liveRecord } from './i18n/live'
+import { FENCED_BLOCK_RE, FRONTMATTER_RE, globalRe } from './md-patterns'
 
 export const STYLE_IDS = ['ja', 'contract', 'us-law', 'uk-law', 'eu', 'de', 'fr', 'decimal'] as const
 export type StyleId = (typeof STYLE_IDS)[number]
 export type StyleChoice = 'auto' | StyleId
 export type DocLang = 'ja' | 'en' | 'de' | 'fr'
+
+export const isLatinDoc = (doc: { styleId?: StyleId }) => !!doc.styleId && doc.styleId !== 'ja'
+export const isLatinLang = (lang: DocLang | undefined) => !!lang && lang !== 'ja'
 
 // 画面に出す書式の名前。読むたびに今の言語で返す
 export const STYLE_NAMES: Record<StyleId, string> = liveRecord(STYLE_IDS, (id) => t().styles.names[id])
@@ -119,7 +123,7 @@ const FR_WORDS: CompareWords = {
 export const compareWords = (lang: DocLang | undefined): CompareWords =>
 	lang === 'en' ? EN_WORDS : lang === 'de' ? DE_WORDS : lang === 'fr' ? FR_WORDS : JA_WORDS
 
-const branchSuffixJa = (path: number[] | undefined, style: NumeralStyle) => (path ?? []).map((b) => `の${formatNumber(b, style)}`).join('')
+export const branchSuffixJa = (path: number[] | undefined, style: NumeralStyle) => (path ?? []).map((b) => `の${formatNumber(b, style)}`).join('')
 
 function jaSubitemStyles(config: DocConfig): NumeralStyle[] {
 	const order: NumeralStyle[] = ['iroha', 'paren', 'roman']
@@ -482,9 +486,9 @@ export function spellLang(id: StyleId | undefined, lang: DocLang | undefined): S
 }
 
 const MASKS = [
-	/^﻿?---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/g,
+	globalRe(FRONTMATTER_RE),
 	/<!--[\s\S]*?-->/g,
-	/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*$/gm,
+	FENCED_BLOCK_RE,
 	/\[\[[^\]\n]*\]\]/g,
 	/\{[^{}\n]*\}/g,
 	/https?:\/\/\S+/g,
@@ -504,7 +508,7 @@ export function detectLang(source: string, minChars = MIN_DETECT_CHARS): DocLang
 	return latinChars / total >= LATIN_RATIO ? 'en' : 'ja'
 }
 
-export function resolveStyle(config: DocConfig, source: string): { id: StyleId; lang: DocLang } {
+export function resolveLegalStyle(config: DocConfig, source: string): { id: StyleId; lang: DocLang } {
 	const choice = config.doc?.style ?? 'auto'
 	const detected = detectLang(source)
 	const id: StyleId = choice === 'auto' ? (detected === 'en' ? 'contract' : 'ja') : choice

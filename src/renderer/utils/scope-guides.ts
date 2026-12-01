@@ -1,6 +1,7 @@
 import { RangeSetBuilder, StateField, type EditorState, type Extension, type Transaction } from '@codemirror/state'
 import { Decoration, EditorView, gutter, GutterMarker, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import type { LegalDoc } from '@shared/legal-parser'
+import { FENCE_OPEN_RE } from '@shared/md-patterns'
 
 export interface Span {
 	from: number
@@ -21,7 +22,6 @@ export interface Scopes {
 
 const OPEN_RE = /^\s*:{3,}\s*\S/
 const CLOSE_RE = /^\s*:{3,}\s*$/
-const FENCE_RE = /^\s*(`{3,}|~{3,})/
 
 function trimEnd(lines: string[], from: number, to: number): number {
 	let end = to
@@ -53,7 +53,7 @@ export function computeScopes(ld: LegalDoc | null, lines: string[]): Scopes {
 	const stack: Block[] = []
 	let fence = ''
 	lines.forEach((text, i) => {
-		const f = FENCE_RE.exec(text)
+		const f = FENCE_OPEN_RE.exec(text)
 		if (fence) {
 			if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = ''
 			blockDepth[i] = stack.length

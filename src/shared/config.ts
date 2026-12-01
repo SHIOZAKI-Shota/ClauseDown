@@ -1,5 +1,7 @@
 import YAML from 'yaml'
 import { t } from './i18n'
+import { CONFIG_BLOCK_RE, FRONTMATTER_RE } from './md-patterns'
+import type { DocPreset } from './doc-preset'
 
 export interface DocConfig {
 	doc: {
@@ -25,7 +27,7 @@ export const CONTRACT_PRESET: Omit<DocConfig, 'doc'> = {
 	subitem: { style: 'iroha' },
 }
 
-export function presetOf(config: DocConfig): 'law' | 'contract' | null {
+export function presetOf(config: DocConfig): DocPreset | null {
 	const same = (a: Omit<DocConfig, 'doc'>) =>
 		(['chapter', 'article', 'paragraph', 'item', 'subitem'] as const).every((k) => JSON.stringify(config[k]) === JSON.stringify(a[k]))
 	if (same(DEFAULT_CONFIG)) return 'law'
@@ -136,9 +138,6 @@ export const CONFIG_CHOICES = {
 
 export type ConfigKey = keyof typeof CONFIG_CHOICES
 
-const BLOCK_RE = /<!--\s*clausedown\b([\s\S]*?)-->/
-const FRONTMATTER_RE = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/
-
 const isBooleanKey = (section: string, key: string) => typeof (DEFAULT_CONFIG as any)[section]?.[key] === 'boolean'
 
 function normalizeValue(section: string, key: string, value: unknown): unknown {
@@ -154,7 +153,7 @@ export interface ConfigResult {
 export function readConfig(md: string): ConfigResult {
 	const warnings: string[] = []
 	const config = structuredClone(DEFAULT_CONFIG)
-	const m = BLOCK_RE.exec(md)
+	const m = CONFIG_BLOCK_RE.exec(md)
 	if (!m) return { config, warnings }
 	let raw: unknown
 	try {
@@ -239,9 +238,9 @@ export function writeConfig(md: string, config: DocConfig): string {
 	const eol = md.includes('\r\n') ? '\r\n' : '\n'
 	const body = serializeConfig(config)
 	const block = body ? `<!-- clausedown${eol}${body.replace(/\n/g, eol)}${eol}-->` : ''
-	if (BLOCK_RE.test(md)) {
-		if (!block) return md.replace(new RegExp(BLOCK_RE.source + '\\r?\\n?'), '')
-		return md.replace(BLOCK_RE, () => block)
+	if (CONFIG_BLOCK_RE.test(md)) {
+		if (!block) return md.replace(new RegExp(CONFIG_BLOCK_RE.source + '\\r?\\n?'), '')
+		return md.replace(CONFIG_BLOCK_RE, () => block)
 	}
 	if (!block) return md
 	const fmEnd = FRONTMATTER_RE.exec(md)?.[0].length ?? 0

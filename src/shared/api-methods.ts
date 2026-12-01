@@ -2,6 +2,14 @@ import type { Api } from './api'
 
 export type ApiEvent = Extract<keyof Api, `on${string}`>
 export type ApiMethod = Exclude<keyof Api, ApiEvent>
+export type ApiEventPayload<E extends ApiEvent> = Parameters<Parameters<Api[E]>[0]>[0]
+
+export const API_EVENTS = {
+	onDocChanged: 'docChanged',
+	onAiEvent: 'aiEvent',
+	onOpenSchedule: 'openSchedule',
+	onUpdateState: 'updateState',
+} as const satisfies Record<ApiEvent, string>
 
 export const API_METHODS = [
 	'getSettings',

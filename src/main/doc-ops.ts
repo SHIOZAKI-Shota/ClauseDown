@@ -5,6 +5,7 @@ import git from './igit'
 import { tryResolve } from './git-base'
 import { assertDocPath, changedPaths, commitPaths, safeJoin } from './git'
 import { writeAtomic } from './atomic'
+import { docStem, docTitleOf } from '../shared/doc-path'
 
 function cleanFolder(folder: unknown): string {
 	if (typeof folder !== 'string') throw new Error(t().errors.docOps.folderRequired)
@@ -15,7 +16,7 @@ function cleanFolder(folder: unknown): string {
 
 async function titleOf(dir: string, path: string): Promise<string> {
 	const text = await fsp.readFile(safeJoin(dir, path), 'utf8').catch(() => '')
-	return /^# (.+)$/m.exec(text)?.[1].trim() ?? posix.basename(path, '.md')
+	return docTitleOf(path, text)
 }
 
 async function inHead(dir: string, path: string): Promise<boolean> {
@@ -67,7 +68,7 @@ export async function moveDoc(dir: string, from: string, toFolder: string): Prom
 export async function copyDoc(dir: string, path: string): Promise<string> {
 	assertDocPath(path)
 	const text = await fsp.readFile(safeJoin(dir, path), 'utf8')
-	const to = copyName(dir, folderOf(path), posix.basename(path, '.md'))
+	const to = copyName(dir, folderOf(path), docStem(path))
 	const out = text.replace(/^# (.+)$/m, (_m, title: string) => `# ${t().notify.docs.copyTitle(title.trim())}`)
 	await writeAtomic(safeJoin(dir, to), out)
 	return to
@@ -77,7 +78,7 @@ export async function copyDocToRepo(dir: string, path: string, destDir: string):
 	assertDocPath(path)
 	if (!fs.existsSync(join(destDir, '.git'))) throw new Error(t().errors.docOps.destNotRepo)
 	const text = await fsp.readFile(safeJoin(dir, path), 'utf8')
-	const to = fs.existsSync(safeJoin(destDir, path)) ? copyName(destDir, folderOf(path), posix.basename(path, '.md')) : path
+	const to = fs.existsSync(safeJoin(destDir, path)) ? copyName(destDir, folderOf(path), docStem(path)) : path
 	const full = safeJoin(destDir, to)
 	await fsp.mkdir(dirname(full), { recursive: true })
 	await writeAtomic(full, text)

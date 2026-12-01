@@ -4,10 +4,10 @@ import type { SegmentItem } from '~/components/SegmentSwitch.vue'
 import type { CertInfo, DeepPartial, MynaStatus, SealMeta, SigningStatus } from '@shared/api'
 import { TSA_PRESETS, type CommitSignMode, type KeyStorage, type PdfCertEntry, type SigningSettings } from '@shared/signing'
 import { FORGE_LABEL } from '@shared/forge'
-import { isEnabled } from '@shared/experiments'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import { useStoredRef } from '~/composables/useStoredRef'
+import { DAY_MS } from '@shared/date'
 
 const app = useApp()
 const t = useT()
@@ -27,7 +27,7 @@ onMounted(refresh)
 
 const cfg = computed(() => status.value?.signing)
 type SignTab = 'versions' | 'pdf' | 'markdown' | 'seals'
-const cdsign = computed(() => isEnabled(app.settings, 'cdsign'))
+const cdsign = computed(() => app.experiment('cdsign'))
 const mdCfg = computed(() => cfg.value?.md)
 const mdAppKey = computed(() => !!cfg.value?.commit.key && cfg.value.commit.key.storage !== 'chip')
 const storedTab = useStoredRef<SignTab>('clausedown.signing.tab', 'versions')
@@ -180,13 +180,12 @@ async function saveEdit() {
 	editing.value = null
 }
 
-const DAY = 86_400_000
 function expiry(c: PdfCertEntry): { level: 'error' | 'warning'; text: string } | null {
 	if (!c.cert) return null
 	const left = new Date(c.cert.notAfter).getTime() - Date.now()
 	const date = c.cert.notAfter.slice(0, 10)
 	if (left < 0) return { level: 'error', text: s.value.pdf.expired(date) }
-	if (left < 30 * DAY) return { level: 'warning', text: s.value.pdf.expiring(date) }
+	if (left < 30 * DAY_MS) return { level: 'warning', text: s.value.pdf.expiring(date) }
 	return null
 }
 

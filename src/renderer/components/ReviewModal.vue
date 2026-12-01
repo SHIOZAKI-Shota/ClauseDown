@@ -9,6 +9,7 @@ import { FORGE_LABEL, reviewRefLabel } from '@shared/forge'
 import { useApp } from '~/stores/app'
 import { fmtDate } from '~/utils/format'
 import { useT } from '~/composables/useT'
+import { isMdPath } from '@shared/doc-path'
 
 const props = defineProps<{ branch: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -46,7 +47,7 @@ onMounted(async () => {
 	await app.refreshDocs()
 	if (!app.mainBranch) return
 	const p = await window.api.previewMerge(app.repoDir!, props.branch, app.mainBranch.name).catch(() => null)
-	files.value = (p?.files ?? []).filter((f) => f.toLowerCase().endsWith('.md'))
+	files.value = (p?.files ?? []).filter(isMdPath)
 	file.value = files.value[0] ?? ''
 })
 

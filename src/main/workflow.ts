@@ -1,7 +1,7 @@
 import { tagPath } from '../shared/tag-path'
 import { localYmd } from '../shared/date'
 import { promises as fsp } from 'node:fs'
-import { writeAtomic } from './atomic'
+import { readJsonOr, writeAtomic } from './atomic'
 import { safeFileName, uniquePath, errText } from './util'
 import { t } from '../shared/i18n'
 import { join } from 'node:path'
@@ -10,11 +10,11 @@ import git from './igit'
 import type { ConflictChoice, DeliverInput, DeliveryRecord, MergeInput, SyncState } from '../shared/api'
 import { DEFAULT_RULES, prOf, reviewStatus, type RepoRules, type ReviewAction, type ReviewEvent } from '../shared/review'
 import { parseLegal } from '../shared/legal-parser'
-import { author, identity } from './git-base'
+import { author, identity, repoPrivateFile } from './git-base'
 import * as g from './git'
 import { forgeOf } from './forge'
 import { newId, readRecords, RECORD, writeRecord } from './records'
-import { repoKey } from './repo-lock'
+import { repoKey } from './paths'
 import { afterMain, newOnMain, reviewBodyLines } from './issues'
 import { appKey, signingSettings, signOpts } from './signing'
 import { repoRoot } from './repo-id'
@@ -24,6 +24,7 @@ import { dsseSign, verifyReviewEvent } from './attest'
 import { reviewStatement } from '../shared/attestation'
 import { keyring } from './verify'
 import { fingerprintOf, blobOfPublicKey } from './ssh-sig'
+import { isMdPath } from '../shared/doc-path'
 
 export async function getRules(dir: string): Promise<RepoRules> {
 	return (await loadPolicy(dir)).rules
@@ -265,7 +266,7 @@ async function mergeIntoMain(dir: string, input: MergeInput, main: string): Prom
 	const s = await g.sync(dir)
 	if (s.state === 'error') return s
 	if (input.effectiveDate) {
-		const docs = preview.files.filter((p) => p.toLowerCase().endsWith('.md'))
+		const docs = preview.files.filter(isMdPath)
 		await g.tagEffective(dir, docs.length ? docs : ['all'], input.effectiveDate, mergedSha)
 	}
 	const state = await g.push(dir)
@@ -280,16 +281,12 @@ export interface Builders {
 	cmpDocx(oldSource: string, newSource: string, title: string): Promise<Uint8Array>
 }
 
-const folderFile = (dir: string) => join(dir, '.git', 'clausedown-delivery-folders.json')
+const folderFile = (dir: string) => repoPrivateFile(dir, 'deliveryFolders')
 
-async function deliveryFolders(dir: string): Promise<Record<string, string>> {
-	try {
-		const j: unknown = JSON.parse(await fsp.readFile(folderFile(dir), 'utf8'))
-		return j && typeof j === 'object' && !Array.isArray(j) ? Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === 'string')) : {}
-	} catch {
-		return {}
-	}
-}
+const deliveryFolders = (dir: string) =>
+	readJsonOr<Record<string, string>>(folderFile(dir), {}, (j) =>
+		j && typeof j === 'object' && !Array.isArray(j) ? Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === 'string')) : {},
+	)
 
 async function rememberFolder(dir: string, id: string, folder: string) {
 	const all = await deliveryFolders(dir)

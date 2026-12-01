@@ -1,4 +1,5 @@
 export type SealStyle = 'kanji' | 'latin'
+import { escHtml } from './escape'
 
 export interface SealInput {
 	text: string
@@ -10,10 +11,9 @@ export interface SealInput {
 export const SEAL_COLOR = '#d7261e'
 export const SIGN_INK = '#1f2937'
 export const SEAL_SIZE = 200
+export const DEFAULT_MARK_MM = { sign: 12, seal: 15 } as const
 const MINCHO = `'Hiragino Mincho ProN','Yu Mincho','YuMincho','MS Mincho','Noto Serif JP',serif`
 const SERIF = `'Times New Roman','Georgia',serif`
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 export class SealError extends Error {}
 
@@ -49,7 +49,7 @@ export function sealSvg(input: SealInput): string {
 	if (input.style === 'kanji') {
 		const glyphs = kanjiLayout(input.text)
 		const text = glyphs
-			.map((g) => `<text x="${g.x}" y="${g.y}" font-size="${g.size}" text-anchor="middle" dominant-baseline="central">${esc(g.ch)}</text>`)
+			.map((g) => `<text x="${g.x}" y="${g.y}" font-size="${g.size}" text-anchor="middle" dominant-baseline="central">${escHtml(g.ch)}</text>`)
 			.join('')
 		return `${open}<g fill="none" stroke="${color}"><circle cx="${c}" cy="${c}" r="92" stroke-width="8"/></g><g fill="${color}" font-family="${MINCHO}" font-weight="700">${text}</g></svg>`
 	}
@@ -72,10 +72,10 @@ export function sealSvg(input: SealInput): string {
 		`${open}<defs><path id="t" d="${top}"/><path id="b" d="${bottom}"/></defs>` +
 		`<g fill="none" stroke="${color}"><circle cx="${c}" cy="${c}" r="94" stroke-width="5"/><circle cx="${c}" cy="${c}" r="58" stroke-width="3"/></g>` +
 		`<g fill="${color}" font-family="${SERIF}" font-weight="700" letter-spacing="1">` +
-		`<text font-size="${fit(name)}" text-anchor="middle"><textPath href="#t" startOffset="50%" dominant-baseline="central">${esc(name.toUpperCase())}</textPath></text>` +
+		`<text font-size="${fit(name)}" text-anchor="middle"><textPath href="#t" startOffset="50%" dominant-baseline="central">${escHtml(name.toUpperCase())}</textPath></text>` +
 		(sub
-			? `<text font-size="${fit(sub)}" text-anchor="middle"><textPath href="#b" startOffset="50%" dominant-baseline="central">${esc(sub.toUpperCase())}</textPath></text>`
+			? `<text font-size="${fit(sub)}" text-anchor="middle"><textPath href="#b" startOffset="50%" dominant-baseline="central">${escHtml(sub.toUpperCase())}</textPath></text>`
 			: '') +
-		`<text x="${c}" y="${c}" font-size="${initials.length > 2 ? 34 : 44}" text-anchor="middle" dominant-baseline="central">${esc(initials)}</text></g></svg>`
+		`<text x="${c}" y="${c}" font-size="${initials.length > 2 ? 34 : 44}" text-anchor="middle" dominant-baseline="central">${escHtml(initials)}</text></g></svg>`
 	)
 }

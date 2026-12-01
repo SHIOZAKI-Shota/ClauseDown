@@ -2,6 +2,7 @@
 import type { Issue } from '@shared/api'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
+import { shortOid } from '~/utils/format'
 
 const props = defineProps<{ oid?: string; branch?: string; branchLabel?: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -46,7 +47,7 @@ async function save() {
 	<UModal
 		:open="true"
 		:title="oid ? t.issues.linkModal.titleVersion : t.issues.linkModal.titleBranch(branchLabel ?? '')"
-		:description="oid ? t.issues.linkModal.descVersion(oid.slice(0, 7)) : t.issues.linkModal.descBranch"
+		:description="oid ? t.issues.linkModal.descVersion(shortOid(oid)) : t.issues.linkModal.descBranch"
 		@update:open="(v) => !v && emit('close')"
 	>
 		<template #body>

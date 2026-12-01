@@ -9,6 +9,7 @@ import { useStoredRef } from '~/composables/useStoredRef'
 import { usePane } from '~/composables/usePane'
 import { useDocActions } from '~/composables/useDocActions'
 import { useT } from '~/composables/useT'
+import { matchesAll, queryWords } from '~/utils/search'
 
 type SortKey = 'name' | 'articles' | 'effective' | 'next' | 'updated'
 type SortDir = 'asc' | 'desc'
@@ -124,9 +125,9 @@ function sortDocs(list: DocFile[]): DocFile[] {
 	})
 }
 
-const words = computed(() => q.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
+const words = computed(() => queryWords(q.value))
 const searching = computed(() => words.value.length > 0)
-const matches = (hay: string) => words.value.every((w) => hay.toLowerCase().includes(w))
+const matches = (hay: string) => matchesAll(words.value, hay)
 
 const allNodes = computed(() => {
 	const out: FolderNode[] = []

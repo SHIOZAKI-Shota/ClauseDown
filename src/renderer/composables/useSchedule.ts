@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { addDays, byDate, kindMap, type DueEvent, type DueEventInput, type EventKind, type Occurrence, type Period, type RepoSchedule } from '@shared/schedule'
 import { t } from '@shared/i18n'
 import { useApp } from '~/stores/app'
-import { todayISO } from '@shared/date'
+import { todayISO, DAY_MS } from '@shared/date'
 import { toPlain } from '~/utils/ipc'
 
 const YEARS = 5
@@ -104,7 +104,7 @@ export function useSchedule(all?: Ref<boolean>) {
 	async function move(o: Occurrence & { dir?: string }, date: string) {
 		const e = eventOf(o.id, o.dir)
 		if (o.source !== 'event' || !e || e.repeat || date === e.date) return
-		const span = e.end ? Math.round((Date.parse(e.end) - Date.parse(e.date)) / 86400000) : 0
+		const span = e.end ? Math.round((Date.parse(e.end) - Date.parse(e.date)) / DAY_MS) : 0
 		const { done: _d, by: _b, at: _a, updatedAt: _u, deleted: _x, ...rest } = e
 		await save({ ...rest, date, ...(span ? { end: addDays(date, span) } : {}) }, dirOf(o))
 	}

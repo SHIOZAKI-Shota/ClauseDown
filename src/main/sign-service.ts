@@ -3,21 +3,12 @@ import { promises as fsp } from 'node:fs'
 import { basename } from 'node:path'
 import { HttpTimestampAuthority, type Signer } from '@libpdf/core'
 import { t } from '../shared/i18n'
-import {
-	CERT_ID_RE,
-	cleanSigning,
-	DEFAULT_SIGNING,
-	LEGACY_CERT_ID,
-	MAX_PDF_CERTS,
-	resolveCert,
-	TSA_PRESETS,
-	type PdfCertEntry,
-	type SigningSettings,
-} from '../shared/signing'
+import { CERT_ID_RE, LEGACY_CERT_ID, MAX_PDF_CERTS, resolveCert, TSA_PRESETS, type PdfCertEntry, type SigningSettings } from '../shared/signing'
 import type { DeepPartial, ReceivedPdf, ReceivedPdfInput, SigningStatus } from '../shared/api'
-import { loadSecret, saveSecret, updateSettings } from './settings'
+import { loadSecret, saveSecret, updateSigning } from './settings'
 import { certSummary, checkTsaUrl, createSelfSigned, keySigner, listSignatures, p12Signer, signPdf, TsaError, type Tsa } from './pdf-sign'
-import { findDelivery, pickFile, saveReceived } from './receive'
+import { findDelivery, saveReceived } from './receive'
+import { pickFile, saveAs } from './dialogs'
 import { shortId, errText } from './util'
 import { appKey, externalConfig, signingSettings } from './signing'
 import { chipAvailable } from './keychip'
@@ -31,15 +22,6 @@ function merge<T>(base: T, patch: DeepPartial<T> | undefined): T {
 		out[k] = v && typeof v === 'object' && !Array.isArray(v) && cur && typeof cur === 'object' ? merge(cur, v) : v
 	}
 	return out as T
-}
-
-async function saveSigning(fn: (s: SigningSettings) => SigningSettings): Promise<SigningSettings> {
-	let next = DEFAULT_SIGNING
-	await updateSettings((s) => {
-		next = cleanSigning(fn(s.signing ?? structuredClone(DEFAULT_SIGNING)))
-		return { ...s, signing: next }
-	})
-	return next
 }
 
 export async function signingStatus(dir?: string): Promise<SigningStatus> {
@@ -64,7 +46,7 @@ export async function setSigningPrefs(patch: DeepPartial<SigningSettings>): Prom
 		delete safe.pdf.repoCerts
 	}
 	if (safe.pdf?.tsa?.url) checkTsaUrl(safe.pdf.tsa.url)
-	return saveSigning((s) => merge(s, safe))
+	return updateSigning((s) => merge(s, safe))
 }
 
 export async function setTsaPassword(password: string): Promise<void> {
@@ -98,7 +80,7 @@ async function assertRoom(kind: PdfCertEntry['kind']): Promise<void> {
 }
 
 async function addCert(entry: PdfCertEntry): Promise<PdfCertEntry> {
-	await saveSigning((s) => ({ ...s, pdf: { ...s.pdf, certs: [...s.pdf.certs, entry], defaultCert: s.pdf.defaultCert ?? entry.id } }))
+	await updateSigning((s) => ({ ...s, pdf: { ...s.pdf, certs: [...s.pdf.certs, entry], defaultCert: s.pdf.defaultCert ?? entry.id } }))
 	return entry
 }
 
@@ -133,7 +115,7 @@ export async function addMynaCert(label?: string): Promise<PdfCertEntry> {
 
 export async function updatePdfCert(id: string, patch: Pick<PdfCertEntry, 'label' | 'reason' | 'location' | 'contactInfo'>): Promise<SigningSettings> {
 	const pick = (v: unknown) => (typeof v === 'string' ? v : undefined)
-	return saveSigning((s) => ({
+	return updateSigning((s) => ({
 		...s,
 		pdf: {
 			...s.pdf,
@@ -154,18 +136,18 @@ export async function updatePdfCert(id: string, patch: Pick<PdfCertEntry, 'label
 
 export async function removePdfCert(id: string): Promise<SigningSettings> {
 	await dropCertSecrets(id)
-	return saveSigning((s) => ({
+	return updateSigning((s) => ({
 		...s,
 		pdf: { ...s.pdf, certs: s.pdf.certs.filter((c) => c.id !== id), defaultCert: s.pdf.defaultCert === id ? undefined : s.pdf.defaultCert },
 	}))
 }
 
 export async function setDefaultPdfCert(id: string): Promise<SigningSettings> {
-	return saveSigning((s) => ({ ...s, pdf: { ...s.pdf, defaultCert: id } }))
+	return updateSigning((s) => ({ ...s, pdf: { ...s.pdf, defaultCert: id } }))
 }
 
 export async function setRepoPdfCert(dir: string, id: string | null): Promise<SigningSettings> {
-	return saveSigning((s) => {
+	return updateSigning((s) => {
 		const repoCerts = { ...s.pdf.repoCerts }
 		if (id) repoCerts[dir] = id
 		else delete repoCerts[dir]
@@ -195,10 +177,10 @@ export async function exportPdfCert(parent: BrowserWindow | null, id: string): P
 	const der = await certDer(certById(await signingSettings(), id))
 	if (!der) throw new Error(t().signing.errors.noCert)
 	const opts = { defaultPath: 'certificate.cer', filters: [{ name: t().signing.certFile, extensions: ['cer'] }] }
-	const r = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts)
-	if (r.canceled || !r.filePath) return null
-	await fsp.writeFile(r.filePath, der)
-	return r.filePath
+	const path = await saveAs(parent, opts)
+	if (!path) return null
+	await fsp.writeFile(path, der)
+	return path
 }
 
 async function tsaOf(s: SigningSettings): Promise<Tsa | undefined> {

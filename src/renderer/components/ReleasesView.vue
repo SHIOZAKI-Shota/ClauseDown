@@ -2,7 +2,6 @@
 import type { DeliveryRecord, EffectiveVersion, ReceivedPdf } from '@shared/api'
 import { addDays, effectivePeriods, inForceAt, KIND_COLORS, type DueEventInput, type Occurrence } from '@shared/schedule'
 import { FORGE_LABEL } from '@shared/forge'
-import { isEnabled } from '@shared/experiments'
 import type { ReceivedCdsign } from '@shared/mdsig'
 import { useApp } from '~/stores/app'
 import { usePane } from '~/composables/usePane'
@@ -10,7 +9,7 @@ import { useSchedule } from '~/composables/useSchedule'
 import { useVerticalResize } from '~/composables/useVerticalResize'
 import { vLiveStyle } from '~/utils/live-style'
 import { useStoredRef } from '~/composables/useStoredRef'
-import { daysUntil, firstLine, fmtDate, untilLabel } from '~/utils/format'
+import { daysUntil, firstLine, fmtDate, fmtRange, shortOid, untilLabel } from '~/utils/format'
 import { todayISO } from '@shared/date'
 import { useT } from '~/composables/useT'
 import type { TimelineBand, TimelineItem } from '~/components/TimelineChart.vue'
@@ -98,7 +97,7 @@ const received = ref<ReceivedPdf | null>(null)
 async function pickReceived() {
 	received.value = (await app.run(() => window.api.pickReceivedPdf())) ?? null
 }
-const cdsign = computed(() => isEnabled(app.settings, 'cdsign'))
+const cdsign = computed(() => app.experiment('cdsign'))
 const cdsignExport = ref(false)
 const cdsignFile = ref<ReceivedCdsign | null>(null)
 async function pickCdsignFile() {
@@ -141,8 +140,7 @@ const openUrl = (u: string) => window.api.openExternal(u)
 const forgeOf = (d: DeliveryRecord) => FORGE_LABEL[d.releaseForge ?? 'github']
 
 const itemsOf = (d: DeliveryRecord) => d.items.map((x) => (t.value.releases.item as Record<string, string>)[x] ?? x)
-const versionLabel = (oid: string, date?: string) =>
-	date ? t.value.releases.effectiveVersion(fmtDate(date, 'ymd')) : t.value.releases.version(oid.slice(0, 7))
+const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.effectiveVersion(fmtDate(date, 'ymd')) : t.value.releases.version(shortOid(oid)))
 </script>
 
 <template>
@@ -327,7 +325,7 @@ const versionLabel = (oid: string, date?: string) =>
 					<dl class="facts">
 						<dt>{{ t.schedule.f.date }}</dt>
 						<dd>
-							{{ selDue.end ? t.schedule.span(fmtDate(selDue.date, 'ymd'), fmtDate(selDue.end, 'ymd')) : fmtDate(selDue.date, 'ymd') }}
+							{{ fmtRange(selDue.date, selDue.end) }}
 							<span class="cd-muted">{{ t.schedule.paren(untilLabel(daysUntil(selDue.date, today))) }}</span>
 						</dd>
 						<template v-if="selDueEvent?.repeat">
@@ -449,7 +447,7 @@ const versionLabel = (oid: string, date?: string) =>
 					<dl class="facts">
 						<dt>{{ t.releases.givenVersion }}</dt>
 						<dd>
-							{{ versionLabel(selDelivery.oid, selDelivery.effectiveDate ? fmtDate(selDelivery.effectiveDate, 'ymd') : undefined) }}
+							{{ versionLabel(selDelivery.oid, selDelivery.effectiveDate) }}
 						</dd>
 						<dt>{{ t.releases.givenItems }}</dt>
 						<dd class="chips"><span v-for="x in itemsOf(selDelivery)" :key="x" class="cd-chip">{{ x }}</span></dd>
@@ -537,7 +535,7 @@ const versionLabel = (oid: string, date?: string) =>
 				:path="selDelivery.docPath"
 				:title="selDelivery.title"
 				:oid="selDelivery.oid"
-				:version-label="versionLabel(selDelivery.oid, selDelivery.effectiveDate ? fmtDate(selDelivery.effectiveDate, 'ymd') : undefined)"
+				:version-label="versionLabel(selDelivery.oid, selDelivery.effectiveDate)"
 				@close="cdsignExport = false"
 			/>
 			<CdsignReceiveModal v-if="cdsignFile && selDelivery" :file="cdsignFile" :delivery-id="selDelivery.id" @close="cdsignFile = null" @done="load" />

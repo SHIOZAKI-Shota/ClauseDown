@@ -1,5 +1,5 @@
 import { diffArrays } from 'diff'
-import { articleTitle, parseLegal, type LegalDoc } from './legal-parser'
+import { articleTitle, docStyle, parseLegal, type LegalDoc } from './legal-parser'
 import { t } from './i18n'
 
 export const splitLines = (s: string) => s.replace(/\r\n/g, '\n').split('\n')
@@ -26,7 +26,10 @@ export function whereIs(doc: LegalDoc, line: number): string {
 	let label = doc.preamble || doc.title ? where.preambleTitle : ''
 	for (const ch of doc.chapters) {
 		if (ch.line >= 0 && ch.line <= line) {
-			label = ch.kind === 'appendix' || ch.kind === 'closing' ? ch.title || '別表' : [ch.label, ch.title].filter(Boolean).join('　') || label
+			label =
+				ch.kind === 'appendix' || ch.kind === 'closing'
+					? ch.title || docStyle(doc).appendixName
+					: [ch.label, ch.title].filter(Boolean).join('　') || label
 		}
 		for (const a of ch.articles) {
 			if (a.line <= line) label = `${a.refLabel}${a.title ? `（${articleTitle(a, doc)}）` : ''}`

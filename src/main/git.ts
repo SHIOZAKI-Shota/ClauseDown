@@ -1,4 +1,4 @@
-import { tagPath } from '../shared/tag-path'
+import { EFFECTIVE_PREFIX, effectiveTag, parseEffectiveTag, tagPath } from '../shared/tag-path'
 import { recent, remember } from './memo'
 import fs, { promises as fsp } from 'node:fs'
 import { join, relative, resolve, sep, dirname, basename } from 'node:path'
@@ -20,15 +20,28 @@ import type {
 	SyncState,
 } from '../shared/api'
 import { isDate } from '../shared/schedule'
-import { author, explain, safeRemoteUrl, hasHead, hasRemote, onAuth, RECORDS_BRANCH, remoteUrl, tryResolve } from './git-base'
+import {
+	author,
+	explain,
+	normalizeRemoteUrl,
+	safeRemoteUrl,
+	hasHead,
+	hasRemote,
+	onAuth,
+	ORIGIN,
+	RECORDS_BRANCH,
+	remoteUrl,
+	repoPrivateFile,
+	tryResolve,
+} from './git-base'
 import { pushRecords } from './records'
 import { autoMerge } from '../shared/merge3'
-import { knownBases, matchRemote } from '../shared/forge'
-import { newDocText } from '../shared/doc-preset'
-import { loadSettings } from './settings'
-import { repoKey, withRepoLock } from './repo-lock'
+import { newDocText, type DocPreset } from '../shared/doc-preset'
+import { withRepoLock } from './repo-lock'
+import { repoKey } from './paths'
 import { writeAtomic } from './atomic'
 import { signOpts } from './signing'
+import { docTitleOf, isMdPath } from '../shared/doc-path'
 
 interface ObjMemo {
 	commits: Map<string, CommitObject>
@@ -71,7 +84,7 @@ export async function changedDocs(dir: string, a: string | null, b: string | nul
 		if (x?.oid === y?.oid) continue
 		const path = `${prefix}${name}`
 		const sub = (e?: TreeEntry) => (e?.type === 'tree' ? e.oid : null)
-		const doc = (e?: TreeEntry) => (e?.type === 'blob' && name.toLowerCase().endsWith('.md') ? e.oid : null)
+		const doc = (e?: TreeEntry) => (e?.type === 'blob' && isMdPath(name) ? e.oid : null)
 		if (sub(x) !== sub(y)) out.push(...(await changedDocs(dir, sub(x), sub(y), `${path}/`)))
 		if (doc(x) !== doc(y)) out.push(path)
 	}
@@ -158,7 +171,7 @@ export async function walkMd(root: string, dir = root, out: string[] = []): Prom
 		if (ent.name.startsWith('.') || ent.name === 'node_modules' || ent.isSymbolicLink()) continue
 		const full = join(dir, ent.name)
 		if (ent.isDirectory()) await walkMd(root, full, out)
-		else if (ent.name.toLowerCase().endsWith('.md')) out.push(toPosix(relative(root, full)))
+		else if (isMdPath(ent.name)) out.push(toPosix(relative(root, full)))
 	}
 	return out
 }
@@ -175,7 +188,7 @@ async function sameIgnoringEol(dir: string, head: string, filepath: string): Pro
 	return norm(stored) === norm(work)
 }
 
-const versioned = (path: string, head: number) => head === 1 || path.toLowerCase().endsWith('.md') || imageExt(path) !== null
+const versioned = (path: string, head: number) => head === 1 || isMdPath(path) || imageExt(path) !== null
 
 async function realStatus(dir: string) {
 	const [matrix, head] = await Promise.all([git.statusMatrix({ fs, dir }), tryResolve(dir, 'HEAD')])
@@ -195,7 +208,7 @@ export async function requireClean(dir: string, action: string) {
 	}
 }
 
-async function readHead(full: string, bytes = 4096): Promise<string> {
+export async function readHead(full: string, bytes = 4096): Promise<string> {
 	const fh = await fsp.open(full, 'r')
 	try {
 		const buf = Buffer.alloc(bytes)
@@ -214,7 +227,7 @@ async function docTitle(dir: string, path: string): Promise<string | null> {
 	if (!st) return null
 	const hit = titleMemo.get(full)
 	if (hit?.mtime === st.mtimeMs) return hit.title
-	const title = /^# (.+)$/m.exec(await readHead(full))?.[1].trim() ?? basename(path, '.md')
+	const title = docTitleOf(path, await readHead(full))
 	remember(titleMemo, full, { mtime: st.mtimeMs, title }, 5000)
 	return title
 }
@@ -241,7 +254,7 @@ export function writeDoc(dir: string, path: string, content: string): Promise<vo
 	})
 }
 
-export async function createDoc(dir: string, path: string, title: string, preset: 'law' | 'contract' = 'law'): Promise<void> {
+export async function createDoc(dir: string, path: string, title: string, preset: DocPreset = 'law'): Promise<void> {
 	const full = safeJoin(dir, path)
 	if (fs.existsSync(full)) throw new Error(t().errors.git.docExists)
 	await writeDoc(dir, path, newDocText(title, preset))
@@ -265,7 +278,7 @@ export async function mainBranch(dir: string): Promise<string> {
 	const locals = await git.listBranches({ fs, dir })
 	if (locals.includes('main')) return 'main'
 	if (locals.includes('master')) return 'master'
-	const remotes = (await hasRemote(dir)) ? await git.listBranches({ fs, dir, remote: 'origin' }) : []
+	const remotes = (await hasRemote(dir)) ? await git.listBranches({ fs, dir, remote: ORIGIN }) : []
 	if (remotes.includes('master') && !remotes.includes('main')) return 'master'
 	return 'main'
 }
@@ -355,7 +368,7 @@ export async function listBranches(dir: string): Promise<BranchInfo[]> {
 	const main = await mainBranch(dir)
 	const current = await git.currentBranch({ fs, dir })
 	const locals = (await git.listBranches({ fs, dir })).filter((b) => b !== RECORDS_BRANCH)
-	const remotes = (await hasRemote(dir)) ? (await git.listBranches({ fs, dir, remote: 'origin' })).filter((b) => b !== 'HEAD' && b !== RECORDS_BRANCH) : []
+	const remotes = (await hasRemote(dir)) ? (await git.listBranches({ fs, dir, remote: ORIGIN })).filter((b) => b !== 'HEAD' && b !== RECORDS_BRANCH) : []
 	const mainOid = (await tryResolve(dir, `refs/heads/${main}`)) ?? (await tryResolve(dir, `refs/remotes/origin/${main}`))
 	const names = [...new Set([...locals, ...remotes])]
 	const oids = await Promise.all(names.map((name) => branchOid(dir, name)))
@@ -434,7 +447,7 @@ export async function deleteBranch(dir: string, name: string): Promise<void> {
 			await git.branch({ fs, dir, ref: name, object: await branchOid(dir, name) })
 		}
 		try {
-			await git.push({ fs, http, dir, remote: 'origin', ref: name, delete: true, onAuth })
+			await git.push({ fs, http, dir, remote: ORIGIN, ref: name, delete: true, onAuth })
 		} catch (e) {
 			throw new Error(t().errors.git.remoteDeleteFailed(explain(e)))
 		}
@@ -549,7 +562,7 @@ export async function log(dir: string, path?: string, all = false): Promise<Comm
 			if (b !== RECORDS_BRANCH) tips.push({ name: b, ref: `refs/heads/${b}` })
 		}
 		if (await hasRemote(dir)) {
-			for (const b of await git.listBranches({ fs, dir, remote: 'origin' })) {
+			for (const b of await git.listBranches({ fs, dir, remote: ORIGIN })) {
 				if (b !== 'HEAD' && b !== RECORDS_BRANCH) tips.push({ name: b, ref: `refs/remotes/origin/${b}` })
 			}
 		}
@@ -739,11 +752,9 @@ export async function readAt(dir: string, oid: string, path: string): Promise<st
 	}
 }
 
-const EFFECTIVE_PREFIX = '施行/'
 const EFFECTIVE_NOTE = /\n+施行日: \S+\s*$/
 export const withEffectiveNote = (message: string, date: string) => `${message}\n\n施行日: ${date}`
 export const stripEffectiveNote = (message: string) => message.replace(EFFECTIVE_NOTE, '').trim()
-export const effectiveTag = (docPath: string, date: string) => `${EFFECTIVE_PREFIX}${tagPath(docPath)}/${date}`
 
 export async function tagEffective(dir: string, docPaths: string[], date: string, oid: string) {
 	const who = await author(dir)
@@ -774,17 +785,14 @@ export async function effectiveTags(dir: string): Promise<EffectiveTag[]> {
 	const refs = (await tagRefs(dir)).filter((r) => r.tag.startsWith(EFFECTIVE_PREFIX))
 	const all = await Promise.all(
 		refs.map(async ({ tag, oid: tagOid }): Promise<EffectiveTag | null> => {
-			const rest = tag.slice(EFFECTIVE_PREFIX.length)
-			const cut = rest.lastIndexOf('/')
-			const date = rest.slice(cut + 1)
-			if (cut < 1 || !isDate(date)) return null
+			const parsed = parseEffectiveTag(tag)
+			if (!parsed) return null
 			const oid = await peelTag(dir, tagOid)
 			const commit = await readCommitCached(dir, oid).catch(() => null)
 			if (!commit) return null
 			return {
 				tag,
-				path: rest.slice(0, cut),
-				date,
+				...parsed,
 				oid,
 				message: stripEffectiveNote(commit.message),
 				author: commit.author.name,
@@ -813,7 +821,7 @@ export async function removeEffective(dir: string, docPath: string, date: string
 	const tag = effectiveTag(docPath, date)
 	const pending = await pendingTags(dir)
 	if (await hasRemote(dir)) {
-		const ok = await git.push({ fs, http, dir, remote: 'origin', ref: `refs/tags/${tag}`, delete: true, onAuth }).then(
+		const ok = await git.push({ fs, http, dir, remote: ORIGIN, ref: `refs/tags/${tag}`, delete: true, onAuth }).then(
 			() => true,
 			() => false,
 		)
@@ -838,7 +846,7 @@ export async function saveVersion(dir: string, input: SaveVersionInput): Promise
 	return oid
 }
 
-const pendingFile = (dir: string) => join(dir, '.git', 'clausedown-pending-tags')
+const pendingFile = (dir: string) => repoPrivateFile(dir, 'pendingTags')
 
 export async function addPendingTag(dir: string, ref: string) {
 	await addLine(pendingFile(dir), ref)
@@ -860,13 +868,13 @@ async function addLine(file: string, line: string) {
 }
 const pendingTags = (dir: string) => readLines(pendingFile(dir))
 
-const untagFile = (dir: string) => join(dir, '.git', 'clausedown-pending-untags')
+const untagFile = (dir: string) => repoPrivateFile(dir, 'pendingUntags')
 const pendingUntags = (dir: string) => readLines(untagFile(dir))
 
 async function pushUntags(dir: string) {
 	const list = await pendingUntags(dir)
 	if (!list.length) return
-	for (const tag of list) await git.push({ fs, http, dir, remote: 'origin', ref: `refs/tags/${tag}`, delete: true, onAuth }).catch(() => {})
+	for (const tag of list) await git.push({ fs, http, dir, remote: ORIGIN, ref: `refs/tags/${tag}`, delete: true, onAuth }).catch(() => {})
 	await fsp.rm(untagFile(dir), { force: true })
 }
 
@@ -900,7 +908,7 @@ export async function sync(dir: string): Promise<SyncState> {
 		const branch = await branchName(dir)
 		const local = await tryResolve(dir, branch)
 
-		await git.fetch({ fs, http, dir, remote: 'origin', singleBranch: false, onAuth, tags: true, prune: true })
+		await git.fetch({ fs, http, dir, remote: ORIGIN, singleBranch: false, onAuth, tags: true, prune: true })
 		dropCache(dir)
 		const dirty = (await changedPaths(dir)).size > 0
 		await pruneEffectiveTags(dir).catch(() => {})
@@ -941,7 +949,7 @@ export async function sync(dir: string): Promise<SyncState> {
 }
 
 export async function pushRef(dir: string, ref: string, force = false) {
-	const res = await git.push({ fs, http, dir, remote: 'origin', ref, onAuth, force })
+	const res = await git.push({ fs, http, dir, remote: ORIGIN, ref, onAuth, force })
 	if (!res.ok) throw Object.assign(new Error('rejected'), { code: 'PushRejectedError' })
 }
 
@@ -981,11 +989,7 @@ export async function pushEverything(dir: string): Promise<void> {
 }
 
 export async function publishRepo(dir: string, rawUrl: string): Promise<string> {
-	let url = String(rawUrl ?? '')
-		.trim()
-		.replace(/\/+$/, '')
-	if (!safeRemoteUrl(url)) throw new Error(t().errors.git.httpsOnly)
-	if (matchRemote(url, knownBases(await loadSettings())) && !/\.git$/i.test(url)) url += '.git'
+	const url = await normalizeRemoteUrl(rawUrl)
 	if (await hasRemote(dir)) throw new Error(t().errors.git.hasRemote)
 	if (!(await hasHead(dir))) throw new Error(t().errors.git.noVersions)
 
@@ -1001,24 +1005,20 @@ export async function publishRepo(dir: string, rawUrl: string): Promise<string> 
 		}
 	}
 
-	await git.addRemote({ fs, dir, remote: 'origin', url })
+	await git.addRemote({ fs, dir, remote: ORIGIN, url })
 	try {
 		await pushEverything(dir)
 		await fsp.rm(pendingFile(dir), { force: true })
-		await git.fetch({ fs, http, dir, remote: 'origin', singleBranch: false, onAuth, tags: true })
+		await git.fetch({ fs, http, dir, remote: ORIGIN, singleBranch: false, onAuth, tags: true })
 	} catch (e) {
-		await git.deleteRemote({ fs, dir, remote: 'origin' }).catch(() => {})
+		await git.deleteRemote({ fs, dir, remote: ORIGIN }).catch(() => {})
 		throw new Error(explain(e))
 	}
 	return url
 }
 
 export async function changeRemote(dir: string, rawUrl: string): Promise<string> {
-	let url = String(rawUrl ?? '')
-		.trim()
-		.replace(/\/+$/, '')
-	if (!safeRemoteUrl(url)) throw new Error(t().errors.git.httpsOnly)
-	if (matchRemote(url, knownBases(await loadSettings())) && !/\.git$/i.test(url)) url += '.git'
+	const url = await normalizeRemoteUrl(rawUrl)
 	const before = await remoteUrl(dir)
 	if (!before) return publishRepo(dir, url)
 	if (before === url) return url
@@ -1044,7 +1044,7 @@ export async function changeRemote(dir: string, rawUrl: string): Promise<string>
 	await git.setConfig({ fs, dir, path: 'remote.origin.url', value: url })
 	try {
 		if (!refs.length) await pushEverything(dir)
-		await git.fetch({ fs, http, dir, remote: 'origin', singleBranch: false, onAuth, tags: true })
+		await git.fetch({ fs, http, dir, remote: ORIGIN, singleBranch: false, onAuth, tags: true })
 	} catch (e) {
 		await git.setConfig({ fs, dir, path: 'remote.origin.url', value: before })
 		throw new Error(explain(e))
@@ -1054,10 +1054,10 @@ export async function changeRemote(dir: string, rawUrl: string): Promise<string>
 
 export async function disconnectRemote(dir: string): Promise<void> {
 	if (!(await hasRemote(dir))) return
-	for (const b of await git.listBranches({ fs, dir, remote: 'origin' })) {
+	for (const b of await git.listBranches({ fs, dir, remote: ORIGIN })) {
 		await git.deleteRef({ fs, dir, ref: `refs/remotes/origin/${b}` }).catch(() => {})
 	}
-	await git.deleteRemote({ fs, dir, remote: 'origin' })
+	await git.deleteRemote({ fs, dir, remote: ORIGIN })
 	await fsp.rm(pendingFile(dir), { force: true })
 }
 
@@ -1205,7 +1205,7 @@ export async function mergeBranch(dir: string, input: MergeInput): Promise<SyncS
 	await switchBranch(dir, input.into)
 	const { oid, changed } = await commitMerge(dir, intoOid, fromOid, plan, input.message)
 	if (input.effectiveDate) {
-		const docs = changed.filter((p) => p.toLowerCase().endsWith('.md'))
+		const docs = changed.filter(isMdPath)
 		await tagEffective(dir, docs.length ? docs : ['all'], input.effectiveDate, oid)
 	}
 	const state = await push(dir)

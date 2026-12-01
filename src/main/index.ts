@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, shell } from 'electron'
 import { t } from '../shared/i18n'
 import type { AiStatus, Api, AppSettings, DocChangedEvent, McpConfig } from '../shared/api'
-import { API_METHODS, type ApiMethod } from '../shared/api-methods'
+import { API_EVENTS, API_METHODS, type ApiEvent, type ApiEventPayload, type ApiMethod } from '../shared/api-methods'
 import { existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
@@ -30,7 +30,7 @@ import { suggestVersionMessage } from './ai-message'
 import * as fstyle from './folder-style'
 import * as accounts from './accounts'
 import { identity } from './git-base'
-import { forgetCachedSettings, loadSettings, resetAllData, saveSecret, updateSettings } from './settings'
+import { forgetCachedSettings, loadSettings, MAIN_OWNED_KEYS, resetAllData, saveSecret, updateSettings } from './settings'
 import { listFonts } from './fonts'
 import { saveImage } from './images'
 import * as issues from './issues'
@@ -48,6 +48,8 @@ import { aiBaseOf, cleanAiConfig, type AiConfig, type AiProvider } from '../shar
 import { isEnabled } from '../shared/experiments'
 import { applyMcp, mcpState, mcpToken, regenerateMcpToken } from './mcp-server'
 import { desktopStatus, registerDesktop, unregisterDesktop } from './claude-desktop'
+import { isUnder, repoKey } from './paths'
+import { ACCESS } from './ipc-access'
 
 try {
 	setDefaultCACertificates([...getCACertificates('default'), ...getCACertificates('system')])
@@ -86,7 +88,7 @@ function serveRenderer() {
 		const { pathname } = new URL(req.url)
 		if (pathname.startsWith('/__repo/')) return serveRepoImage(pathname)
 		let file = resolve(root, '.' + decodeURIComponent(pathname))
-		if (file !== root && !file.startsWith(root + sep)) return new Response('Forbidden', { status: 403 })
+		if (!isUnder(file, root)) return new Response('Forbidden', { status: 403 })
 		if (!existsSync(file) || statSync(file).isDirectory()) {
 			file = existsSync(join(root, '200.html')) ? join(root, '200.html') : join(root, 'index.html')
 		}
@@ -158,146 +160,22 @@ async function createWindow() {
 }
 
 const pickedRoots = new Set<string>()
-const CASE_FOLD = process.platform === 'win32' || process.platform === 'darwin'
-const norm = (p: string) => (CASE_FOLD ? resolve(p).toLowerCase() : resolve(p))
-const under = (p: string, root: string) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep)
 
 async function assertAllowedDir(dir: unknown, allowPicked = false): Promise<void> {
 	if (typeof dir !== 'string' || !dir) throw new Error(t().errors.app.noRepo)
-	const d = norm(dir)
+	const d = repoKey(dir)
 	const { repos } = await loadSettings()
-	if (repos.some((r) => norm(r.dir) === d)) return
-	if (allowPicked && [...pickedRoots].some((root) => under(d, root))) return
+	if (repos.some((r) => repoKey(r.dir) === d)) return
+	if (allowPicked && [...pickedRoots].some((root) => isUnder(d, root))) return
 	throw new Error(t().errors.app.notRegistered)
 }
 
-const PICKED_OK = new Set<ApiMethod>(['openRepo', 'initRepo'])
-const DOC_PATH = new Set<ApiMethod>(['readDoc', 'writeDoc', 'createDoc', 'discardChanges'])
-
 function assertPicked(dir: unknown) {
-	if (typeof dir !== 'string' || ![...pickedRoots].some((root) => under(norm(dir), root))) throw new Error(t().errors.app.repickFolder)
+	if (typeof dir !== 'string' || ![...pickedRoots].some((root) => isUnder(repoKey(dir), root))) throw new Error(t().errors.app.repickFolder)
 }
 
-const DIR_FIRST = new Set<ApiMethod>([
-	'verifyMd',
-	'cdsignFindings',
-	'pickCdsign',
-	'exportAllowedSigners',
-	'verifyCommits',
-	'publishSigningKey',
-	'policyStatus',
-	'signLegacyRules',
-	'proposePolicy',
-	'cosignPolicy',
-	'acceptGenesisChange',
-	'forgePublicKeys',
-	'openRepo',
-	'initRepo',
-	'listDocs',
-	'readDoc',
-	'writeDoc',
-	'createDoc',
-	'moveDoc',
-	'copyDoc',
-	'copyDocToRepo',
-	'deleteDoc',
-	'showDocInFolder',
-	'repoActivity',
-	'readRepoNote',
-	'saveRepoNote',
-	'log',
-	'lastChange',
-	'readAt',
-	'saveVersion',
-	'discardChanges',
-	'sync',
-	'push',
-	'publishRepo',
-	'changeRemote',
-	'disconnectRemote',
-	'resolveConflicts',
-	'listBranches',
-	'createBranch',
-	'switchBranch',
-	'previewMerge',
-	'mergeBranch',
-	'deleteBranch',
-	'listEffective',
-	'addEffective',
-	'removeEffective',
-	'listFolderStyles',
-	'saveFolderStyle',
-	'getRules',
-	'saveRules',
-	'forgeKind',
-	'listReviews',
-	'addReview',
-	'listDeliveries',
-	'deliver',
-	'aiRun',
-	'occurrences',
-	'listEvents',
-	'saveEvent',
-	'deleteEvent',
-	'setEventDone',
-	'getEventKinds',
-	'saveEventKinds',
-	'detectHouritsu',
-	'convertHouritsu',
-	'duplicateRepo',
-	'forkRepo',
-	'suggestVersionMessage',
-	'saveImage',
-	'listIssues',
-	'issueDetail',
-	'createIssue',
-	'updateIssue',
-	'linkIssue',
-	'commentIssue',
-	'closeIssue',
-	'branchIssues',
-	'setBranchIssues',
-	'pendingLocalIssues',
-	'moveIssuesToForge',
-])
-
-const LOCKED = new Set<ApiMethod>([
-	'initRepo',
-	'writeDoc',
-	'createDoc',
-	'moveDoc',
-	'copyDoc',
-	'deleteDoc',
-	'saveRepoNote',
-	'saveVersion',
-	'discardChanges',
-	'sync',
-	'push',
-	'publishRepo',
-	'changeRemote',
-	'disconnectRemote',
-	'resolveConflicts',
-	'createBranch',
-	'switchBranch',
-	'mergeBranch',
-	'deleteBranch',
-	'addEffective',
-	'removeEffective',
-	'saveFolderStyle',
-	'saveRules',
-	'addReview',
-	'deliver',
-	'saveEvent',
-	'deleteEvent',
-	'setEventDone',
-	'saveEventKinds',
-	'convertHouritsu',
-	'duplicateRepo',
-	'forkRepo',
-])
-
-const notifyChanged = (by: DocChangedEvent['by']) => (dir: string, path: string) =>
-	win?.webContents.send('docChanged', { dir, path, by } satisfies DocChangedEvent)
+const emit = <E extends ApiEvent>(event: E, payload: ApiEventPayload<E>) => win?.webContents.send(API_EVENTS[event], payload)
+const notifyChanged = (by: DocChangedEvent['by']) => (dir: string, path: string) => emit('onDocChanged', { dir, path, by })
 
 async function aiStatus(): Promise<AiStatus> {
 	const r = await resolveAi()
@@ -343,7 +221,7 @@ async function openFolder(p: unknown): Promise<void> {
 	if (!statSync(full, { throwIfNoEntry: false })?.isDirectory()) throw new Error(t().errors.app.folderNotFound)
 	if (isBundle(full)) throw new Error(t().errors.app.cannotOpen)
 	const { repos } = await loadSettings()
-	if (madeFolders.has(norm(full)) || repos.some((r) => norm(r.dir) === norm(full))) await shell.openPath(full)
+	if (madeFolders.has(repoKey(full)) || repos.some((r) => repoKey(r.dir) === repoKey(full))) await shell.openPath(full)
 	else shell.showItemInFolder(full)
 }
 
@@ -358,10 +236,10 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	listFonts,
 	saveSettings: async (next: AppSettings) => {
 		for (const r of next.repos ?? []) await assertAllowedDir(r.dir, true)
-		const kept = new Set((next.repos ?? []).map((r) => norm(r.dir)))
+		const kept = new Set((next.repos ?? []).map((r) => repoKey(r.dir)))
 		await updateSettings((cur) => {
-			for (const r of cur.repos ?? []) if (!kept.has(norm(r.dir))) git.forgetRepo(r.dir)
-			return { ...next, mcp: cur.mcp, ai: cur.ai, signing: cur.signing, policyPins: cur.policyPins }
+			for (const r of cur.repos ?? []) if (!kept.has(repoKey(r.dir))) git.forgetRepo(r.dir)
+			return { ...next, ...Object.fromEntries(MAIN_OWNED_KEYS.map((k) => [k, cur[k]])) }
 		})
 		applyLocale(await loadSettings())
 	},
@@ -374,9 +252,9 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	},
 	detectHouritsu,
 	duplicateRepo: async (dir: string, parent: string, name: string) => {
-		if (typeof parent !== 'string' || norm(parent) !== norm(dirname(dir))) assertPicked(parent)
+		if (typeof parent !== 'string' || repoKey(parent) !== repoKey(dirname(dir))) assertPicked(parent)
 		const dest = await duplicateRepo(dir, parent, name)
-		pickedRoots.add(norm(dest))
+		pickedRoots.add(repoKey(dest))
 		return dest
 	},
 	forkRepo,
@@ -384,7 +262,7 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	createSamples: async (parent: string) => {
 		assertPicked(parent)
 		const made = await createSamples(parent)
-		for (const m of made) pickedRoots.add(norm(m.dir))
+		for (const m of made) pickedRoots.add(repoKey(m.dir))
 		return made
 	},
 	convertHouritsu,
@@ -393,13 +271,13 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	pickFolder: async () => {
 		const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] })
 		if (r.canceled) return null
-		pickedRoots.add(norm(r.filePaths[0]))
+		pickedRoots.add(repoKey(r.filePaths[0]))
 		return r.filePaths[0]
 	},
 	pickFolders: async () => {
 		const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'multiSelections'] })
 		if (r.canceled) return []
-		for (const p of r.filePaths) pickedRoots.add(norm(p))
+		for (const p of r.filePaths) pickedRoots.add(repoKey(p))
 		return r.filePaths
 	},
 	cloneRepo: async (url: string, dir: string) => {
@@ -496,48 +374,24 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	setTsaPassword: (password) => sign.setTsaPassword(password),
 	testTimestamp: () => sign.testTimestamp(),
 	mynaStatus: () => mynaStatus(),
-	publishSigningKey: async (dir) => {
-		await assertAllowedDir(dir)
-		return wf.publishSigningKey(dir)
-	},
+	publishSigningKey: (dir) => wf.publishSigningKey(dir),
 	listSeals: () => seals.listSeals(),
 	saveSeal: (meta, png) => seals.saveSeal(meta, png),
 	readSeal: (id) => seals.readSeal(id),
 	deleteSeal: (id) => seals.deleteSeal(id),
-	policyStatus: async (dir) => {
-		await assertAllowedDir(dir)
-		return policy.policyStatus(dir)
-	},
-	signLegacyRules: async (dir) => {
-		await assertAllowedDir(dir)
-		return policy.signLegacyRules(dir)
-	},
-	proposePolicy: async (dir, draft) => {
-		await assertAllowedDir(dir)
-		return policy.proposePolicy(dir, draft)
-	},
-	cosignPolicy: async (dir, file) => {
-		await assertAllowedDir(dir)
-		return policy.cosignPolicy(dir, String(file))
-	},
-	acceptGenesisChange: async (dir) => {
-		await assertAllowedDir(dir)
-		return policy.acceptGenesisChange(dir)
-	},
-	forgePublicKeys: async (dir, login) => {
-		await assertAllowedDir(dir)
-		return verify.forgePublicKeys(dir, String(login))
-	},
+	policyStatus: (dir) => policy.policyStatus(dir),
+	signLegacyRules: (dir) => policy.signLegacyRules(dir),
+	proposePolicy: (dir, draft) => policy.proposePolicy(dir, draft),
+	cosignPolicy: (dir, file) => policy.cosignPolicy(dir, String(file)),
+	acceptGenesisChange: (dir) => policy.acceptGenesisChange(dir),
+	forgePublicKeys: (dir, login) => verify.forgePublicKeys(dir, String(login)),
 	pickReceivedPdf: () => sign.pickReceivedPdf(win),
 	saveReceivedPdf: async (input) => {
 		await assertAllowedDir(input?.dir)
 		return sign.saveReceivedPdf(win, input)
 	},
 	exportAllowedSigners: (dir) => verify.exportAllowedSigners(win, dir),
-	verifyMd: async (dir, path, text, fresh) => {
-		git.assertDocPath(path)
-		return mdsig.verifyDocText(dir, path, String(text), fresh === true)
-	},
+	verifyMd: (dir, path, text, fresh) => mdsig.verifyDocText(dir, path, String(text), fresh === true),
 	trustMdKey: (signer, pubkey) => mdsig.trustMdKey(String(signer), String(pubkey)),
 	addMdKey: (input) => mdsig.addMdKey(input),
 	removeMdKey: (id) => mdsig.removeMdKey(String(id)),
@@ -549,19 +403,13 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 		git.assertDocPath(input.path)
 		return mdsig.exportCdsign(win, input)
 	},
-	cdsignFindings: (dir, path, oid) => {
-		git.assertDocPath(path)
-		return mdsig.cdsignFindings(dir, path, typeof oid === 'string' ? oid : undefined)
-	},
+	cdsignFindings: (dir, path, oid) => mdsig.cdsignFindings(dir, path, typeof oid === 'string' ? oid : undefined),
 	pickCdsign: (dir, deliveryId) => mdsig.pickCdsign(win, dir, String(deliveryId)),
 	saveCdsign: async (input) => {
 		await assertAllowedDir(input?.dir)
 		return mdsig.saveCdsign(win, input)
 	},
-	verifyCommits: async (dir, oids) => {
-		await assertAllowedDir(dir)
-		return verify.verifyCommits(dir, Array.isArray(oids) ? oids.map(String) : [])
-	},
+	verifyCommits: (dir, oids) => verify.verifyCommits(dir, Array.isArray(oids) ? oids.map(String) : []),
 	previewPdf: async (source, style, base) => {
 		if (base?.dir) await assertAllowedDir(base.dir)
 		return previewPdf(source, style, base)
@@ -614,12 +462,12 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 	saveEventKinds: schedule.saveEventKinds,
 	listDeliveries: async (dir: string, docPath?: string) => {
 		const list = await wf.listDeliveries(dir, docPath)
-		for (const d of list) if (d.folder) madeFolders.add(norm(d.folder))
+		for (const d of list) if (d.folder) madeFolders.add(repoKey(d.folder))
 		return list
 	},
 	deliver: async (dir, input) => {
 		const rec = await deliverWithDialog(win, dir, input)
-		if (rec?.folder) madeFolders.add(norm(rec.folder))
+		if (rec?.folder) madeFolders.add(repoKey(rec.folder))
 		return rec
 	},
 	openPath: openFolder,
@@ -677,7 +525,7 @@ const handlers: { [K in ApiMethod]: (...args: any[]) => ReturnType<Api[K]> | Awa
 		await applyMcp(mcp, notifyChanged('mcp'))
 		return aiStatus()
 	},
-	aiRun: (dir, input) => aiRun(dir, input, (e) => win?.webContents.send('aiEvent', e), notifyChanged('ai')),
+	aiRun: (dir, input) => aiRun(dir, input, (e) => emit('onAiEvent', e), notifyChanged('ai')),
 	aiStop,
 	aiReset,
 }
@@ -688,9 +536,10 @@ for (const name of API_METHODS) {
 		const from = e.senderFrame?.url ?? ''
 		const dev = process.env.ELECTRON_RENDERER_URL
 		if (!from.startsWith('app://bundle/') && !(dev && from.startsWith(dev))) throw new Error(t().errors.app.badCaller)
-		if (DIR_FIRST.has(name)) await assertAllowedDir(args[0], PICKED_OK.has(name))
-		if (DOC_PATH.has(name)) git.assertDocPath(args[1])
-		return LOCKED.has(name) ? withRepoLock(args[0], async () => fn(...args)) : fn(...args)
+		const access = ACCESS[name]
+		if (access.dir) await assertAllowedDir(args[0], access.dir === 'picked')
+		if (access.doc) git.assertDocPath(args[1])
+		return access.lock ? withRepoLock(args[0], async () => fn(...args)) : fn(...args)
 	})
 }
 
@@ -701,13 +550,13 @@ void app.whenReady().then(async () => {
 	void createWindow()
 	void listFonts()
 	void loadSettings().then((s) => applyMcp(s.mcp, notifyChanged('mcp')))
-	initUpdater((u) => win?.webContents.send('updateState', u))
+	initUpdater((u) => emit('onUpdateState', u))
 	startReminders((e) => {
 		if (!win) return
 		if (win.isMinimized()) win.restore()
 		win.show()
 		win.focus()
-		win.webContents.send('openSchedule', e)
+		emit('onOpenSchedule', e)
 	})
 	nativeTheme.on('updated', async () => applyTheme((await loadSettings()).theme))
 })

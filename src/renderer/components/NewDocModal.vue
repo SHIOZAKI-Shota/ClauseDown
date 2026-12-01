@@ -2,6 +2,7 @@
 import { useApp } from '~/stores/app'
 import { allFolders } from '~/utils/folders'
 import { useT } from '~/composables/useT'
+import type { DocPreset } from '@shared/doc-preset'
 
 const props = defineProps<{ folder?: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -10,7 +11,7 @@ const t = useT()
 const client = ref(props.folder ?? '')
 const title = ref('')
 const folderDefault = () => app.styleFor(`${clean(client.value)}/_.md`).newDocPreset
-const preset = ref<'law' | 'contract'>(folderDefault())
+const preset = ref<DocPreset>(folderDefault())
 function guess() {
 	const s = title.value
 	if (/契約|覚書|合意書|念書|agreement|contract|memorandum/i.test(s)) preset.value = 'contract'

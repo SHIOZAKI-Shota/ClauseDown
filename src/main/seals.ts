@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { SealMeta } from '../shared/api'
 import { t } from '../shared/i18n'
-import { writeAtomic } from './atomic'
+import { readJsonOr, writeAtomic } from './atomic'
 
 const dir = () => join(app.getPath('userData'), 'seals')
 const indexPath = () => join(dir(), 'index.json')
@@ -12,14 +12,8 @@ const ID_RE = /^[0-9a-f-]{36}$/
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const MAX = 5 * 1024 * 1024
 
-async function readIndex(): Promise<SealMeta[]> {
-	try {
-		const list = JSON.parse(await fs.readFile(indexPath(), 'utf8')) as SealMeta[]
-		return Array.isArray(list) ? list.filter((s) => s && ID_RE.test(s.id)) : []
-	} catch {
-		return []
-	}
-}
+const readIndex = () =>
+	readJsonOr<SealMeta[]>(indexPath(), [], (list) => (Array.isArray(list) ? (list as SealMeta[]).filter((s) => s && ID_RE.test(s.id)) : []))
 
 async function writeIndex(list: SealMeta[]): Promise<void> {
 	await fs.mkdir(dir(), { recursive: true })

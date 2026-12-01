@@ -1,4 +1,4 @@
-import { fromTagPath } from '@shared/tag-path'
+import { effectiveTag, fromTagPath, parseEffectiveTag } from '@shared/tag-path'
 import type {
 	Api,
 	BranchInfo,
@@ -25,7 +25,6 @@ import {
 	branchLabel,
 	DEMO_LANG,
 	draftRef,
-	effectiveTag,
 	firstParentLine,
 	headOf,
 	LANG_PARAM,
@@ -37,6 +36,7 @@ import {
 	type DemoRepo,
 	type DemoState,
 } from './state'
+import { docTitleOf, isMdPath } from '@shared/doc-path'
 
 // 見本の言語ごとに別に保存する（サイトの言語を切り替えても、もう一方の言語の状態を消さない）
 const KEY = DEMO_LANG === 'en' ? 'clausedown-demo-en' : 'clausedown-demo'
@@ -75,11 +75,10 @@ const nowIso = () => new Date().toISOString()
 const nowSec = () => Math.floor(Date.now() / 1000)
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const titleOf = (path: string, text: string) => /^# (.+)$/m.exec(text)?.[1].trim() ?? path.replace(/^.*\//, '').replace(/\.md$/i, '')
 const docsOf = (repo: DemoRepo) =>
 	Object.entries(workOf(repo))
-		.filter(([p]) => p.toLowerCase().endsWith('.md'))
-		.map(([path, text]) => ({ path, title: titleOf(path, text) }))
+		.filter(([p]) => isMdPath(p))
+		.map(([path, text]) => ({ path, title: docTitleOf(path, text) }))
 		.sort((a, b) => a.path.localeCompare(b.path, 'ja'))
 
 function setWork(repo: DemoRepo, path: string, text: string | null) {
@@ -97,9 +96,9 @@ function tagsByOid(repo: DemoRepo): Map<string, string[]> {
 
 function allEffective(repo: DemoRepo) {
 	return Object.entries(repo.tags).flatMap(([tag, oid]) => {
-		const m = /^施行\/(.+)\/(\d{4}-\d{2}-\d{2})$/.exec(tag)
+		const m = parseEffectiveTag(tag)
 		const c = repo.commits[oid]
-		return m && c ? [{ docPath: `${fromTagPath(m[1])}.md`, date: m[2], oid, message: c.message.split('\n')[0], tag }] : []
+		return m && c ? [{ docPath: `${fromTagPath(m.path)}.md`, date: m.date, oid, message: c.message.split('\n')[0], tag }] : []
 	})
 }
 
@@ -544,7 +543,7 @@ const impl: Omit<Api, DemoUnsupported> = {
 		repo.current = input.into
 		delete repo.work[input.into]
 		if (input.effectiveDate) {
-			const docs = a.files.filter((p) => p.toLowerCase().endsWith('.md'))
+			const docs = a.files.filter(isMdPath)
 			for (const p of docs.length ? docs : ['all']) repo.tags[effectiveTag(p, input.effectiveDate)] = oid
 		}
 		closeByMessage(repo, input.into, oid, input.message)

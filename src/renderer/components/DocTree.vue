@@ -5,6 +5,8 @@ import { folderTree } from '~/utils/folders'
 import { useDocActions } from '~/composables/useDocActions'
 import type { Pane } from '~/composables/usePane'
 import { useT } from '~/composables/useT'
+import { matchesAll, queryWords } from '~/utils/search'
+import { hidesDocSelection } from '~/stores/nav'
 
 defineProps<{ pane?: Pane }>()
 const app = useApp()
@@ -12,10 +14,10 @@ const t = useT()
 const q = ref('')
 
 const tree = computed(() => folderTree(app.docs))
-const selected = computed(() => (['home', 'docs', 'setup', 'about', 'repo'].includes(app.view) ? null : app.currentPath))
+const selected = computed(() => (hidesDocSelection(app.view) ? null : app.currentPath))
 
-const words = computed(() => q.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
-const hits = computed(() => app.docs.filter((d) => words.value.every((w) => `${d.title} ${d.path}`.toLowerCase().includes(w))))
+const words = computed(() => queryWords(q.value))
+const hits = computed(() => app.docs.filter((d) => matchesAll(words.value, `${d.title} ${d.path}`)))
 
 function onKey(e: KeyboardEvent) {
 	if (e.key === 'Escape') q.value = ''

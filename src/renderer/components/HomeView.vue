@@ -4,9 +4,9 @@ import type { EventKind, ScheduleItem } from '@shared/schedule'
 import type { RecentDoc } from '@shared/prefs'
 import { groupRepos } from '@shared/repo-sections'
 import { useApp } from '~/stores/app'
-import { baseName } from '~/utils/folders'
 import { fmtDate } from '~/utils/format'
-import { todayISO } from '@shared/date'
+import { todayISO, DAY_MS } from '@shared/date'
+import { docStem } from '@shared/doc-path'
 
 const app = useApp()
 const t = useT()
@@ -49,19 +49,18 @@ const scheduleTab = computed(() => !showSteps.value && app.homeTab === 'schedule
 
 const isMissing = (d: RecentDoc) => (app.repoStates[d.dir] ?? 'ok') !== 'ok'
 const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-const DAY = 86400000
 const recentGroups = computed(() => {
 	const groups: { label: string; items: RecentDoc[] }[] = []
 	const g = t.value.home.recentGroup
 	for (const d of (app.prefs.recentDocs ?? []).filter((d) => repos.value.some((r) => r.dir === d.dir))) {
-		const label = d.at >= dayStart ? g.today : d.at >= dayStart - DAY ? g.yesterday : d.at >= dayStart - 6 * DAY ? g.thisWeek : g.earlier
+		const label = d.at >= dayStart ? g.today : d.at >= dayStart - DAY_MS ? g.yesterday : d.at >= dayStart - 6 * DAY_MS ? g.thisWeek : g.earlier
 		if (groups.at(-1)?.label === label) groups.at(-1)!.items.push(d)
 		else groups.push({ label, items: [d] })
 	}
 	return groups
 })
 const when = (ms: number) =>
-	ms >= dayStart - DAY ? `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, '0')}` : fmtDate(Math.floor(ms / 1000), 'md')
+	ms >= dayStart - DAY_MS ? `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, '0')}` : fmtDate(Math.floor(ms / 1000), 'md')
 
 const SHOW = 8
 const upcoming = ref<ScheduleItem[] | null>(null)
@@ -74,7 +73,7 @@ async function loadUpcoming() {
 watch(() => [repos.value.map((r) => r.dir).join('|'), app.reloadKey, app.scheduleKey], loadUpcoming, { immediate: true })
 const overdueCount = computed(() => upcoming.value?.filter((u) => u.overdue).length ?? 0)
 const kindOf = (u: ScheduleItem): EventKind => ({ id: u.kind, label: u.kindLabel, color: u.color, task: u.task, remind: u.remind })
-const where = (u: ScheduleItem) => `${u.repo}${t.value.common.sep}${u.docPath ? baseName(u.docPath).replace(/\.md$/i, '') : t.value.home.wholeRepo}`
+const where = (u: ScheduleItem) => `${u.repo}${t.value.common.sep}${u.docPath ? docStem(u.docPath) : t.value.home.wholeRepo}`
 const openUpcoming = (u: ScheduleItem) => app.openSchedule(u.dir)
 async function toggleDone(u: ScheduleItem) {
 	const ok = await app.runOk(() => window.api.setEventDone(u.dir, u.id, u.date, !u.done))

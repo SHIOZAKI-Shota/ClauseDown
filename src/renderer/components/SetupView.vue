@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { SegmentItem } from '~/components/SegmentSwitch.vue'
-import { EXPERIMENTS, isEnabled, type ExperimentId } from '@shared/experiments'
+import { EXPERIMENTS, type ExperimentId } from '@shared/experiments'
 import { DEFAULT_JOSHI_ALLOW, PROOFREAD_RULES, ruleOn } from '@shared/proofread-rules'
-import { EDITOR_FONTS, cssFont, type AppPrefs } from '@shared/prefs'
+import { EDITOR_FONTS, cssFont, type AppPrefs, EDITOR_FONT_RANGE } from '@shared/prefs'
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import type { LanguagePref } from '@shared/i18n'
@@ -126,7 +126,10 @@ const theme = computed({
 	},
 })
 const SCALES = [90, 100, 110, 125].map((v) => ({ label: `${v}%`, value: v }))
-const SIZES = Array.from({ length: 19 }, (_, i) => i + 10).map((v) => ({ label: `${v}px`, value: v }))
+const SIZES = Array.from({ length: EDITOR_FONT_RANGE.max - EDITOR_FONT_RANGE.min + 1 }, (_, i) => i + EDITOR_FONT_RANGE.min).map((v) => ({
+	label: `${v}px`,
+	value: v,
+}))
 
 async function pickExportDir() {
 	const d = await window.api.pickFolder()
@@ -143,7 +146,6 @@ watch(
 	}, 400),
 )
 
-const experimentOn = (id: ExperimentId) => isEnabled(app.settings, id)
 async function setExperiment(id: ExperimentId, on: boolean) {
 	const s = app.settings!
 	await app.saveSettings({ ...s, experiments: { ...s.experiments, [id]: on } })
@@ -465,10 +467,10 @@ const GUIDE_KEYS = [
 							<UBadge :label="t.settings.developer.experimental" size="sm" color="warning" variant="subtle" icon="i-lucide-flask-conical" />
 						</span>
 					</template>
-					<USwitch :model-value="experimentOn(e.id)" @update:model-value="(v: boolean) => setExperiment(e.id, v)" />
+					<USwitch :model-value="app.experiment(e.id)" @update:model-value="(v: boolean) => setExperiment(e.id, v)" />
 				</SettingRow>
 				<SettingRow
-					v-if="e.id === 'clauseLibrary' && experimentOn('clauseLibrary')"
+					v-if="e.id === 'clauseLibrary' && app.experiment('clauseLibrary')"
 					:label="t.settings.developer.library"
 					:description="t.settings.developer.libraryDesc"
 				>

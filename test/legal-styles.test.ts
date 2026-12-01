@@ -5,7 +5,7 @@ import { lineLabels } from '../src/shared/doc-view'
 import { renderCompareTable, renderDoc, renderInlineDiff } from '../src/shared/legal-renderer'
 import { compareSources } from '../src/shared/article-diff'
 import { docToDocx, compareToDocx } from '../src/shared/docx-export'
-import { detectLang, resolveStyle, spellLang } from '../src/shared/legal-styles'
+import { detectLang, resolveLegalStyle, spellLang } from '../src/shared/legal-styles'
 import { DEFAULT_CONFIG, readConfig, serializeConfig, setConfigValue } from '../src/shared/config'
 import { checkDefinitions, findDefinitions } from '../src/shared/definitions'
 import { proofread } from '../src/main/proofread-core'
@@ -172,12 +172,12 @@ describe('自動判定', () => {
 	const ja = 'この契約は、甲及び乙の間の秘密情報の取扱いについて定めるものとする。'.repeat(8)
 
 	it('和文は日本、英文は英米の契約書', () => {
-		expect(resolveStyle(DEFAULT_CONFIG, `# 契約\n\n### 目的\n\n- ${ja}\n`).id).toBe('ja')
-		expect(resolveStyle(DEFAULT_CONFIG, `# NDA\n\n### Purpose\n\n- ${en}\n`)).toEqual({ id: 'contract', lang: 'en' })
+		expect(resolveLegalStyle(DEFAULT_CONFIG, `# 契約\n\n### 目的\n\n- ${ja}\n`).id).toBe('ja')
+		expect(resolveLegalStyle(DEFAULT_CONFIG, `# NDA\n\n### Purpose\n\n- ${en}\n`)).toEqual({ id: 'contract', lang: 'en' })
 	})
 
 	it('短い英文は日本のまま', () => {
-		expect(resolveStyle(DEFAULT_CONFIG, '# NDA\n\n### Purpose\n\n- The parties agree.\n').id).toBe('ja')
+		expect(resolveLegalStyle(DEFAULT_CONFIG, '# NDA\n\n### Purpose\n\n- The parties agree.\n').id).toBe('ja')
 	})
 
 	it('和英併記は多いほう', () => {
@@ -193,7 +193,7 @@ describe('自動判定', () => {
 	it('ドイツ語・フランス語は英米の契約書になり、明示すれば切り替わる', () => {
 		const de =
 			'Der Arbeitgeber ist verpflichtet, dem Arbeitnehmer die vereinbarte Vergütung zu zahlen und die gesetzlichen Vorschriften einzuhalten. '.repeat(3)
-		expect(resolveStyle(DEFAULT_CONFIG, de).id).toBe('contract')
+		expect(resolveLegalStyle(DEFAULT_CONFIG, de).id).toBe('contract')
 		expect(parseLegal(withStyle('de', `### Pflichten\n\n- ${de}\n`)).styleId).toBe('de')
 	})
 

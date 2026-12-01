@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-import { effectiveTag, withEffectiveNote } from './git'
+import { withEffectiveNote } from './git'
+import { effectiveTag } from '../shared/tag-path'
 import { localYmd } from '../shared/date'
 import fs, { promises as fsp } from 'node:fs'
 import { dirname, join } from 'node:path'

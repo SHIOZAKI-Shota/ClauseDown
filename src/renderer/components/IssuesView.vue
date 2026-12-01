@@ -1,21 +1,16 @@
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
 import type { CommitInfo, Issue, IssueDetail } from '@shared/api'
 import type { IssueState } from '@shared/forge'
 import { useApp } from '~/stores/app'
-import { fmtDate } from '~/utils/format'
+import { firstLine, fmtDate, shortOid } from '~/utils/format'
 import { ipcError } from '~/utils/ipc'
 import { MOD_KEY } from '~/utils/platform'
 import { useT } from '~/composables/useT'
+import { noteMarkdown } from '~/utils/markdown'
 
 const app = useApp()
 const t = useT()
-const md = new MarkdownIt({ html: false, linkify: true, breaks: true }).disable('image')
-md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
-	tokens[idx].attrSet('target', '_blank')
-	tokens[idx].attrSet('rel', 'noopener')
-	return self.renderToken(tokens, idx, options)
-}
+const md = noteMarkdown({ links: true })
 const dir = app.repoDir!
 
 const list = ref<Issue[]>([])
@@ -44,7 +39,6 @@ const picker = ref<'link' | 'close' | null>(null)
 const NO_VERSION = 'none'
 const pickOid = ref<string>('')
 
-const sourceLabel = computed(() => (app.forge === 'github' ? 'GitHub' : app.forge === 'gitlab' ? 'GitLab' : ''))
 const counts = computed(() => ({ open: list.value.filter((i) => i.state === 'open').length, closed: list.value.filter((i) => i.state === 'closed').length }))
 const shown = computed(() => {
 	const w = q.value.trim().toLowerCase()
@@ -165,15 +159,14 @@ async function moveToForge() {
 	if (!r) return
 	const m = t.value.issues
 	const shifted = r.renumbered.length ? m.renumbered(r.renumbered.map((x) => `#${x.from}→#${x.to}`).join(m.listSep)) : ''
-	app.notify(m.moved(r.moved, sourceLabel.value, shifted))
+	app.notify(m.moved(r.moved, app.forgeLabel, shifted))
 	await load()
 }
 
 const versionItems = computed(() => [
 	...(picker.value === 'close' ? [{ label: t.value.issues.noVersion, value: NO_VERSION }] : []),
-	...versions.value.map((c) => ({ label: `${c.oid.slice(0, 7)}　${c.message.split('\n')[0]}`, value: c.oid })),
+	...versions.value.map((c) => ({ label: `${shortOid(c.oid)}　${firstLine(c.message)}`, value: c.oid })),
 ])
-const short = (oid: string) => oid.slice(0, 7)
 const dateOf = (s?: string) => (s ? fmtDate(s, 'ymd') : '')
 const openOnSite = (url: string) => app.run(() => window.api.openExternal(url))
 
@@ -203,7 +196,7 @@ onMounted(async () => {
 			<div class="title">
 				<h2>{{ t.issues.title }}</h2>
 				<p class="cd-muted">
-					{{ app.repo?.name }}<template v-if="sourceLabel">{{ t.issues.sourceForge(sourceLabel) }}</template>
+					{{ app.repo?.name }}<template v-if="app.forgeLabel">{{ t.issues.sourceForge(app.forgeLabel) }}</template>
 					<template v-else>{{ t.issues.sourceLocal }}</template>
 				</p>
 			</div>
@@ -217,9 +210,9 @@ onMounted(async () => {
 			color="warning"
 			variant="subtle"
 			icon="i-lucide-arrow-right-left"
-			:title="t.issues.pendingTitle(sourceLabel, pending)"
-			:description="t.issues.pendingBody(sourceLabel)"
-			:actions="[{ label: t.issues.moveTo(sourceLabel), onClick: moveToForge }]"
+			:title="t.issues.pendingTitle(app.forgeLabel, pending)"
+			:description="t.issues.pendingBody(app.forgeLabel)"
+			:actions="[{ label: t.issues.moveTo(app.forgeLabel), onClick: moveToForge }]"
 		/>
 
 		<div class="body">
@@ -286,7 +279,7 @@ onMounted(async () => {
 							</UTooltip>
 							<UButton
 								v-if="detail.url"
-								:label="t.issues.openOn(sourceLabel)"
+								:label="t.issues.openOn(app.forgeLabel)"
 								icon="i-lucide-external-link"
 								size="sm"
 								color="neutral"
@@ -345,9 +338,9 @@ onMounted(async () => {
 							<li v-for="v in detail.versions" :key="v.oid">
 								<UBadge :label="t.issues.how[v.how]" size="sm" :color="v.how === 'close' ? 'success' : 'neutral'" variant="subtle" />
 								<UTooltip :text="app.currentDoc ? t.issues.openInHistory : t.issues.needDoc">
-									<button class="oid" :disabled="!app.currentDoc" @click="openVersion(v.oid)">{{ short(v.oid) }}</button>
+									<button class="oid" :disabled="!app.currentDoc" @click="openVersion(v.oid)">{{ shortOid(v.oid) }}</button>
 								</UTooltip>
-								<span class="vmsg">{{ v.message.split('\n')[0] }}</span>
+								<span class="vmsg">{{ firstLine(v.message) }}</span>
 								<span class="cd-muted">{{ v.at ? fmtDate(v.at, 'ymd') : '' }}</span>
 							</li>
 						</ul>
@@ -378,7 +371,7 @@ onMounted(async () => {
 									<UIcon :name="c.kind === 'close' ? 'i-lucide-circle-check' : 'i-lucide-link'" />
 									<span>{{ t.issues.eventPre(c.by ?? '', c.kind) }}</span>
 									<UTooltip :text="app.currentDoc ? t.issues.openInHistory : t.issues.needDoc">
-										<button class="oid" :disabled="!app.currentDoc" @click="openVersion(c.oid!)">{{ short(c.oid!) }}</button>
+										<button class="oid" :disabled="!app.currentDoc" @click="openVersion(c.oid!)">{{ shortOid(c.oid!) }}</button>
 									</UTooltip>
 									<span v-if="t.issues.eventPost(c.kind)">{{ t.issues.eventPost(c.kind) }}</span>
 									<span class="at">{{ fmtDate(c.at, 'ymdhm') }}</span>

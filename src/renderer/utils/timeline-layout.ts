@@ -1,4 +1,5 @@
 import { dayNum, fromDayNum } from '@shared/schedule'
+import { DAY_MS } from '@shared/date'
 
 export interface Tick {
 	x: number
@@ -46,7 +47,7 @@ export function buildAxis(left: number, days: number, ppd: number, s: AxisLabels
 			major.push({ x: xOf(months[i]), w: (months[i + 1] - months[i]) * ppd, label: s.monthLabel(Number(d.slice(0, 4)), Number(d.slice(5, 7))), key: d })
 		}
 		for (let n = a; n <= b; n++) {
-			const wd = new Date(n * 86400000).getUTCDay()
+			const wd = new Date(n * DAY_MS).getUTCDay()
 			const d = fromDayNum(n)
 			minor.push({ x: xOf(n), w: ppd, label: String(Number(d.slice(8))), key: d, weekend: wd === 0 || wd === 6, strong: d.endsWith('-01') })
 		}

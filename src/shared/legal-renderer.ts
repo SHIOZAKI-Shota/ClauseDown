@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import { chapterHeading, docStyle, resolveRefs, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
-import { compareWords, type DocLang } from './legal-styles'
+import { compareWords, isLatinDoc, type DocLang } from './legal-styles'
 import { collapseUnchanged, type CompareRow, type InlinePart, type Part } from './article-diff'
 import { renderBlock, renderRich, renderRichParts } from './blocks'
 import { inlinePropsHtml, propsAttrs, stripInlineProps, type CdProps } from './cd-prop'
@@ -9,28 +9,28 @@ import { useLocalImages } from './images'
 import { t } from './i18n'
 import { tocEntries, tocName, type TocEntry } from './toc'
 import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
+import { escHtml } from './escape'
 
 const md = useLocalImages(useMath(new MarkdownIt({ html: false, linkify: false, breaks: true })))
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 function inline(text: string, doc: LegalDoc): string {
 	const resolved = resolveRefs(text, doc, (id) => `[[${id}]]`)
 	return inlinePropsHtml(
-		md.renderInline(resolved).replace(/\[\[([^\]]+)\]\]/g, (_, id) => `<span class="cd-missing" title="${esc(t().checks.missingTarget)}">[[${id}]]</span>`),
+		md
+			.renderInline(resolved)
+			.replace(/\[\[([^\]]+)\]\]/g, (_, id) => `<span class="cd-missing" title="${escHtml(t().checks.missingTarget)}">[[${id}]]</span>`),
 	)
 }
 
 let anchors: Map<Article, string> | null = null
 const idOf = (a: Article) => {
 	const v = a.id ? `art-${a.id}` : anchors?.get(a)
-	return v ? ` id="${esc(v)}"` : ''
+	return v ? ` id="${escHtml(v)}"` : ''
 }
 
-const isLatin = (doc: LegalDoc) => !!doc.styleId && doc.styleId !== 'ja'
-const sepOf = (doc: LegalDoc) => (isLatin(doc) ? ' ' : '　')
-const num = (label: string, doc: LegalDoc) => (label ? `<span class="cd-num">${esc(label)}</span>${sepOf(doc)}` : '')
-const hangText = (doc: LegalDoc) => !isLatin(doc) && doc.config.paragraph.hang === 'text'
+const sepOf = (doc: LegalDoc) => (isLatinDoc(doc) ? ' ' : '　')
+const num = (label: string, doc: LegalDoc) => (label ? `<span class="cd-num">${escHtml(label)}</span>${sepOf(doc)}` : '')
+const hangText = (doc: LegalDoc) => !isLatinDoc(doc) && doc.config.paragraph.hang === 'text'
 const line = (head: string, text: string, doc: LegalDoc) =>
 	head && hangText(doc) ? `<span class="cd-lbl">${head}</span><span class="cd-txt">${text}</span>` : `${head}${text}`
 
@@ -52,7 +52,7 @@ function blocks(list: string[], level: number, props?: (CdProps | undefined)[]):
 function renderParagraphs(paras: Paragraph[], doc: LegalDoc, head?: string, headHtml?: string): string {
 	return paras
 		.map((p, idx) => {
-			const lead = idx === 0 && headHtml ? headHtml : idx === 0 && head ? `<span class="cd-num">${esc(head)}</span>　` : ''
+			const lead = idx === 0 && headHtml ? headHtml : idx === 0 && head ? `<span class="cd-num">${escHtml(head)}</span>　` : ''
 			const cls = lead ? 'cd-para cd-first' : 'cd-para'
 			const body =
 				p.text || p.label || lead
@@ -68,12 +68,12 @@ function renderLatinArticle(a: Article, doc: LegalDoc): string {
 	const id = idOf(a)
 	const html = `<div${propsAttrs(a.props, 'cd-article')}${id} data-line="${a.line}">`
 	if (a.deleted) {
-		return `${html}<p class="cd-para cd-first"><span class="cd-num cd-art-label">${esc(style.headLabel(a.label))}</span> ${esc(style.deletedWord)}</p></div>`
+		return `${html}<p class="cd-para cd-first"><span class="cd-num cd-art-label">${escHtml(style.headLabel(a.label))}</span> ${escHtml(style.deletedWord)}</p></div>`
 	}
 	const showTitle = !!a.title && doc.config.article.title !== 'none'
 	const plain = showTitle ? stripInlineProps(resolveRefs(a.title, doc)) : ''
-	const label = `<span class="cd-num cd-art-label">${esc(style.headLabel(a.label))}</span>`
-	const title = showTitle ? `<span class="cd-art-name">${inline(a.title, doc)}${esc(style.titleSuffix(plain))}</span>` : ''
+	const label = `<span class="cd-num cd-art-label">${escHtml(style.headLabel(a.label))}</span>`
+	const title = showTitle ? `<span class="cd-art-name">${inline(a.title, doc)}${escHtml(style.titleSuffix(plain))}</span>` : ''
 	if (style.headKind === 'stacked') {
 		let out = `${html}<p class="cd-art-head cd-stacked">${label}</p>`
 		if (title) out += `<p class="cd-art-title">${title}</p>`
@@ -86,19 +86,19 @@ function renderLatinArticle(a: Article, doc: LegalDoc): string {
 }
 
 function renderArticle(a: Article, doc: LegalDoc): string {
-	if (isLatin(doc)) return renderLatinArticle(a, doc)
+	if (isLatinDoc(doc)) return renderLatinArticle(a, doc)
 	const style = doc.config.article.title
 	const id = idOf(a)
 	let html = `<div${propsAttrs(a.props, 'cd-article')}${id} data-line="${a.line}">`
 	if (a.deleted) {
-		return `${html}<p class="cd-para cd-first"><span class="cd-num">${esc(a.label)}</span>　削除</p></div>`
+		return `${html}<p class="cd-para cd-first"><span class="cd-num">${escHtml(a.label)}</span>　削除</p></div>`
 	}
 	if (style === 'above' && a.title) html += `<p class="cd-art-title">（${inline(a.title, doc)}）</p>`
 	if (style === 'inline' && a.title) {
-		html += `<p class="cd-art-head"><span class="cd-num">${esc(a.label)}</span>（${inline(a.title, doc)}）</p>`
+		html += `<p class="cd-art-head"><span class="cd-num">${escHtml(a.label)}</span>（${inline(a.title, doc)}）</p>`
 		html += renderParagraphs(a.paragraphs, doc)
 	} else if (a.paragraphs.length === 0) {
-		html += `<p class="cd-para cd-first"><span class="cd-num">${esc(a.label)}</span></p>`
+		html += `<p class="cd-para cd-first"><span class="cd-num">${escHtml(a.label)}</span></p>`
 	} else {
 		html += renderParagraphs(a.paragraphs, doc, a.label)
 	}
@@ -117,10 +117,10 @@ function renderToc(doc: LegalDoc, entries: TocEntry[], pages: RenderOptions['toc
 		.filter((e) => !e.deleted)
 		.map((e) => {
 			const page = pages === 'placeholder' ? TOC_PLACEHOLDER : (pages?.get(e.key)?.toString() ?? '')
-			return `<li class="cd-toc-${e.kind}"><a href="#${esc(e.anchor)}"><span class="cd-toc-text">${esc(e.text)}</span><span class="cd-toc-leader"></span><span class="cd-toc-page">${page}</span></a></li>`
+			return `<li class="cd-toc-${e.kind}"><a href="#${escHtml(e.anchor)}"><span class="cd-toc-text">${escHtml(e.text)}</span><span class="cd-toc-leader"></span><span class="cd-toc-page">${page}</span></a></li>`
 		})
 		.join('')
-	return `<nav class="cd-toc" data-line="${doc.toc!.line}"><p class="cd-toc-title">${esc(tocName(doc.lang))}</p><ol>${items}</ol></nav>`
+	return `<nav class="cd-toc" data-line="${doc.toc!.line}"><p class="cd-toc-title">${escHtml(tocName(doc.lang))}</p><ol>${items}</ol></nav>`
 }
 
 export function renderCover(doc: LegalDoc): string {
@@ -129,7 +129,7 @@ export function renderCover(doc: LegalDoc): string {
 
 export function renderDoc(doc: LegalDoc, opts: RenderOptions = {}): string {
 	const part = opts.part ?? 'all'
-	let html = isLatin(doc)
+	let html = isLatinDoc(doc)
 		? `<article class="cd-doc cd-latin cd-style-${doc.styleId} cd-lang-${doc.lang}" lang="${doc.lang}">`
 		: `<article class="cd-doc cd-indent-${doc.config.paragraph.indent}${doc.config.paragraph.hang === 'text' ? ' cd-hang-text' : ''}">`
 	if (part !== 'body') html += renderCover(doc)
@@ -148,7 +148,7 @@ function renderBody(doc: LegalDoc, start: string, entries: TocEntry[], opts: Ren
 	const parts = doc.preambleParts ?? []
 	const tocFirst = parts[0]?.toc === true
 	if (tocFirst) html += renderToc(doc, entries, opts.tocPages)
-	if (doc.title) html += `<h1 class="cd-title">${esc(doc.title)}</h1>`
+	if (doc.title) html += `<h1 class="cd-title">${escHtml(doc.title)}</h1>`
 	const rest = tocFirst ? parts.slice(1) : parts
 	if (rest.length)
 		html += `<section class="cd-preamble">${rest.map((p) => (p.toc ? renderToc(doc, entries, opts.tocPages) : p.signatures ? SIGNATURE_TABLE_SLOT : renderRich(p.md, p.props))).join('')}</section>`
@@ -157,7 +157,7 @@ function renderBody(doc: LegalDoc, start: string, entries: TocEntry[], opts: Ren
 		const chId = doc.toc ? ` id="toc-c${ci}"` : ''
 		const body = () => (ch.parts ? renderRichParts(ch.parts) : renderRich(ch.raw))
 		if (ch.kind === 'appendix') {
-			html += `<section${propsAttrs(ch.props, 'cd-appendix')} data-line="${ch.line}"><h2 class="cd-appendix-title"${chId}>${esc(chapterHeading(ch, doc))}</h2>${body()}</section>`
+			html += `<section${propsAttrs(ch.props, 'cd-appendix')} data-line="${ch.line}"><h2 class="cd-appendix-title"${chId}>${escHtml(chapterHeading(ch, doc))}</h2>${body()}</section>`
 			return
 		}
 		if (ch.kind === 'closing') {
@@ -166,7 +166,7 @@ function renderBody(doc: LegalDoc, start: string, entries: TocEntry[], opts: Ren
 		}
 		html += `<section${propsAttrs(ch.props, `cd-chapter cd-${ch.kind}`)}>`
 		const heading = chapterHeading(ch, doc)
-		if (heading) html += `<h2 class="cd-chapter-title"${chId} data-line="${ch.line}">${esc(heading)}</h2>`
+		if (heading) html += `<h2 class="cd-chapter-title"${chId} data-line="${ch.line}">${escHtml(heading)}</h2>`
 		html += renderParagraphs(ch.intro, doc)
 		html += ch.articles.map((a) => renderArticle(a, doc)).join('')
 		html += `</section>`
@@ -180,7 +180,7 @@ function renderParts(parts: Part[]): string {
 		const segs = p.text.split('\n')
 		segs.forEach((s, i) => {
 			if (i > 0) lines.push('')
-			if (s) lines[lines.length - 1] += p.changed ? `<u class="cd-chg">${esc(s)}</u>` : esc(s)
+			if (s) lines[lines.length - 1] += p.changed ? `<u class="cd-chg">${escHtml(s)}</u>` : escHtml(s)
 		})
 	}
 	return lines.map((l) => `<p>${l || '&nbsp;'}</p>`).join('')
@@ -192,7 +192,7 @@ function renderInline(parts: InlinePart[]): string {
 		p.text.split('\n').forEach((s, i) => {
 			if (i > 0) lines.push('')
 			if (!s) return
-			const t = esc(s)
+			const t = escHtml(s)
 			lines[lines.length - 1] += p.op === 'add' ? `<ins class="cd-ins">${t}</ins>` : p.op === 'del' ? `<del class="cd-del">${t}</del>` : t
 		})
 	}
@@ -230,6 +230,6 @@ export function renderCompareTable(rows: CompareRow[], opts: CompareOptions = {}
 			return `<tr class="${cls}"><td>${left}</td><td>${right}</td></tr>`
 		})
 		.join('')
-	const caption = opts.title ? `<caption>${esc(opts.title)}</caption>` : ''
+	const caption = opts.title ? `<caption>${escHtml(opts.title)}</caption>` : ''
 	return `<table class="cd-compare">${caption}<thead><tr><th>${words.revised}</th><th>${words.current}</th></tr></thead><tbody>${body}</tbody></table>`
 }

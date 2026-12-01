@@ -3,8 +3,9 @@ import { blankChain, isSectionMarker, isSignaturesMarker, signaturesMarkerLine, 
 import { readConfig, type DocConfig } from './config'
 import { blockLines } from './blocks'
 import { onLocale, t as tr } from './i18n'
-import { legalStyle, resolveStyle, type ArticleNo, type RefTarget, type DocLang, type LegalStyle, type StyleId } from './legal-styles'
+import { isLatinDoc, legalStyle, resolveLegalStyle, type ArticleNo, type RefTarget, type DocLang, type LegalStyle, type StyleId } from './legal-styles'
 import { extractProps, stripInlineProps, type CdProps } from './cd-prop'
+import { CONFIG_MARK_RE, FENCE_OPEN_RE, FRONTMATTER_RE } from './md-patterns'
 
 export interface Item {
 	level: number
@@ -114,8 +115,6 @@ function parseHeading(content: string): { text: string; id?: string; flags: Set<
 	return { text: text.trim(), id, flags }
 }
 
-const FRONTMATTER_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/
-
 function blankFrontmatter(source: string): string {
 	return source.replace(FRONTMATTER_RE, (m) => m.replace(/[^\r\n]/g, ''))
 }
@@ -172,7 +171,7 @@ function takeFrontParts(source: string): FrontParts {
 	const at = (i: number, m: string) => warnings.push(tr().checks.atLine(i + 1, m))
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i]
-		const f = /^\s*(`{3,}|~{3,})/.exec(line)
+		const f = FENCE_OPEN_RE.exec(line)
 		if (fence) {
 			if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = ''
 			continue
@@ -243,7 +242,7 @@ function parseUncached(input: string): LegalDoc {
 	const tokens = md.parse(source, {})
 
 	const refs: Record<string, Article> = Object.create(null)
-	const { id: styleId, lang } = resolveStyle(config, source)
+	const { id: styleId, lang } = resolveLegalStyle(config, source)
 	const doc: LegalDoc = { title: '', config, warnings, preamble: '', chapters: [], refs, styleId, lang }
 	if (signed.chain) doc.signatures = signed.chain
 	const preambleRanges: [number, number, true?][] = []
@@ -300,7 +299,7 @@ function parseUncached(input: string): LegalDoc {
 				}
 				continue
 			}
-			if (t.type === 'html_block' && (/<!--\s*clausedown/.test(t.content) || isSectionMarker(t.content))) continue
+			if (t.type === 'html_block' && (CONFIG_MARK_RE.test(t.content) || isSectionMarker(t.content))) continue
 			if (!chapter && seenTitle) preambleRanges.push([t.map[0], t.map[1]])
 			if (chapter?.kind === 'closing' || chapter?.kind === 'appendix') {
 				const part = lines.slice(t.map[0], t.map[1]).join('\n')
@@ -560,7 +559,7 @@ export function chapterHeading(ch: Chapter, doc?: LegalDoc): string {
 export const articleTitle = (a: Article, doc: LegalDoc): string => (a.title ? stripInlineProps(resolveRefs(a.title, doc)) : '')
 
 export function articleLines(a: Article, doc: LegalDoc): string[] {
-	if (doc.styleId && doc.styleId !== 'ja') return latinArticleLines(a, doc)
+	if (isLatinDoc(doc)) return latinArticleLines(a, doc)
 	const { config } = doc
 	const out: string[] = []
 	const step = config.paragraph.indent === 'nested' ? 1 : 0
@@ -569,7 +568,7 @@ export function articleLines(a: Article, doc: LegalDoc): string[] {
 	if (config.article.title === 'above' && a.title && !a.deleted) out.push(`（${articleTitle(a, doc)}）`)
 	const head = config.article.title === 'inline' && a.title && !a.deleted ? `${a.label}（${articleTitle(a, doc)}）` : a.label
 	if (a.deleted) {
-		out.push(`${head}　削除`)
+		out.push(docStyle(doc).deletedLine(a.label))
 		return out
 	}
 	const pushBlocks = (blocks: string[], level: number) => {
@@ -635,7 +634,7 @@ function latinArticleLines(a: Article, doc: LegalDoc): string[] {
 
 export function introLines(ch: Chapter, doc: LegalDoc): string[] {
 	const out: string[] = []
-	const latin = !!doc.styleId && doc.styleId !== 'ja'
+	const latin = isLatinDoc(doc)
 	const sp = latin ? ' ' : '　'
 	const indent = (n: number) => (latin ? LATIN_PAD : '　').repeat(n)
 	const r = (s: string) => stripInlineProps(resolveRefs(s, doc)).replace(/\n/g, latin ? ' ' : '')

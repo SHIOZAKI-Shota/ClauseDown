@@ -1,5 +1,7 @@
 import { parseLegal } from './legal-parser'
 import { t } from './i18n'
+import { escRegExp } from './escape'
+import { FENCED_BLOCK_RE, FRONTMATTER_RE } from './md-patterns'
 
 export interface Definition {
 	term: string
@@ -23,9 +25,9 @@ function maskIgnored(source: string): string {
 	const hide = (re: RegExp) => {
 		out = out.replace(re, blank)
 	}
-	hide(/^---\n[\s\S]*?\n---(?=\n|$)/)
+	hide(FRONTMATTER_RE)
 	hide(/<!--[\s\S]*?-->/g)
-	hide(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[ \t]*\1[ \t]*$/gm)
+	hide(FENCED_BLOCK_RE)
 	hide(/\[\[[^\]\n]*\]\]/g)
 	hide(/\{[^{}\n]*\}/g)
 	const title = /^# [^\n]*/m.exec(out)
@@ -103,11 +105,9 @@ function scopes(source: string, starts: number[]): [number, number][] {
 		.filter(([a, b]) => b > a)
 }
 
-const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 function latinTermRe(term: string): RegExp {
-	const forms = [escRe(term) + "(?:s|es|['\u2019]s|s['\u2019])?"]
-	if (/[^aeiou]y$/i.test(term)) forms.push(escRe(term.slice(0, -1)) + "ies(?:['\u2019])?")
+	const forms = [escRegExp(term) + "(?:s|es|['\u2019]s|s['\u2019])?"]
+	if (/[^aeiou]y$/i.test(term)) forms.push(escRegExp(term.slice(0, -1)) + "ies(?:['\u2019])?")
 	return new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.join('|')})(?![\\p{L}\\p{N}])`, 'gu')
 }
 

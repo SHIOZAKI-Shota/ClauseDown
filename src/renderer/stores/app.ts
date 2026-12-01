@@ -18,21 +18,21 @@ import { canApprove, DEFAULT_RULES, reviewStatus, type Reviewer, type ReviewStat
 import { FORGE_LABEL, type ForgeKind } from '@shared/forge'
 import { DEFAULT_PREFS, type AppPrefs, type DocStyle, type RecentDoc } from '@shared/prefs'
 import { messagesOf, resolveLocale, setLocale } from '@shared/i18n'
-import { resolveStyle, type StyleLayers } from '@shared/folder-style'
+import { resolveFolderStyle, type StyleLayers } from '@shared/folder-style'
 import { ipcError, sameJson, toPlain } from '~/utils/ipc'
 import { useDebounced } from '~/composables/useDebounced'
 import { revealLabel } from '~/utils/platform'
 import { dissolveSection, placeRepo, renameSection } from '@shared/repo-sections'
-import { isDocView, useNav, type View } from './nav'
+import { isDocView, isRepolessView, useNav, type View } from './nav'
 import { useRepoBadges } from './badges'
 import { useStoredRef } from '~/composables/useStoredRef'
-
-export type { View }
+import { isEnabled, type ExperimentId } from '@shared/experiments'
 
 export const useApp = defineStore('app', () => {
 	const toast = useToast()
 
 	const settings = shallowRef<AppSettings | null>(null)
+	const experiment = (id: ExperimentId) => isEnabled(settings.value, id)
 	const view = ref<View>('home')
 	const settingsTab = ref<Partial<Record<'setup' | 'repo', string>>>({})
 	const paletteOpen = ref(false)
@@ -109,7 +109,7 @@ export const useApp = defineStore('app', () => {
 	const locale = computed(() => resolveLocale(prefs.value.language, systemLanguages.value))
 	watch(locale, (l) => setLocale(l), { immediate: true, flush: 'sync' })
 	const t = computed(() => messagesOf(locale.value))
-	const styleFor = (path: string) => resolveStyle(prefs.value.docStyle, styleLayers.value, path).style
+	const styleFor = (path: string) => resolveFolderStyle(prefs.value.docStyle, styleLayers.value, path).style
 	const style = computed<DocStyle>((prev) => {
 		const next = styleFor(currentPath.value ?? '')
 		return prev && sameJson(prev, next) ? prev : next
@@ -290,11 +290,11 @@ export const useApp = defineStore('app', () => {
 		if (!wasCurrent) return
 		resetRepoView()
 		if (!repos.length) {
-			if (!['home', 'setup', 'about'].includes(view.value)) view.value = 'home'
+			if (!isRepolessView(view.value)) view.value = 'home'
 			return
 		}
 		await refreshDocs()
-		if (!['home', 'setup', 'about'].includes(view.value)) view.value = 'home'
+		if (!isRepolessView(view.value)) view.value = 'home'
 	}
 
 	async function openRecent(r: RecentDoc) {
@@ -570,6 +570,7 @@ export const useApp = defineStore('app', () => {
 		styleFor,
 		forge,
 		forgeLabel,
+		experiment,
 		accounts,
 		refreshAccounts,
 		me,

@@ -1,11 +1,11 @@
 import fs, { promises as fsp } from 'node:fs'
 import { sleep } from './util'
 import { t } from '../shared/i18n'
-import { join, sep } from 'node:path'
-import { repoKey } from './repo-lock'
+import { join } from 'node:path'
+import { isUnder, repoKey } from './paths'
 import git from './igit'
 import { disconnectRemote } from './git'
-import { remoteUrl } from './git-base'
+import { remoteUrl, repoPrivateFile } from './git-base'
 import { loadSettings } from './settings'
 import { knownBases, matchRemote } from '../shared/forge'
 import * as gh from './github'
@@ -25,14 +25,14 @@ async function emptyTarget(dest: string) {
 
 export async function duplicateRepo(src: string, parent: string, rawName: string): Promise<string> {
 	const dest = join(parent, checkFolderName(rawName))
-	if ((repoKey(dest) + sep).startsWith(repoKey(src) + sep)) throw new Error(t().errors.repoCopy.insideSource)
+	if (isUnder(repoKey(dest), repoKey(src))) throw new Error(t().errors.repoCopy.insideSource)
 	await emptyTarget(dest)
 	await fsp.cp(src, dest, { recursive: true, errorOnExist: true, force: false })
 	try {
 		await disconnectRemote(dest)
 		if ((await git.listRemotes({ fs, dir: dest })).some((r) => r.remote === 'upstream')) await git.deleteRemote({ fs, dir: dest, remote: 'upstream' })
-		await fsp.rm(join(dest, '.git', 'clausedown-pending-untags'), { force: true })
-		await fsp.rm(join(dest, '.git', 'clausedown-delivery-folders.json'), { force: true })
+		await fsp.rm(repoPrivateFile(dest, 'pendingUntags'), { force: true })
+		await fsp.rm(repoPrivateFile(dest, 'deliveryFolders'), { force: true })
 	} catch (e) {
 		await fsp.rm(dest, { recursive: true, force: true })
 		throw e

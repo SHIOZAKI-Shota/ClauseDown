@@ -25,7 +25,7 @@ import {
 } from 'docx'
 import MarkdownIt from 'markdown-it'
 import { chapterHeading, docStyle, resolveRefs, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
-import { compareWords, type DocLang } from './legal-styles'
+import { compareWords, isLatinDoc, isLatinLang, type DocLang } from './legal-styles'
 import { collapseUnchanged, type CompareRow, type Part } from './article-diff'
 import { parseFence, parseTable } from './blocks'
 import { isLatinFont, LATIN_FALLBACK, type DocStyle } from './prefs'
@@ -34,6 +34,7 @@ import { tableSpans } from './table-span'
 import { imageLine, inlineImages } from './images'
 import { displayLine, mathKey, useMath } from './math'
 import { tocEntries, tocName } from './toc'
+import { RICH_SPLIT_RE } from './md-patterns'
 
 export type Figures = Map<string, { png: Uint8Array; width: number; height: number }>
 export type Images = Map<string, { data: Uint8Array; type: 'png' | 'jpg' | 'gif'; width: number; height: number }>
@@ -318,7 +319,7 @@ function paragraphs(list: Paragraph[], out: Block[], ctx: Ctx, head?: string, in
 }
 
 function richBlocks(raw: string, out: Block[], ctx: Ctx, inherit?: CdProps) {
-	const re = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1\s*$|^(?:\|.*\|\s*\n?)+/gm
+	const re = RICH_SPLIT_RE
 	let last = 0
 	let first = inherit
 	const take = () => {
@@ -422,12 +423,12 @@ function latinArticle(a: Article, out: Block[], ctx: Ctx, inherit?: CdProps) {
 const articleGap = () => new DocxParagraph({ spacing: { before: 0, after: 0, line: 120, lineRule: LineRuleType.EXACT }, children: [] })
 
 function article(a: Article, out: Block[], ctx: Ctx, inherit?: CdProps) {
-	if (ctx.doc.styleId && ctx.doc.styleId !== 'ja') return latinArticle(a, out, ctx, inherit)
+	if (isLatinDoc(ctx.doc)) return latinArticle(a, out, ctx, inherit)
 	const style = ctx.doc.config.article.title
 	const own = mergeProps(inherit, a.props)
 	const body = inherited(own)
 	if (a.deleted) {
-		out.push(para(`${a.label}　削除`, 1, 1, { props: own }))
+		out.push(para(docStyle(ctx.doc).deletedLine(a.label), 1, 1, { props: own }))
 		return
 	}
 	if (style === 'above' && a.title) {
@@ -579,7 +580,7 @@ export function docToDocx(doc: LegalDoc, figures?: Figures, style?: DocStyle, im
 		cover = []
 		partsBlocks(doc.cover.parts, cover, ctx)
 	}
-	return build(out, false, style, !!doc.styleId && doc.styleId !== 'ja', { cover, pageNumbers: style?.pageNumbers, updateFields: !!doc.toc })
+	return build(out, false, style, isLatinDoc(doc), { cover, pageNumbers: style?.pageNumbers, updateFields: !!doc.toc })
 }
 
 function cellParas(parts: Part[], fallback?: string): DocxParagraph[] {
@@ -627,7 +628,7 @@ export function compareToDocx(rows: CompareRow[], opts: { title?: string; omitUn
 	const children: (DocxParagraph | Table)[] = []
 	if (opts.title) children.push(new DocxParagraph({ alignment: AlignmentType.CENTER, children: [new TextRun(opts.title)] }))
 	children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: tableRows }))
-	return build(children, true, opts.style, !!opts.lang && opts.lang !== 'ja')
+	return build(children, true, opts.style, isLatinLang(opts.lang))
 }
 
 function inlineParas(r: CompareRow): DocxParagraph[] {
@@ -665,7 +666,7 @@ export function inlineToDocx(rows: CompareRow[], opts: { title?: string; omitUnc
 			alignment: AlignmentType.CENTER,
 			children: [
 				new TextRun({ text: w.deletedText, color: 'C02626', strike: true }),
-				new TextRun(opts.lang && opts.lang !== 'ja' ? '  ' : '　'),
+				new TextRun(isLatinLang(opts.lang) ? '  ' : '　'),
 				new TextRun({ text: w.addedText, color: '1D4ED8', underline: {} }),
 			],
 		}),
@@ -675,5 +676,5 @@ export function inlineToDocx(rows: CompareRow[], opts: { title?: string; omitUnc
 		if (r.status === 'omitted') children.push(new DocxParagraph({ alignment: AlignmentType.CENTER, children: [new TextRun(w.omitted)] }))
 		else children.push(...inlineParas(r))
 	})
-	return build(children, false, opts.style, !!opts.lang && opts.lang !== 'ja')
+	return build(children, false, opts.style, isLatinLang(opts.lang))
 }

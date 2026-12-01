@@ -2,10 +2,9 @@ import { docStyle, parseLegal, REF_RE, warningLine, type Article, type Item, typ
 import { mermaidSvg, parseFence } from './blocks'
 import { checkDefinitions } from './definitions'
 import { formatNumber, type NumeralStyle } from './numerals'
-import type { RefTarget } from './legal-styles'
+import { branchSuffixJa, isLatinDoc, type RefTarget } from './legal-styles'
 import { t } from './i18n'
-
-const branchSuffix = (path: number[] | undefined, style: NumeralStyle) => (path ?? []).map((b) => `の${formatNumber(b, style)}`).join('')
+import { langFenceRe } from './md-patterns'
 
 interface LineInfo {
 	label: string
@@ -13,7 +12,7 @@ interface LineInfo {
 }
 
 function lineInfo(doc: LegalDoc): Map<number, LineInfo> {
-	return doc.styleId && doc.styleId !== 'ja' ? latinLineInfo(doc) : jaLineInfo(doc)
+	return isLatinDoc(doc) ? latinLineInfo(doc) : jaLineInfo(doc)
 }
 
 function jaLineInfo(doc: LegalDoc): Map<number, LineInfo> {
@@ -22,7 +21,7 @@ function jaLineInfo(doc: LegalDoc): Map<number, LineInfo> {
 	const itemStyle: NumeralStyle = doc.config.item.style === 'kanji' ? 'kanji' : style
 	const items = (list: Item[], prefix: string, article?: Article) => {
 		for (const it of list) {
-			const own = it.level === 1 ? `第${formatNumber(it.number, itemStyle)}号${branchSuffix(it.branchPath, itemStyle)}` : it.label
+			const own = it.level === 1 ? `第${formatNumber(it.number, itemStyle)}号${branchSuffixJa(it.branchPath, itemStyle)}` : it.label
 			const label = `${prefix}${own}`
 			if (it.line >= 0) out.set(it.line, { label, article })
 			items(it.children, label, article)
@@ -30,7 +29,7 @@ function jaLineInfo(doc: LegalDoc): Map<number, LineInfo> {
 	}
 	const paras = (list: Paragraph[], prefix: string, article?: Article) => {
 		for (const p of list) {
-			const label = `${prefix}第${formatNumber(p.number, style)}項${branchSuffix(p.branchPath, style)}`
+			const label = `${prefix}第${formatNumber(p.number, style)}項${branchSuffixJa(p.branchPath, style)}`
 			if (p.line >= 0) out.set(p.line, { label, article })
 			items(p.items, label, article)
 		}
@@ -157,7 +156,7 @@ export function checkDoc(input: string): DocIssue[] {
 		if (r[0] === '[[_TOC_]]' && doc.toc && lineOf(r.index) === doc.toc.line + 1) continue
 		if (!doc.refs[r[1].trim()]) out.push({ line: lineOf(r.index), severity: 'error', message: t().checks.missingRef(r[0], r[1].trim()) })
 	}
-	for (const f of source.matchAll(/^[ \t]*(`{3,}|~{3,})\s*mermaid[^\n]*\n([\s\S]*?)\n[ \t]*\1[ \t]*$/gm)) {
+	for (const f of source.matchAll(langFenceRe('mermaid'))) {
 		const fence = parseFence(f[0].replace(/^[ \t]+/gm, ''))
 		if (!fence) continue
 		const { error } = mermaidSvg(fence.body)
