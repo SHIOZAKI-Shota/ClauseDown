@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import type { SegmentItem } from '~/components/SegmentSwitch.vue'
 import { EXPERIMENTS, type ExperimentId } from '@shared/experiments'
 import { DEFAULT_JOSHI_ALLOW, PROOFREAD_RULES, ruleOn } from '@shared/proofread-rules'
@@ -13,6 +14,7 @@ import { LEGAL_CSS } from '@shared/legal-css'
 
 const app = useApp()
 const t = useT()
+const ask = useConfirm()
 const { set: setTheme } = useTheme()
 
 const demo = isDemo()
@@ -39,23 +41,28 @@ const SECTIONS = computed(() =>
 )
 const st = computed(() => t.value.settings)
 
-const resetting = ref<'prefs' | 'all' | null>(null)
-const resetBusy = ref(false)
-async function resetPrefs() {
-	resetBusy.value = true
-	try {
-		await app.resetPrefs()
-		await setTheme('system')
-		app.notify(st.value.developer.resetPrefsDone)
-		resetting.value = null
-	} finally {
-		resetBusy.value = false
-	}
+function resetPrefs() {
+	const d = st.value.developer
+	return ask({
+		title: d.resetPrefsTitle,
+		description: d.resetPrefsConfirm,
+		confirmLabel: d.resetPrefsButton,
+		action: async () => {
+			await app.resetPrefs()
+			await setTheme('system')
+			app.notify(d.resetPrefsDone)
+		},
+	})
 }
-async function resetAll() {
-	resetBusy.value = true
-	await app.run(() => window.api.resetAll())
-	resetBusy.value = false
+function resetAll() {
+	const d = st.value.developer
+	return ask({
+		title: d.resetAll,
+		description: d.resetAllConfirm,
+		confirmLabel: d.resetAllButton,
+		color: 'error',
+		action: () => app.run(() => window.api.resetAll()),
+	})
 }
 
 const { saved, flash } = useSavedFlash()
@@ -159,9 +166,7 @@ const samplesBusy = ref(false)
 async function addSamples() {
 	const parent = await window.api.pickFolder()
 	if (!parent) return
-	samplesBusy.value = true
-	const made = await app.run(() => window.api.createSamples(parent))
-	samplesBusy.value = false
+	const made = await app.run(() => window.api.createSamples(parent), undefined, { flag: samplesBusy })
 	if (!made) return
 	const repos = [...app.settings!.repos.filter((r) => !made.some((m) => m.dir === r.dir)), ...made]
 	await app.saveSettings({ ...app.settings!, repos })
@@ -444,18 +449,11 @@ const GUIDE_KEYS = [
 					size="sm"
 					color="neutral"
 					variant="outline"
-					@click="resetting = 'prefs'"
+					@click="resetPrefs"
 				/>
 			</SettingRow>
 			<SettingRow :label="t.settings.developer.resetAll" :description="t.settings.developer.resetAllDesc">
-				<UButton
-					:label="t.settings.developer.resetAllButton"
-					icon="i-lucide-trash-2"
-					size="sm"
-					color="error"
-					variant="outline"
-					@click="resetting = 'all'"
-				/>
+				<UButton :label="t.settings.developer.resetAllButton" icon="i-lucide-trash-2" size="sm" color="error" variant="outline" @click="resetAll" />
 			</SettingRow>
 
 			<h3>{{ t.settings.developer.experiments }}</h3>
@@ -485,26 +483,6 @@ const GUIDE_KEYS = [
 			</template>
 		</SettingsSection>
 	</SettingsLayout>
-
-	<ConfirmModal
-		:open="resetting === 'prefs'"
-		:title="t.settings.developer.resetPrefsTitle"
-		:description="t.settings.developer.resetPrefsConfirm"
-		:confirm-label="t.settings.developer.resetPrefsButton"
-		:loading="resetBusy"
-		@update:open="(v) => !v && (resetting = null)"
-		@confirm="resetPrefs"
-	/>
-	<ConfirmModal
-		:open="resetting === 'all'"
-		:title="t.settings.developer.resetAll"
-		:description="t.settings.developer.resetAllConfirm"
-		:confirm-label="t.settings.developer.resetAllButton"
-		color="error"
-		:loading="resetBusy"
-		@update:open="(v) => !v && (resetting = null)"
-		@confirm="resetAll"
-	/>
 </template>
 
 <style scoped>

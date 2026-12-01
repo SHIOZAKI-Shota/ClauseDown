@@ -73,9 +73,7 @@ const reloading = ref(false)
 async function postComment() {
 	const n = detail.value?.n
 	if (!n || !draft.value.trim() || posting.value) return
-	posting.value = true
-	const ok = await app.runOk(() => window.api.commentIssue(dir, n, draft.value), t.value.issues.commented)
-	posting.value = false
+	const ok = await app.runOk(() => window.api.commentIssue(dir, n, draft.value), t.value.issues.commented, { flag: posting })
 	if (!ok) return
 	draft.value = ''
 	await open(n)
@@ -104,9 +102,7 @@ function startNew(draft?: { title: string; body: string }) {
 
 const saving = ref(false)
 async function create() {
-	saving.value = true
-	const made = await app.run(() => window.api.createIssue(dir, { title: newTitle.value, body: newBody.value }), t.value.issues.created)
-	saving.value = false
+	const made = await app.run(() => window.api.createIssue(dir, { title: newTitle.value, body: newBody.value }), t.value.issues.created, { flag: saving })
 	if (!made) return
 	await load()
 	filter.value = 'open'
@@ -122,9 +118,7 @@ function startEdit() {
 
 async function saveEdit() {
 	if (!detail.value) return
-	saving.value = true
-	const ok = await app.run(() => window.api.updateIssue(dir, detail.value!.n, { title: editTitle.value, body: editBody.value }))
-	saving.value = false
+	const ok = await app.run(() => window.api.updateIssue(dir, detail.value!.n, { title: editTitle.value, body: editBody.value }), undefined, { flag: saving })
 	if (!ok) return
 	editing.value = false
 	await Promise.all([load(), open(detail.value.n)])

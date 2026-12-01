@@ -322,6 +322,22 @@ describe('画面', () => {
 		expect(got?.[0].signers).toHaveLength(1)
 	})
 
+	it('文書の一覧：右クリックから削除すると、本文と注記のある確認を経て、版として記録する', async () => {
+		await git.createDoc(dir, '削除する文書.md', '削除する文書')
+		await git.saveVersion(dir, { message: '削除する文書を追加' })
+		await store(`s.view = 'docs'`)
+		await store(`return s.refreshDocs()`)
+		const row = win.locator('[data-path="削除する文書.md"]').filter({ visible: true }).first()
+		await row.waitFor()
+		await row.click({ button: 'right' })
+		await win.getByRole('menuitem', { name: '削除' }).click()
+		await seen('「削除する文書」を削除し、削除したことを版として記録します。')
+		await seen('これまでの版は履歴に残ります。版を保存していない変更は失われます。')
+		await win.getByRole('button', { name: '削除する', exact: true }).click()
+		await expect.poll(() => fs.existsSync(join(dir, '削除する文書.md'))).toBe(false)
+		await expect.poll(async () => (await git.log(dir))[0].message).toContain('削除する文書')
+	})
+
 	it('ここまでの画面でエラーが出ていない', () => {
 		expect(errors).toEqual([])
 	})

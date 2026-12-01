@@ -25,7 +25,6 @@ const SECTIONS = computed(() => [
 const { saved, flash } = useSavedFlash()
 const publishing = ref(false)
 const changing = ref(false)
-const disconnecting = ref(false)
 
 const repoName = ref(app.repo?.name ?? '')
 watch(
@@ -60,7 +59,9 @@ const account = computed(() => {
 	return [...app.accounts].sort((a, b) => b.base.length - a.base.length).find((a) => url.startsWith(a.base + '/'))
 })
 async function disconnect() {
-	disconnecting.value = false
+	const r = t.value.repo.settings
+	if (!(await ask({ title: r.disconnect, description: r.disconnectConfirmDesc(webUrl.value ?? ''), confirmLabel: r.disconnectConfirm, color: 'error' })))
+		return
 	await app.disconnectRemote()
 }
 
@@ -238,14 +239,7 @@ watch(
 					<UButton :label="t.repo.settings.change" icon="i-lucide-pencil" size="sm" color="neutral" variant="outline" @click="changing = true" />
 				</SettingRow>
 				<SettingRow :label="t.repo.settings.disconnect" :description="t.repo.settings.disconnectDesc">
-					<UButton
-						:label="t.repo.settings.disconnectButton"
-						icon="i-lucide-unlink"
-						size="sm"
-						color="error"
-						variant="outline"
-						@click="disconnecting = true"
-					/>
+					<UButton :label="t.repo.settings.disconnectButton" icon="i-lucide-unlink" size="sm" color="error" variant="outline" @click="disconnect" />
 				</SettingRow>
 				<p v-if="app.forge === 'github'" class="muted">{{ t.repo.settings.githubNote }}</p>
 				<p v-else-if="app.forge === 'gitlab'" class="muted">{{ t.repo.settings.gitlabNote }}</p>
@@ -259,14 +253,6 @@ watch(
 	</SettingsLayout>
 	<PublishRepoModal v-if="publishing" v-model:open="publishing" />
 	<ChangeRemoteModal v-if="changing" v-model:open="changing" />
-	<ConfirmModal
-		v-model:open="disconnecting"
-		:title="t.repo.settings.disconnect"
-		:confirm-label="t.repo.settings.disconnectConfirm"
-		color="error"
-		:description="t.repo.settings.disconnectConfirmDesc(webUrl ?? '')"
-		@confirm="disconnect"
-	/>
 </template>
 
 <style scoped>

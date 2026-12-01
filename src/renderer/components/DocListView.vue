@@ -145,15 +145,7 @@ const docs = computed(() => {
 const showPath = computed(() => searching.value || recursive.value)
 const relPath = (d: DocFile) => (cwd.value && !searching.value ? d.path.slice(cwd.value.length + 1) : d.path)
 
-const target = ref<{ doc?: DocFile; folder?: string } | null>(null)
-function onContextMenu(e: MouseEvent) {
-	const el = e.target as HTMLElement
-	const path = el.closest<HTMLElement>('[data-path]')?.dataset.path
-	const folder = el.closest<HTMLElement>('[data-folder]')?.dataset.folder
-	const doc = path ? app.docs.find((d) => d.path === path) : undefined
-	target.value = doc ? { doc } : folder !== undefined ? { folder } : null
-}
-const newDocIn = (folder: string) => (app.dialog = { kind: 'newDoc', folder: folder || undefined })
+const { contextTarget: target, onContextMenu, newDocIn } = actions
 const menu = computed<ContextMenuItem[][]>(() => {
 	const m = t.value.docs
 	const tg = target.value
@@ -487,8 +479,6 @@ const VIEWS = computed(() => [
 				</div>
 			</SidePane>
 		</div>
-
-		<DocActionModals :actions="actions" />
 	</div>
 </template>
 

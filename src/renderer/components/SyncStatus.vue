@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { FORGE_LABEL } from '@shared/forge'
 import { useApp } from '~/stores/app'
@@ -6,10 +7,10 @@ import { useT } from '~/composables/useT'
 
 const app = useApp()
 const t = useT()
+const ask = useConfirm()
 const showConflicts = ref(false)
 const publishing = ref(false)
 const changing = ref(false)
-const disconnecting = ref(false)
 
 const local = computed(() => app.syncState?.state === 'local' || !app.repo?.url)
 const status = computed(() => {
@@ -81,12 +82,13 @@ const menu = computed<DropdownMenuItem[][]>(() => {
 					{ label: m.changeRemote, icon: 'i-lucide-pencil', onSelect: () => (changing.value = true) },
 					{ label: m.forgeSettings, icon: 'i-lucide-settings-2', onSelect: () => app.openSettings('repo', 'forge') },
 				],
-				[{ label: m.disconnect, icon: 'i-lucide-unlink', color: 'error', onSelect: () => (disconnecting.value = true) }],
+				[{ label: m.disconnect, icon: 'i-lucide-unlink', color: 'error', onSelect: () => void disconnect() }],
 			]
 })
 
 async function disconnect() {
-	disconnecting.value = false
+	const s = t.value.sync.status
+	if (!(await ask({ title: s.disconnectTitle, description: s.disconnectDesc(webUrl.value ?? ''), confirmLabel: s.disconnectConfirm, color: 'error' }))) return
 	await app.disconnectRemote()
 }
 
@@ -134,14 +136,6 @@ watch(
 		<ConflictModal v-if="showConflicts && app.syncState?.state === 'diverged'" :state="app.syncState" @close="showConflicts = false" />
 		<PublishRepoModal v-if="publishing" v-model:open="publishing" />
 		<ChangeRemoteModal v-if="changing" v-model:open="changing" />
-		<ConfirmModal
-			v-model:open="disconnecting"
-			:title="t.sync.status.disconnectTitle"
-			:confirm-label="t.sync.status.disconnectConfirm"
-			color="error"
-			:description="t.sync.status.disconnectDesc(webUrl ?? '')"
-			@confirm="disconnect"
-		/>
 	</div>
 </template>
 

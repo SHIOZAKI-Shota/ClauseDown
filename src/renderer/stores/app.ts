@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
 import type {
 	AppSettings,
 	PolicyPending,
@@ -177,9 +177,10 @@ export const useApp = defineStore('app', () => {
 		})
 	}
 
-	async function run<T>(fn: () => Promise<T>, done?: string, opts: { busy?: boolean } = {}): Promise<T | undefined> {
+	async function run<T>(fn: () => Promise<T>, done?: string, opts: { busy?: boolean; flag?: Ref<boolean> } = {}): Promise<T | undefined> {
 		const counted = opts.busy ?? true
 		if (counted) busyCount.value++
+		if (opts.flag) opts.flag.value = true
 		try {
 			const r = await fn()
 			if (done) notify(done)
@@ -189,6 +190,7 @@ export const useApp = defineStore('app', () => {
 			return undefined
 		} finally {
 			if (counted) busyCount.value--
+			if (opts.flag) opts.flag.value = false
 		}
 	}
 
@@ -200,11 +202,15 @@ export const useApp = defineStore('app', () => {
 			notify(t.value.common.copyFailed, true)
 		}
 	}
-	async function runOk(fn: () => Promise<unknown>, done?: string): Promise<boolean> {
-		const ok = await run(async () => {
-			await fn()
-			return true
-		}, done)
+	async function runOk(fn: () => Promise<unknown>, done?: string, opts: { flag?: Ref<boolean> } = {}): Promise<boolean> {
+		const ok = await run(
+			async () => {
+				await fn()
+				return true
+			},
+			done,
+			opts,
+		)
 		return !!ok
 	}
 

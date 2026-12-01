@@ -144,31 +144,24 @@ async function duplicate() {
 	const name = dupName.value.trim()
 	if (!r || !name || !dupParent.value) return
 	if (r.dir === app.repoDir) await app.flushEditor()
-	dupBusy.value = true
-	const dest = await app.run(() => window.api.duplicateRepo(r.dir, dupParent.value, name))
-	dupBusy.value = false
+	const dest = await app.run(() => window.api.duplicateRepo(r.dir, dupParent.value, name), undefined, { flag: dupBusy })
 	if (!dest) return
 	await app.saveSettings({ ...app.settings!, repos: [...app.settings!.repos, { name, dir: dest }] })
 	dupOf.value = null
 	app.notify(st.value.repos.duplicated(r.name, name))
 }
 
-const forkOf = ref<RepoEntry | null>(null)
-const forkBusy = ref(false)
-const forkWhere = computed(() => {
-	const m = forkOf.value && forgeOf(forkOf.value)
-	return m ? FORGE_LABEL[m.kind] : ''
-})
-async function fork() {
-	const r = forkOf.value
-	if (!r) return
+function askFork(r: RepoEntry) {
+	const m = forgeOf(r)
+	const where = m ? FORGE_LABEL[m.kind] : ''
+	const s = st.value.repos
+	return ask({ title: s.forkWith(where), description: s.forkDesc(where, r.name), confirmLabel: s.fork, action: () => fork(r) })
+}
+async function fork(r: RepoEntry) {
 	if (r.dir === app.repoDir) await app.flushEditor()
-	forkBusy.value = true
 	const url = await app.run(() => window.api.forkRepo(r.dir))
-	forkBusy.value = false
 	if (!url) return
 	await app.setRepoUrl(r.dir, url)
-	forkOf.value = null
 	if (r.dir === app.repoDir) await app.refreshDocs()
 	app.notify(st.value.repos.forked(url.replace(/\.git$/, '')))
 }
@@ -235,7 +228,7 @@ function setSection(r: RepoEntry, v: string) {
 					color="neutral"
 					variant="ghost"
 					:title="t.settings.repos.forkTitle"
-					@click="forkOf = r"
+					@click="askFork(r)"
 				/>
 			</template>
 			<UButton :label="t.settings.repos.remove" size="sm" color="error" variant="ghost" :title="t.settings.repos.removeTitle" @click="removeRepo(r)" />
@@ -318,16 +311,6 @@ function setSection(r: RepoEntry, v: string) {
 			</div>
 		</template>
 	</UModal>
-
-	<ConfirmModal
-		:open="!!forkOf"
-		:title="t.settings.repos.forkWith(forkWhere)"
-		:confirm-label="t.settings.repos.fork"
-		:loading="forkBusy"
-		:description="t.settings.repos.forkDesc(forkWhere, forkOf?.name ?? '')"
-		@update:open="(v) => !v && !forkBusy && (forkOf = null)"
-		@confirm="fork"
-	/>
 </template>
 
 <style scoped>

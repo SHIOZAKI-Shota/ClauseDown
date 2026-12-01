@@ -483,3 +483,19 @@ button.cd-chip:hover {
 	font-size: var(--cd-fs-sm);
 	color: var(--ui-text-muted);
 }
+
+.cd-kind {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.cd-kind::before {
+	content: '';
+	flex-shrink: 0;
+	width: var(--kd, 9px);
+	height: var(--kd, 9px);
+	border-radius: 2px;
+	transform: rotate(45deg);
+	background: var(--k);
+}

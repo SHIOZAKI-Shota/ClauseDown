@@ -25,17 +25,9 @@ function onKey(e: KeyboardEvent) {
 }
 
 const actions = useDocActions()
-const { dragging, dropFolder, onDragOver, onDragLeave, onDrop } = actions
-const target = ref<{ doc?: string; folder?: string } | null>(null)
-function onContextMenu(e: MouseEvent) {
-	const el = e.target as HTMLElement
-	const doc = el.closest<HTMLElement>('[data-path]')?.dataset.path
-	const folder = el.closest<HTMLElement>('[data-folder]')?.dataset.folder
-	target.value = doc ? { doc } : folder !== undefined ? { folder } : null
-}
-const newDocIn = (folder?: string) => (app.dialog = { kind: 'newDoc', folder: folder || undefined })
+const { dragging, dropFolder, onDragOver, onDragLeave, onDrop, contextTarget: target, onContextMenu, newDocIn } = actions
 const menu = computed<ContextMenuItem[][]>(() => {
-	const doc = target.value?.doc ? app.docs.find((d) => d.path === target.value!.doc) : undefined
+	const doc = target.value?.doc
 	if (doc) return actions.docMenu(doc)
 	const folder = target.value?.folder
 	if (folder) return [[{ label: t.value.docs.newDocHere, icon: 'i-lucide-file-plus', onSelect: () => newDocIn(folder) }]]
@@ -61,8 +53,6 @@ const menu = computed<ContextMenuItem[][]>(() => {
 				</p>
 			</div>
 		</UContextMenu>
-
-		<DocActionModals :actions="actions" />
 	</div>
 </template>
 

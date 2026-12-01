@@ -5,6 +5,7 @@ import { SEAL_COLOR, SIGN_INK, sealSvg, type SealStyle, DEFAULT_MARK_MM } from '
 import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import { imageToPng, pngUrl, svgToPng } from '~/utils/seal-image'
+import { useSealThumbs } from '~/composables/useSealThumbs'
 
 export interface SealInsert {
 	png: Uint8Array
@@ -67,20 +68,10 @@ async function renderImage() {
 }
 watch([transparent, threshold], renderImage)
 
-const saved = ref<SealMeta[]>([])
-const savedUrls = ref<Record<string, string>>({})
+const { seals: saved, urls: savedUrls, load: loadSaved } = useSealThumbs(() => window.api.listSeals().catch(() => []))
 const picked = ref<SealMeta | null>(null)
-async function loadSaved() {
-	saved.value = (await window.api.listSeals().catch(() => [])) ?? []
-	for (const s of saved.value) {
-		if (savedUrls.value[s.id]) continue
-		const png = await window.api.readSeal(s.id).catch(() => null)
-		if (png) savedUrls.value = { ...savedUrls.value, [s.id]: pngUrl(png) }
-	}
-}
 watch(open, (v) => v && void loadSaved(), { immediate: true })
 onBeforeUnmount(() => {
-	Object.values(savedUrls.value).forEach((u) => URL.revokeObjectURL(u))
 	if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
 })
 

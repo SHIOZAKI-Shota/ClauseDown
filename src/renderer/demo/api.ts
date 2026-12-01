@@ -15,7 +15,8 @@ import type {
 import { newDocText } from '@shared/doc-preset'
 import { issueRefs } from '@shared/issue-refs'
 import { autoMerge } from '@shared/merge3'
-import { DELIVERY_KIND, effectivePeriods, expand, fromEffective, kindMap, type Occurrence, type ScheduleItem } from '@shared/schedule'
+import { buildSchedule, expand, fromEffective, kindMap, type Occurrence, type ScheduleItem } from '@shared/schedule'
+import { localYmd } from '@shared/date'
 import { t } from '@shared/i18n'
 import { DEFAULT_SIGNING } from '@shared/signing'
 import { proofreadInBrowser } from './proofread'
@@ -73,8 +74,6 @@ function repoOf(dir: string): DemoRepo {
 
 const nowIso = () => new Date().toISOString()
 const nowSec = () => Math.floor(Date.now() / 1000)
-const pad = (n: number) => String(n).padStart(2, '0')
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const docsOf = (repo: DemoRepo) =>
 	Object.entries(workOf(repo))
 		.filter(([p]) => isMdPath(p))
@@ -213,40 +212,8 @@ function analyze(repo: DemoRepo, into: string, from: string) {
 }
 
 function occurrencesOf(repo: DemoRepo, from: string, to: string, today: string) {
-	const tags = allEffective(repo)
-	const items: Occurrence[] = expand(repo.events, repo.kinds, from, to, today)
-	items.push(
-		...fromEffective(
-			tags.filter((t) => t.date >= from && t.date <= to),
-			repo.kinds,
-		),
-	)
-	const k = kindMap(repo.kinds)(DELIVERY_KIND)
-	for (const d of repo.deliveries) {
-		const date = ymd(new Date(d.at))
-		if (date < from || date > to) continue
-		items.push({
-			key: `delivery:${d.id}`,
-			source: 'delivery',
-			id: d.id,
-			kind: DELIVERY_KIND,
-			title: `${d.title}${d.to ? ` → ${d.to}` : ''}`,
-			docPath: d.docPath,
-			date,
-			task: false,
-			done: false,
-			overdue: false,
-			repeat: false,
-			remind: k.remind,
-			oid: d.oid,
-		})
-	}
-	return {
-		kinds: repo.kinds,
-		events: repo.events.filter((e) => !e.deleted),
-		items: items.sort((a, b) => a.date.localeCompare(b.date)),
-		periods: effectivePeriods(tags),
-	}
+	const built = buildSchedule({ kinds: repo.kinds, events: repo.events, tags: allEffective(repo), deliveries: repo.deliveries }, from, to, today)
+	return { kinds: repo.kinds, events: repo.events.filter((e) => !e.deleted), ...built }
 }
 
 const toItem = (repo: DemoRepo, o: Occurrence): ScheduleItem => {
@@ -587,7 +554,7 @@ const impl: Omit<Api, DemoUnsupported> = {
 	scheduleAll: async (today, days = 365) => {
 		const d = new Date(`${today}T00:00:00`)
 		d.setDate(d.getDate() + Math.max(1, Math.min(3650, Math.trunc(days) || 365)))
-		const to = ymd(d)
+		const to = localYmd(d)
 		return state.repos
 			.flatMap((repo) => {
 				const occ = [

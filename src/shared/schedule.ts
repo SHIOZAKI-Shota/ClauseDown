@@ -1,5 +1,5 @@
 import { t, type Messages } from './i18n'
-import { DAY_MS, pad2 } from './date'
+import { DAY_MS, localYmd, pad2 } from './date'
 import { liveRecord } from './i18n/live'
 
 export interface EventKind {
@@ -295,4 +295,43 @@ export function dueReminders<T extends Occurrence>(list: T[], today: string): T[
 		if (o.overdue) return true
 		return o.date >= today && dayNum(o.date) - dayNum(today) <= o.remind
 	})
+}
+
+type EffectiveTagInfo = { docPath: string; date: string; oid?: string; message?: string; tag?: string }
+type DeliveryInfo = { id: string; title: string; to: string; docPath: string; at: string; oid: string }
+
+export function buildSchedule(
+	src: { kinds: EventKind[]; events: DueEvent[]; tags: EffectiveTagInfo[]; deliveries: DeliveryInfo[] },
+	from: string,
+	to: string,
+	today: string,
+): { items: Occurrence[]; periods: Period[] } {
+	const items = expand(src.events, src.kinds, from, to, today)
+	items.push(
+		...fromEffective(
+			src.tags.filter((t) => t.date >= from && t.date <= to),
+			src.kinds,
+		),
+	)
+	const k = kindMap(src.kinds)(DELIVERY_KIND)
+	for (const d of src.deliveries) {
+		const date = localYmd(new Date(d.at))
+		if (date < from || date > to) continue
+		items.push({
+			key: `delivery:${d.id}`,
+			source: 'delivery',
+			id: d.id,
+			kind: DELIVERY_KIND,
+			title: `${d.title}${d.to ? ` → ${d.to}` : ''}`,
+			docPath: d.docPath,
+			date,
+			task: false,
+			done: false,
+			overdue: false,
+			repeat: false,
+			remind: k.remind,
+			oid: d.oid,
+		})
+	}
+	return { items: items.sort(byDate), periods: effectivePeriods(src.tags) }
 }

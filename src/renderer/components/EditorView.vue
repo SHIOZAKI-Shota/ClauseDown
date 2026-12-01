@@ -48,7 +48,6 @@ const preview = ref<HTMLDivElement>()
 const showConfig = ref(false)
 const showSave = ref(false)
 const newDoc = ref(false)
-const confirmDiscard = ref(false)
 const cursorLine = ref(0)
 const cursor = { line: cursorLine }
 const history = ref({ undo: 0, redo: 0 })
@@ -617,7 +616,8 @@ function revertAi() {
 }
 
 async function discard() {
-	confirmDiscard.value = false
+	const d = t.value.editor.discardConfirm
+	if (!(await ask({ title: d.title, description: d.description, confirmLabel: d.confirm, color: 'error' }))) return
 	editor.value?.flush()
 	await nextTick()
 	cancelSave()
@@ -801,7 +801,7 @@ const viewModes = computed(() => [
 						size="sm"
 						color="error"
 						variant="ghost"
-						@click="confirmDiscard = true"
+						@click="discard"
 					/>
 				</UTooltip>
 				<UDropdownMenu :items="exportMenu">
@@ -1075,14 +1075,6 @@ const viewModes = computed(() => [
 			:doc-title="doc.title || docStem(path)"
 			@close="showSave = false"
 			@save="saveVersion"
-		/>
-		<ConfirmModal
-			v-model:open="confirmDiscard"
-			:title="t.editor.discardConfirm.title"
-			:description="t.editor.discardConfirm.description"
-			:confirm-label="t.editor.discardConfirm.confirm"
-			color="error"
-			@confirm="discard"
 		/>
 	</div>
 </template>

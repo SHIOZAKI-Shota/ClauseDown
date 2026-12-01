@@ -4,11 +4,13 @@ import { useApp } from '~/stores/app'
 import { allFolders, folderOf } from '~/utils/folders'
 import { revealLabel } from '~/utils/platform'
 import { t } from '@shared/i18n'
+import { useConfirm } from '~/composables/useConfirm'
 
 export type DocActions = ReturnType<typeof useDocActions>
 
 export function useDocActions() {
 	const app = useApp()
+	const ask = useConfirm()
 
 	async function afterChange(from: string, to: string | null) {
 		await app.refreshDocs()
@@ -24,15 +26,18 @@ export function useDocActions() {
 		if (app.prefs.pushOnSave) await app.sync()
 	}
 
-	const pendingMove = ref<{ doc: DocFile; folder: string } | null>(null)
-	function askMove(doc: DocFile, folder: string) {
+	async function askMove(doc: DocFile, folder: string) {
 		if (folderOf(doc.path) === folder) return
-		pendingMove.value = { doc, folder }
+		const m = t().docs.move
+		const ok = await ask({
+			title: m.title,
+			body: m.body(doc.title, folder),
+			note: m.note,
+			confirmLabel: folder ? m.confirmTo(folder) : m.confirmToRoot,
+		})
+		if (ok) await move({ doc, folder })
 	}
-	async function move() {
-		const m = pendingMove.value
-		if (!m) return
-		pendingMove.value = null
+	async function move(m: { doc: DocFile; folder: string }) {
 		await app.flushEditor()
 		const r = await app.run(() => window.api.moveDoc(app.repoDir!, m.doc.path, m.folder))
 		if (!r) return
@@ -56,11 +61,11 @@ export function useDocActions() {
 		if (to) app.notify(t().shell.docActions.copiedToRepo(doc.title, name, to))
 	}
 
-	const pendingDelete = ref<DocFile | null>(null)
-	async function remove() {
-		const d = pendingDelete.value
-		if (!d) return
-		pendingDelete.value = null
+	async function askRemove(d: DocFile) {
+		const m = t().docs.remove
+		if (await ask({ title: m.title, body: m.body(d.title), note: m.note, confirmLabel: m.confirm, color: 'error' })) await remove(d)
+	}
+	async function remove(d: DocFile) {
 		await app.flushEditor()
 		const r = await app.run(() => window.api.deleteDoc(app.repoDir!, d.path))
 		if (!r) return
@@ -68,6 +73,16 @@ export function useDocActions() {
 		app.notify(t().shell.docActions.deleted(d.title))
 		if (r.recorded) await afterRecorded()
 	}
+
+	const contextTarget = ref<{ doc?: DocFile; folder?: string } | null>(null)
+	function onContextMenu(e: MouseEvent) {
+		const el = e.target as HTMLElement
+		const path = el.closest<HTMLElement>('[data-path]')?.dataset.path
+		const folder = el.closest<HTMLElement>('[data-folder]')?.dataset.folder
+		const doc = path ? app.docs.find((d) => d.path === path) : undefined
+		contextTarget.value = doc ? { doc } : folder !== undefined ? { folder } : null
+	}
+	const newDocIn = (folder?: string) => (app.dialog = { kind: 'newDoc', folder: folder || undefined })
 
 	const folders = computed(() => allFolders(app.docs))
 	const missing = (dir: string) => (app.repoStates[dir] ?? 'ok') !== 'ok'
@@ -104,7 +119,7 @@ export function useDocActions() {
 					onSelect: () => app.run(() => window.api.showDocInFolder(app.repoDir!, d.path)),
 				},
 			],
-			[{ label: m.common.delete, icon: 'i-lucide-trash-2', color: 'error', onSelect: () => (pendingDelete.value = d) }],
+			[{ label: m.common.delete, icon: 'i-lucide-trash-2', color: 'error', onSelect: () => void askRemove(d) }],
 		]
 	}
 
@@ -134,14 +149,13 @@ export function useDocActions() {
 		e?.stopPropagation()
 		const d = dragging.value
 		onDragEnd()
-		if (d) askMove(d, folder)
+		if (d) void askMove(d, folder)
 	}
 
 	return {
-		pendingMove,
-		move,
-		pendingDelete,
-		remove,
+		contextTarget,
+		onContextMenu,
+		newDocIn,
 		docMenu,
 		dragging,
 		dropFolder,

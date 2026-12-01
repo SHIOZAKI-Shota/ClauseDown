@@ -86,9 +86,7 @@ function onKey(e: KeyboardEvent) {
 async function draftMessage() {
 	if (!app.repoDir) return
 	await app.flushEditor()
-	drafting.value = true
-	const text = await app.run(() => window.api.suggestVersionMessage(app.repoDir!))
-	drafting.value = false
+	const text = await app.run(() => window.api.suggestVersionMessage(app.repoDir!), undefined, { flag: drafting })
 	if (text) message.value = text
 }
 

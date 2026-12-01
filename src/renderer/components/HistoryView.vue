@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import { fmtDate } from '~/utils/format'
 import type { CommitInfo, SigInfo } from '@shared/api'
 import { useApp } from '~/stores/app'
@@ -7,6 +8,7 @@ import { useT } from '~/composables/useT'
 
 const app = useApp()
 const t = useT()
+const ask = useConfirm()
 const path = app.currentPath!
 const listPane = usePane('history', { size: 460, min: 300, max: 1000 })
 const onlyThis = ref(true)
@@ -14,7 +16,6 @@ const allBranches = ref(true)
 const commits = ref<CommitInfo[]>([])
 const selected = ref<string | null>(null)
 const content = ref<string | null | undefined>(undefined)
-const confirmRestore = ref(false)
 const showEffective = ref(false)
 const showLink = ref(false)
 const loading = ref(true)
@@ -59,7 +60,6 @@ const targetBranch = computed(() => {
 	const any = app.branches.find((b) => !b.current && names.includes(b.name))
 	return byTip ?? any ?? null
 })
-const confirmBring = ref(false)
 
 async function switchToTarget() {
 	const b = targetBranch.value
@@ -78,9 +78,18 @@ function compareWithCurrent() {
 	app.openCompare(selected.value!, 'work')
 }
 
+async function confirmRestore() {
+	const h = t.value.history
+	if (await ask({ title: h.restore, description: h.restoreDescription, confirmLabel: h.restoreConfirm })) await restore()
+}
+
+async function confirmBring() {
+	const h = t.value.history
+	const label = currentLabel.value
+	if (await ask({ title: h.copyTitle(label), description: h.copyDescription(label), confirmLabel: h.copyTitle(label) })) await restore()
+}
+
 async function restore() {
-	confirmRestore.value = false
-	confirmBring.value = false
 	if (typeof content.value !== 'string') return
 	const done = onCurrent.value ? t.value.history.restored : t.value.history.copied(currentLabel.value)
 	await app.run(() => window.api.writeDoc(app.repoDir!, path, content.value as string), done)
@@ -153,7 +162,7 @@ async function onEffectiveAdded() {
 						color="neutral"
 						variant="outline"
 						:disabled="typeof content !== 'string'"
-						@click="confirmRestore = true"
+						@click="confirmRestore"
 					/>
 					<template v-else>
 						<UTooltip :text="targetBranch ? '' : t.history.draftDeleted">
@@ -172,7 +181,7 @@ async function onEffectiveAdded() {
 							color="neutral"
 							variant="outline"
 							:disabled="typeof content !== 'string'"
-							@click="confirmBring = true"
+							@click="confirmBring"
 						/>
 					</template>
 				</div>
@@ -186,20 +195,6 @@ async function onEffectiveAdded() {
 			:path="path"
 			@close="showEffective = false"
 			@done="onEffectiveAdded"
-		/>
-		<ConfirmModal
-			v-model:open="confirmBring"
-			:title="t.history.copyTitle(currentLabel)"
-			:description="t.history.copyDescription(currentLabel)"
-			:confirm-label="t.history.copyTitle(currentLabel)"
-			@confirm="restore"
-		/>
-		<ConfirmModal
-			v-model:open="confirmRestore"
-			:title="t.history.restore"
-			:description="t.history.restoreDescription"
-			:confirm-label="t.history.restoreConfirm"
-			@confirm="restore"
 		/>
 	</div>
 </template>

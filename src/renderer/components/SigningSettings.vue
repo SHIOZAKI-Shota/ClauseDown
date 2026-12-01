@@ -8,6 +8,7 @@ import { useApp } from '~/stores/app'
 import { useT } from '~/composables/useT'
 import { useStoredRef } from '~/composables/useStoredRef'
 import { DAY_MS } from '@shared/date'
+import { useSealThumbs } from '~/composables/useSealThumbs'
 
 const app = useApp()
 const t = useT()
@@ -68,9 +69,7 @@ async function createKey() {
 		!(await ask({ title: s.value.commit.recreate, description: s.value.commit.confirmRecreate, confirmLabel: s.value.commit.recreate, color: 'error' }))
 	)
 		return
-	busy.value = true
-	const next = await app.run(() => window.api.generateSigningKey(status.value?.chip ? storage.value : 'app'))
-	busy.value = false
+	const next = await app.run(() => window.api.generateSigningKey(status.value?.chip ? storage.value : 'app'), undefined, { flag: busy })
 	if (next) status.value = next
 }
 async function removeKey() {
@@ -210,19 +209,9 @@ async function saveTsaPassword() {
 }
 const testTsa = () => app.run(() => window.api.testTimestamp(), s.value.pdf.tsaOk)
 
-const seals = ref<SealMeta[]>([])
-const sealUrls = ref<Record<string, string>>({})
+const { seals, urls: sealUrls, load: loadSeals } = useSealThumbs(() => app.run(() => window.api.listSeals()))
 const sealOpen = ref(false)
-async function loadSeals() {
-	seals.value = (await app.run(() => window.api.listSeals())) ?? []
-	for (const seal of seals.value) {
-		if (sealUrls.value[seal.id]) continue
-		const png = await window.api.readSeal(seal.id).catch(() => null)
-		if (png) sealUrls.value = { ...sealUrls.value, [seal.id]: URL.createObjectURL(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })) }
-	}
-}
 onMounted(loadSeals)
-onBeforeUnmount(() => Object.values(sealUrls.value).forEach((u) => URL.revokeObjectURL(u)))
 async function removeSeal(id: string) {
 	if (!(await ask({ title: s.value.seals.confirmRemove, confirmLabel: t.value.common.delete, color: 'error' }))) return
 	await app.run(() => window.api.deleteSeal(id))

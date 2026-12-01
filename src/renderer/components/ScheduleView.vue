@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm'
 import { addDays, inForceAt, KIND_COLORS, type DueEventInput, type EventKind, type Occurrence } from '@shared/schedule'
 import { useApp } from '~/stores/app'
 import { usePane } from '~/composables/usePane'
@@ -13,6 +14,7 @@ import { docStem } from '@shared/doc-path'
 const props = defineProps<{ all?: boolean }>()
 const app = useApp()
 const t = useT()
+const ask = useConfirm()
 const isAll = computed(() => !!props.all)
 const s = useSchedule(isAll)
 const pane = usePane('schedule', { size: 340, min: 280, max: 560 })
@@ -179,10 +181,9 @@ function addAt(date?: string, row?: string) {
 async function saved(input: DueEventInput, dir: string) {
 	if (await s.save(input, dir)) editing.value = null
 }
-const removing = ref<{ id: string; dir: string } | null>(null)
-async function remove() {
-	const r = removing.value!
-	removing.value = null
+async function remove(r: { id: string; dir: string }) {
+	const m = t.value.schedule
+	if (!(await ask({ title: m.removeTitle, body: m.removeBody, confirmLabel: m.remove, color: 'error' }))) return
 	editing.value = null
 	await s.remove(r.id, r.dir)
 	selKey.value = null
@@ -343,9 +344,8 @@ const moreItems = computed(() => [
 		<SidePane v-if="!isAll" :pane="pane" side="right" :label="sel ? t.schedule.detail : t.schedule.upcoming" icon="i-lucide-calendar-clock">
 			<section v-if="sel" class="detail">
 				<div class="d-head">
-					<span class="d-kind" :style="{ '--k': KIND_COLORS[kindOf(sel).color] }">{{ kindOf(sel).label }}</span>
-					<UBadge v-if="sel.overdue" :label="t.schedule.overdue" color="error" variant="subtle" size="sm" />
-					<UBadge v-else-if="sel.done" :label="t.schedule.done" color="success" variant="subtle" size="sm" />
+					<KindChip class="d-kind" :kind="kindOf(sel)" />
+					<DueBadges :o="sel" />
 					<UBadge v-if="sel.source === 'tag'" :label="t.schedule.hasVersion" color="primary" variant="subtle" size="sm" />
 					<span class="cd-grow" />
 					<UButton icon="i-lucide-x" size="xs" square color="neutral" variant="ghost" :aria-label="t.schedule.deselect" @click="selKey = null" />
@@ -390,15 +390,7 @@ const moreItems = computed(() => [
 					</template>
 				</dl>
 				<div class="d-actions">
-					<UButton
-						v-if="sel.task && sel.source === 'event'"
-						:label="sel.done ? t.schedule.undoDone : t.schedule.markDone"
-						:icon="sel.done ? 'i-lucide-undo-2' : 'i-lucide-check'"
-						size="sm"
-						:color="sel.done ? 'neutral' : 'primary'"
-						:variant="sel.done ? 'outline' : 'solid'"
-						@click="s.toggleDone(sel)"
-					/>
+					<DoneToggle v-if="sel.task && sel.source === 'event'" :o="sel" @toggle="s.toggleDone(sel)" />
 					<UButton
 						v-if="sel.source === 'event'"
 						:label="t.schedule.edit"
@@ -425,7 +417,7 @@ const moreItems = computed(() => [
 						size="sm"
 						color="error"
 						variant="ghost"
-						@click="removing = { id: sel.id, dir: sel.dir }"
+						@click="remove({ id: sel.id, dir: sel.dir })"
 					/>
 				</div>
 				<p v-if="sel.source !== 'event'" class="cd-muted hint">
@@ -498,18 +490,8 @@ const moreItems = computed(() => [
 			:dir="editing.dir"
 			@close="editing = null"
 			@save="saved"
-			@remove="(id, dir) => (removing = { id, dir })"
+			@remove="(id, dir) => remove({ id, dir })"
 		/>
-		<ConfirmModal
-			:open="!!removing"
-			:title="t.schedule.removeTitle"
-			:confirm-label="t.schedule.remove"
-			color="error"
-			@update:open="(v) => !v && (removing = null)"
-			@confirm="remove"
-		>
-			<p>{{ t.schedule.removeBody }}</p>
-		</ConfirmModal>
 	</div>
 </template>
 
@@ -618,20 +600,8 @@ const moreItems = computed(() => [
 }
 
 .d-kind {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
 	font-size: 12px;
 	font-weight: 700;
-}
-
-.d-kind::before {
-	content: '';
-	width: 9px;
-	height: 9px;
-	border-radius: 2px;
-	transform: rotate(45deg);
-	background: var(--k);
 }
 
 .d-title {

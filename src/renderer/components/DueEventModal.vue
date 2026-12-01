@@ -105,7 +105,7 @@ function save() {
 							:key="k.id"
 							type="button"
 							role="radio"
-							class="kind"
+							class="kind cd-kind"
 							:class="{ on: kind === k.id }"
 							:aria-checked="kind === k.id"
 							:style="{ '--k': KIND_COLORS[k.color] }"
@@ -186,23 +186,12 @@ function save() {
 }
 
 .kind {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+	--kd: 8px;
 	padding: 3px 10px;
 	border-radius: 999px;
 	border: 1px solid var(--ui-border);
 	font-size: 13px;
 	cursor: pointer;
-}
-
-.kind::before {
-	content: '';
-	width: 8px;
-	height: 8px;
-	border-radius: 2px;
-	transform: rotate(45deg);
-	background: var(--k);
 }
 
 .kind:hover {

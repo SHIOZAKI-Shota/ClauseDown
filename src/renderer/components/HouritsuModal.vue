@@ -16,9 +16,7 @@ const repoName = computed(() => app.settings?.repos.find((r) => r.dir === props.
 watch(open, (v) => !v && emit('close'))
 
 async function convert() {
-	busy.value = true
-	const r = await app.run(() => window.api.convertHouritsu(props.dir, [...props.paths]))
-	busy.value = false
+	const r = await app.run(() => window.api.convertHouritsu(props.dir, [...props.paths]), undefined, { flag: busy })
 	if (!r) return
 	if (props.dir === app.repoDir) await app.refreshDocs()
 	if (!r.warnings.length && !r.skipped.length) {
