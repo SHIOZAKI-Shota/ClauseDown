@@ -1,12 +1,12 @@
 import { LineRuleType, Paragraph as DocxParagraph } from 'docx'
-import { docStyle, resolveRefs, type Article, type Item, type LegalDoc, type Paragraph } from '../legal-parser'
+import { docStyle, layoutArticle, resolveRefs, type Article, type ArticleLayout, type Item, type LegalDoc, type Paragraph } from '../legal-parser'
+import { indentStep } from '../legal-layout'
 import { isLatinDoc } from '../legal-styles'
 import { mergeProps, type CdProps } from '../cd-prop'
 import { attachBlocks, inherited, para, plain, runs, textParas } from './primitives'
 import type { Block, Ctx } from './types'
 import { LT, emWidth } from './units'
 
-const step = (doc: LegalDoc) => (doc.config.paragraph.indent === 'nested' ? 1 : 0)
 const hangOf = (doc: LegalDoc, head: string, left: number) =>
 	doc.config.paragraph.hang === 'text' && head ? { left: left - 1 + emWidth(head), hanging: emWidth(head) } : { left, hanging: 1 }
 
@@ -14,9 +14,9 @@ function items(list: Item[], out: Block[], ctx: Ctx, inherit?: CdProps) {
 	const { doc } = ctx
 	for (const it of list) {
 		const props = mergeProps(inherit, it.props)
-		const h = hangOf(doc, `${it.label}　`, it.level + 1 + step(doc))
+		const h = hangOf(doc, `${it.label}　`, it.level + 1 + indentStep(doc))
 		textParas(`${it.label}　`, it.text, h.left, h.hanging, out, ctx, { props })
-		attachBlocks(it.blocks, it.level + 1 + step(doc), out, ctx, it.blockProps, inherited(props))
+		attachBlocks(it.blocks, it.level + 1 + indentStep(doc), out, ctx, it.blockProps, inherited(props))
 		items(it.children, out, ctx, inherited(props))
 	}
 }
@@ -26,11 +26,11 @@ export function paragraphs(list: Paragraph[], out: Block[], ctx: Ctx, head?: str
 	list.forEach((p, idx) => {
 		const lead = idx === 0 && head ? `${head}　` : ''
 		const label = p.label ? `${p.label}　` : ''
-		const left = lead ? 1 : 1 + step(doc)
+		const left = lead ? 1 : 1 + indentStep(doc)
 		const props = mergeProps(inherit, idx === 0 ? first : undefined, p.props)
 		const h = hangOf(doc, `${lead}${label}`, left)
 		textParas(`${lead}${label}`, p.text, h.left, h.hanging, out, ctx, { props })
-		attachBlocks(p.blocks, 1 + step(doc), out, ctx, p.blockProps, inherited(props))
+		attachBlocks(p.blocks, 1 + indentStep(doc), out, ctx, p.blockProps, inherited(props))
 		items(p.items, out, ctx, inherited(props))
 	})
 }
@@ -66,18 +66,13 @@ function latinParagraphs(list: Paragraph[], out: Block[], ctx: Ctx, lead?: { tex
 	})
 }
 
-function latinArticle(a: Article, out: Block[], ctx: Ctx, inherit?: CdProps) {
+function latinArticle(a: Article, lay: Extract<ArticleLayout, { kind: 'latin' }>, out: Block[], ctx: Ctx, own?: CdProps) {
 	const style = docStyle(ctx.doc)
-	const own = mergeProps(inherit, a.props)
 	const body = inherited(own)
-	if (a.deleted) {
-		out.push(para(ctx, style.deletedLine(a.label), 0, 0, { props: own }))
-		return
-	}
-	const title = a.title && ctx.doc.config.article.title !== 'none' ? plain(a.title, ctx.doc) : ''
+	const title = lay.title ? plain(a.title, ctx.doc) : ''
 	const label = style.headLabel(a.label)
 	const titleText = title ? `${title}${style.titleSuffix(title)}` : ''
-	if (style.headKind === 'stacked') {
+	if (lay.head === 'stacked') {
 		out.push(para(ctx, label, 0, 0, { center: true, props: own }))
 		if (titleText) out.push(para(ctx, titleText, 0, 0, { center: true, bold: true, props: body }))
 		latinParagraphs(a.paragraphs, out, ctx, undefined, body)
@@ -87,7 +82,7 @@ function latinArticle(a: Article, out: Block[], ctx: Ctx, inherit?: CdProps) {
 		...runs(ctx, label, { bold: true, props: own }),
 		...(titleText ? runs(ctx, ` ${titleText}`, { bold: true, allCaps: style.titleUpper, props: own }) : []),
 	]
-	if (style.head(a.label, title, !!a.paragraphs[0]?.label).runIn === null || a.paragraphs.length === 0) {
+	if (lay.head === 'own') {
 		out.push(new DocxParagraph({ pageBreakBefore: own?.break || undefined, keepNext: true, children: headRuns() }))
 		latinParagraphs(a.paragraphs, out, ctx, undefined, body)
 		return
@@ -107,24 +102,20 @@ function latinArticle(a: Article, out: Block[], ctx: Ctx, inherit?: CdProps) {
 export const articleGap = () => new DocxParagraph({ spacing: { before: 0, after: 0, line: 120, lineRule: LineRuleType.EXACT }, children: [] })
 
 export function article(a: Article, out: Block[], ctx: Ctx, inherit?: CdProps) {
-	if (isLatinDoc(ctx.doc)) return latinArticle(a, out, ctx, inherit)
-	const style = ctx.doc.config.article.title
+	const lay = layoutArticle(a, ctx.doc)
 	const own = mergeProps(inherit, a.props)
 	const body = inherited(own)
-	if (a.deleted) {
-		out.push(para(ctx, docStyle(ctx.doc).deletedLine(a.label), 1, 1, { props: own }))
+	if (lay.kind === 'deleted') {
+		const pad = isLatinDoc(ctx.doc) ? 0 : 1
+		out.push(para(ctx, docStyle(ctx.doc).deletedLine(a.label), pad, pad, { props: own }))
 		return
 	}
-	if (style === 'above' && a.title) {
-		out.push(para(ctx, `（${resolveRefs(a.title, ctx.doc)}）`, 1, 0, { props: own }))
-		if (a.paragraphs.length) paragraphs(a.paragraphs, out, ctx, a.label, body)
-		else out.push(para(ctx, a.label, 1, 1, { props: body }))
-	} else if (style === 'inline' && a.title) {
+	if (lay.kind === 'latin') return latinArticle(a, lay, out, ctx, own)
+	if (lay.above) out.push(para(ctx, `（${resolveRefs(a.title, ctx.doc)}）`, 1, 0, { props: own }))
+	const lead = lay.above ? body : own
+	if (lay.head === 'own') {
 		out.push(para(ctx, `${a.label}（${resolveRefs(a.title, ctx.doc)}）`, 0, 0, { bold: true, props: own }))
 		paragraphs(a.paragraphs, out, ctx, undefined, body)
-	} else if (a.paragraphs.length === 0) {
-		out.push(para(ctx, a.label, 1, 1, { props: own }))
-	} else {
-		paragraphs(a.paragraphs, out, ctx, a.label, body, own?.break ? { break: true } : undefined)
-	}
+	} else if (lay.head === 'alone') out.push(para(ctx, a.label, 1, 1, { props: lead }))
+	else paragraphs(a.paragraphs, out, ctx, a.label, body, lead?.break ? { break: true } : undefined)
 }

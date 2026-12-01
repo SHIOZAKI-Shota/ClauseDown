@@ -2,4 +2,5 @@ export { warningLine, docStyle, type Item, type Paragraph, type Article, type Ch
 export { parseLegal, richParts, docLang } from './legal-parse'
 export { articleLabel } from './legal-number'
 export { REF_RE, refText, resolveRefs } from './legal-refs'
-export { chapterHeading, articleTitle, articleLines, shownTitle, introLines } from './legal-text'
+export { chapterHeading, articleLines, introLines } from './legal-text'
+export { articleTitle, shownTitle, layoutArticle, textNodes, chapterNodes, type ArticleLayout } from './legal-layout'

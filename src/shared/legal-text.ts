@@ -3,6 +3,7 @@ import { isLatinDoc } from './legal-styles'
 import { stripInlineProps } from './cd-prop'
 import { docStyle, type Article, type Chapter, type Item, type LegalDoc } from './legal-doc'
 import { resolveRefs } from './legal-refs'
+import { articleTitle, indentStep, layoutArticle, type ArticleLayout } from './legal-layout'
 
 export function dedent(ls: string[]): string {
 	const indents = ls.filter((l) => l.trim()).map((l) => /^ */.exec(l)![0].length)
@@ -20,21 +21,16 @@ export function chapterHeading(ch: Chapter, doc?: LegalDoc): string {
 	return [ch.label, ch.title].filter(Boolean).join(style?.sep ?? '　')
 }
 
-export const articleTitle = (a: Article, doc: LegalDoc): string => (a.title ? stripInlineProps(resolveRefs(a.title, doc)) : '')
-
 export function articleLines(a: Article, doc: LegalDoc): string[] {
-	if (isLatinDoc(doc)) return latinArticleLines(a, doc)
-	const { config } = doc
+	const lay = layoutArticle(a, doc)
+	if (lay.kind === 'deleted') return [docStyle(doc).deletedLine(a.label)]
+	if (lay.kind === 'latin') return latinArticleLines(a, doc, lay)
 	const out: string[] = []
-	const step = config.paragraph.indent === 'nested' ? 1 : 0
+	const step = indentStep(doc)
 	const pad = (n: number) => '　'.repeat(n)
 	const r = (s: string) => stripInlineProps(resolveRefs(s, doc)).replace(/\n/g, '')
-	if (config.article.title === 'above' && a.title && !a.deleted) out.push(`（${articleTitle(a, doc)}）`)
-	const head = config.article.title === 'inline' && a.title && !a.deleted ? `${a.label}（${articleTitle(a, doc)}）` : a.label
-	if (a.deleted) {
-		out.push(docStyle(doc).deletedLine(a.label))
-		return out
-	}
+	if (lay.above) out.push(`（${articleTitle(a, doc)}）`)
+	const head = lay.head === 'own' ? `${a.label}（${articleTitle(a, doc)}）` : a.label
 	const pushBlocks = (blocks: string[], level: number) => {
 		for (const b of blocks) for (const l of blockLines(b)) out.push(`${pad(level + step)}${l}`)
 	}
@@ -48,7 +44,7 @@ export function articleLines(a: Article, doc: LegalDoc): string[] {
 	if (a.paragraphs.length === 0) out.push(head)
 	a.paragraphs.forEach((p, idx) => {
 		if (idx === 0) {
-			if (config.article.title === 'inline' && a.title) {
+			if (lay.head === 'own') {
 				out.push(head)
 				out.push(p.label ? `${pad(step)}${p.label}　${r(p.text)}` : `${pad(step)}${r(p.text)}`)
 			} else {
@@ -63,17 +59,12 @@ export function articleLines(a: Article, doc: LegalDoc): string[] {
 	return out
 }
 
-export const shownTitle = (a: Article, doc: LegalDoc): string => (doc.config.article.title === 'none' || a.deleted ? '' : articleTitle(a, doc))
-
 const LATIN_PAD = '    '
 
-function latinArticleLines(a: Article, doc: LegalDoc): string[] {
-	const style = docStyle(doc)
+function latinArticleLines(a: Article, doc: LegalDoc, head: Extract<ArticleLayout, { kind: 'latin' }>): string[] {
 	const out: string[] = []
 	const r = (s: string) => stripInlineProps(resolveRefs(s, doc)).replace(/\n/g, ' ')
 	const pad = (n: number) => LATIN_PAD.repeat(n)
-	if (a.deleted) return [style.deletedLine(a.label)]
-	const head = style.head(a.label, shownTitle(a, doc), !!a.paragraphs[0]?.label)
 	out.push(...head.lines)
 	const withNum = (label: string, text: string) => (label ? `${label} ${text}` : text)
 	const pushBlocks = (blocks: string[], level: number) => {

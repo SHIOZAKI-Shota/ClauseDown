@@ -16,7 +16,7 @@ import { toHouritsu } from '../shared/houritsu'
 import { LEGAL_CSS } from '../shared/legal-css'
 import { MARK_RE, withLineMarks } from '../shared/line-marks'
 import { displayLine, MATH_CSS, mathKey, renderMath } from '../shared/math'
-import { docLang, parseLegal, type Item, type LegalDoc, type Paragraph } from '../shared/legal-parser'
+import { chapterNodes, docLang, parseLegal, type LegalDoc } from '../shared/legal-parser'
 import { renderCompareTable, renderDoc, renderInlineDiff, type RenderOptions } from '../shared/legal-renderer'
 import { tocEntries, tocPagesFrom, type TocSpot } from '../shared/toc'
 import { cleanStyle, DEFAULT_STYLE, styleVars, type DocStyle } from '../shared/prefs'
@@ -138,17 +138,13 @@ async function docToPdf(doc: LegalDoc, style: DocStyle, css: string, base: DocBa
 
 function mermaidBodies(doc: LegalDoc): string[] {
 	const out: string[] = []
-	const fromBlocks = (blocks: string[]) => {
-		for (const b of blocks) {
-			const f = parseFence(b)
-			if (f?.lang === 'mermaid') out.push(f.body)
-		}
-	}
-	const fromItems = (items: Item[]) => items.forEach((i) => (fromBlocks(i.blocks), fromItems(i.children)))
-	const fromParas = (ps: Paragraph[]) => ps.forEach((p) => (fromBlocks(p.blocks), fromItems(p.items)))
 	for (const ch of doc.chapters) {
-		fromParas(ch.intro)
-		ch.articles.forEach((a) => fromParas(a.paragraphs))
+		for (const n of chapterNodes(ch)) {
+			for (const b of n.blocks) {
+				const f = parseFence(b)
+				if (f?.lang === 'mermaid') out.push(f.body)
+			}
+		}
 		if (ch.kind === 'appendix') {
 			for (const m of ch.raw.matchAll(MERMAID_FENCE_RE)) out.push(m[2])
 		}
@@ -158,22 +154,15 @@ function mermaidBodies(doc: LegalDoc): string[] {
 
 function mathBodies(doc: LegalDoc): string[] {
 	const out: string[] = []
-	const fromText = (t: string) =>
-		t.split('\n').forEach((l) => {
+	for (const n of doc.chapters.flatMap((ch) => [...chapterNodes(ch)])) {
+		for (const l of n.text.split('\n')) {
 			const tex = displayLine(l)
 			if (tex) out.push(tex)
-		})
-	const fromBlocks = (blocks: string[]) => {
-		for (const b of blocks) {
+		}
+		for (const b of n.blocks) {
 			const f = parseFence(b)
 			if (f?.lang === 'math') out.push(f.body)
 		}
-	}
-	const fromItems = (items: Item[]) => items.forEach((i) => (fromText(i.text), fromBlocks(i.blocks), fromItems(i.children)))
-	const fromParas = (ps: Paragraph[]) => ps.forEach((p) => (fromText(p.text), fromBlocks(p.blocks), fromItems(p.items)))
-	for (const ch of doc.chapters) {
-		fromParas(ch.intro)
-		ch.articles.forEach((a) => fromParas(a.paragraphs))
 	}
 	return [...new Set(out.map((t) => t.trim()))]
 }
