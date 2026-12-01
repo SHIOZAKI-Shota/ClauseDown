@@ -16,6 +16,7 @@ export function usePreviewSync(o: {
 	let activeEl: HTMLElement | null = null
 	let scrollEl: HTMLElement | null = null
 	function indexPreview() {
+		activeEl?.classList.remove('cd-active')
 		lineEls = []
 		lineNums = []
 		for (const el of o.preview.value?.querySelectorAll<HTMLElement>('[data-line]') ?? []) {

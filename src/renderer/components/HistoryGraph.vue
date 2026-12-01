@@ -62,7 +62,7 @@ const x = (lane: number) => lane * LANE + LANE / 2 + 6
 const y = (row: number) => row * ROW + ROW / 2
 
 const paths = computed(() =>
-	layout.value.edges.map((e) => {
+	layout.value.edges.map((e, id) => {
 		const x1 = x(e.fromLane),
 			y1 = y(e.fromRow),
 			x2 = x(e.toLane),
@@ -75,9 +75,57 @@ const paths = computed(() =>
 		const to = rows.value[e.toRow]
 		const strong = !!from.onCurrent && !!to.onCurrent && e.curve === 'bottom'
 		const lane = e.curve === 'top' ? e.toLane : e.fromLane
-		return { d, color: laneColor(lane), strong, work: !!from.work }
+		return { id, d, color: laneColor(lane), strong, work: !!from.work, fromRow: Math.min(e.fromRow, e.toRow), toRow: Math.max(e.fromRow, e.toRow) }
 	}),
 )
+
+const root = ref<HTMLElement>()
+const range = shallowRef({ first: 0, last: 40 })
+let scroller: HTMLElement | null = null
+let resize: ResizeObserver | null = null
+
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+	for (let cur = el?.parentElement ?? null; cur; cur = cur.parentElement) {
+		const y = getComputedStyle(cur).overflowY
+		if (y === 'auto' || y === 'scroll') return cur
+	}
+	return null
+}
+
+function measure() {
+	const el = root.value
+	if (!el || !scroller) return
+	const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+	const from = scroller.scrollTop - top
+	const first = Math.max(0, Math.floor(from / ROW) - 8)
+	const last = Math.ceil((from + scroller.clientHeight) / ROW) + 8
+	if (first !== range.value.first || last !== range.value.last) range.value = { first, last }
+}
+
+onMounted(() => {
+	scroller = scrollParent(root.value ?? null)
+	if (!scroller) {
+		range.value = { first: 0, last: Number.MAX_SAFE_INTEGER }
+		return
+	}
+	scroller.addEventListener('scroll', measure, { passive: true })
+	resize = new ResizeObserver(measure)
+	resize.observe(scroller)
+	measure()
+})
+onBeforeUnmount(() => {
+	scroller?.removeEventListener('scroll', measure)
+	resize?.disconnect()
+})
+
+const visible = computed(() => {
+	const { first, last } = range.value
+	return rows.value.slice(first, last + 1).map((c, i) => ({ c, r: first + i, chips: chipsOf(c), sig: sigOf(c.oid) }))
+})
+const visiblePaths = computed(() => {
+	const { first, last } = range.value
+	return paths.value.filter((p) => p.fromRow <= last && p.toRow >= first)
+})
 
 const effective = (m: string) => /施行日: (\S+)/.exec(m)?.[1]
 const initial = (name: string) => name.slice(0, 1)
@@ -107,16 +155,16 @@ function chipsOf(c: CommitInfo): Chip[] {
 </script>
 
 <template>
-	<div class="graph" :style="{ height: rows.length * ROW + 'px' }">
+	<div ref="root" class="graph" :style="{ height: rows.length * ROW + 'px' }">
 		<svg :width="graphWidth" :height="rows.length * ROW" class="svg">
 			<path
-				v-for="(p, i) in paths"
-				:key="i"
+				v-for="p in visiblePaths"
+				:key="p.id"
 				:d="p.d"
 				fill="none"
 				:style="{ stroke: p.color, strokeWidth: p.strong ? 2.6 : 1.6, opacity: p.strong ? 1 : 0.4, strokeDasharray: p.work ? '4 3' : undefined }"
 			/>
-			<g v-for="(c, r) in rows" :key="c.oid">
+			<g v-for="{ c, r } in visible" :key="c.oid">
 				<circle
 					v-if="c.head"
 					:cx="x(layout.lanes[r])"
@@ -141,11 +189,11 @@ function chipsOf(c: CommitInfo): Chip[] {
 			</g>
 		</svg>
 		<div
-			v-for="c in rows"
+			v-for="{ c, r, chips, sig } in visible"
 			:key="c.oid"
 			class="row"
 			:class="{ on: c.work ? selected === 'work' : c.oid === selected, dim: !c.onCurrent && !c.work, work: c.work && !pickWork }"
-			:style="{ height: ROW + 'px', paddingLeft: graphWidth + 8 + 'px' }"
+			:style="{ top: r * ROW + 'px', height: ROW + 'px', paddingLeft: graphWidth + 8 + 'px' }"
 			@click="c.work ? pickWork && emit('select', 'work') : emit('select', c.oid)"
 		>
 			<div class="msg">
@@ -156,16 +204,10 @@ function chipsOf(c: CommitInfo): Chip[] {
 				<template v-if="c.work">{{ currentLabel ? t.history.graph.editingIn(currentLabel) : t.history.graph.editing }}</template>
 				<template v-else>
 					<span class="avatar">{{ initial(c.author) }}</span>{{ c.author }}
-					<UIcon
-						v-if="sigOf(c.oid)"
-						:name="sigOf(c.oid)!.icon"
-						:class="sigOf(c.oid)!.cls"
-						:title="sigOf(c.oid)!.title"
-						:aria-label="sigOf(c.oid)!.title"
-					/>
+					<UIcon v-if="sig" :name="sig.icon" :class="sig.cls" :title="sig.title" :aria-label="sig.title" />
 					{{ t.history.graph.sep }}{{ relTime(c.timestamp) }}
 				</template>
-				<span v-for="(ch, k) in chipsOf(c)" :key="k" :class="ch.cls" :title="ch.title">{{ ch.label }}</span>
+				<span v-for="(ch, k) in chips" :key="k" :class="ch.cls" :title="ch.title">{{ ch.label }}</span>
 			</div>
 		</div>
 	</div>
@@ -200,6 +242,9 @@ function chipsOf(c: CommitInfo): Chip[] {
 }
 
 .row {
+	position: absolute;
+	left: 0;
+	right: 0;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;

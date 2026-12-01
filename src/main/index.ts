@@ -1,3 +1,4 @@
+import './engines'
 import { app, ipcMain, nativeTheme } from 'electron'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { t } from '../shared/i18n'
@@ -6,7 +7,7 @@ import { assertDocPath } from './git'
 import { withRepoLock } from './repo-lock'
 import { loadSettings } from './settings'
 import { listFonts } from './fonts'
-import { stopProofread } from './proofread'
+import { stopProofread, warmProofread } from './proofread'
 import { initUpdater } from './updater'
 import { startReminders } from './reminder'
 import { setAppMenu } from './menu'
@@ -24,13 +25,15 @@ import { signingHandlers } from './ipc/signing'
 import { accountsHandlers } from './ipc/accounts'
 import { aiHandlers } from './ipc/ai'
 
-try {
-	setDefaultCACertificates([...getCACertificates('default'), ...getCACertificates('system')])
-} catch (e) {
-	console.error('[tls] OS の証明書を読み込めませんでした', e)
-}
-
 registerAppScheme()
+
+function useSystemCertificates() {
+	try {
+		setDefaultCACertificates([...getCACertificates('default'), ...getCACertificates('system')])
+	} catch (e) {
+		console.error('[tls] OS の証明書を読み込めませんでした', e)
+	}
+}
 
 const handlers: Handlers = { ...appHandlers, ...repoHandlers, ...outputHandlers, ...signingHandlers, ...accountsHandlers, ...aiHandlers }
 
@@ -48,11 +51,12 @@ for (const name of API_METHODS) {
 }
 
 void app.whenReady().then(async () => {
-	applyLocale(await loadSettings())
-	setAppMenu()
+	if (!applyLocale(await loadSettings())) setAppMenu()
 	serveRenderer()
 	void createWindow()
-	void listFonts()
+	setImmediate(useSystemCertificates)
+	setTimeout(() => void listFonts(), 5000)
+	setTimeout(() => void warmProofread(), 8000)
 	void loadSettings().then((s) => applyMcp(s.mcp, notifyChanged('mcp')))
 	initUpdater((u) => emit('onUpdateState', u))
 	startReminders((e) => {

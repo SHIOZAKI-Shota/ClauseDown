@@ -1,25 +1,8 @@
 import type { DocFile } from '@shared/api'
 
-export interface FolderGroup {
-	folder: string
-	docs: DocFile[]
-}
-
 export const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 
 export const baseName = (path: string) => path.split(/[\\/]/).findLast(Boolean) ?? path
-
-export function groupByFolder(docs: DocFile[], query = ''): FolderGroup[] {
-	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-	const map = new Map<string, DocFile[]>()
-	for (const d of docs) {
-		const folder = folderOf(d.path)
-		const hay = `${folder} ${d.title} ${d.path}`.toLowerCase()
-		if (!words.every((w) => hay.includes(w))) continue
-		map.set(folder, [...(map.get(folder) ?? []), d])
-	}
-	return [...map.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'ja'))).map(([folder, docs]) => ({ folder, docs }))
-}
 
 export function allFolders(docs: DocFile[]): string[] {
 	return [...new Set(docs.map((d) => folderOf(d.path)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'))

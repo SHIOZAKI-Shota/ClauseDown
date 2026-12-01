@@ -7,6 +7,8 @@ import { hasHead, tryResolve } from './git-base'
 import { isMdPath } from '../shared/doc-path'
 import { commitTree, type TreeChanges } from './git-objects'
 import { safeJoin, walkMd } from './git-paths'
+import { shared } from './memo'
+import { repoGeneration } from './repo-lock'
 
 async function sameIgnoringEol(dir: string, head: string, filepath: string): Promise<boolean> {
 	const stored = await git.readBlob({ fs, dir, oid: head, filepath }).then(
@@ -29,9 +31,13 @@ export async function realStatus(dir: string) {
 	return rows.filter((_, i) => !sameEol[i])
 }
 
-export async function changedPaths(dir: string): Promise<Set<string>> {
-	if (!(await hasHead(dir))) return new Set(await walkMd(dir))
-	return new Set((await realStatus(dir)).filter(([, head, work]) => !(head === 1 && work === 1)).map(([p]) => p))
+const changing = new Map<string, Promise<Set<string>>>()
+
+export function changedPaths(dir: string): Promise<Set<string>> {
+	return shared(changing, `${repoGeneration(dir)}\0${dir}`, async () => {
+		if (!(await hasHead(dir))) return new Set(await walkMd(dir))
+		return new Set((await realStatus(dir)).filter(([, head, work]) => !(head === 1 && work === 1)).map(([p]) => p))
+	})
 }
 
 export async function requireClean(dir: string, action: string) {

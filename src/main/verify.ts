@@ -106,9 +106,11 @@ export async function keyring(dir: string, emails: string[] = []): Promise<Map<s
 			const l = r?.byLogin ?? r?.forgeUser
 			if (typeof l === 'string' && l) logins.add(l)
 		}
-		for (const login of [...logins].slice(0, 30)) {
-			for (const k of await forgeKeys(m.base, login)) add({ publicKey: k, login, source: 'forge' })
-		}
+		const list = [...logins].slice(0, 30)
+		const keys = await Promise.all(list.map((login) => forgeKeys(m.base, login)))
+		list.forEach((login, i) => {
+			for (const k of keys[i]) add({ publicKey: k, login, source: 'forge' })
+		})
 	}
 	return ring
 }

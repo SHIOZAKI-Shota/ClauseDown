@@ -5,6 +5,7 @@ import type { CommitInfo } from '../shared/api'
 import { hasHead, hasRemote, ORIGIN, RECORDS_BRANCH, tryResolve } from './git-base'
 import { branchLabel, branchOid, mainBranch } from './git-branches'
 import { readCommitCached, tagMap, treeOf } from './git-objects'
+import { remember } from './memo'
 
 async function blobAt(dir: string, commit: string, path: string): Promise<string | null> {
 	try {
@@ -110,6 +111,28 @@ async function walkGraph(dir: string, starts: string[]): Promise<Graph> {
 	return graph
 }
 
+const graphs = new Map<string, Promise<Graph>>()
+const showns = new Map<string, Promise<Set<string>>>()
+
+function cachedGraph(dir: string, starts: string[]): Promise<Graph> {
+	const key = `${dir}\0${starts.join(',')}`
+	const hit = graphs.get(key)
+	if (hit) return hit
+	const p = walkGraph(dir, starts)
+	p.catch(() => graphs.delete(key))
+	return remember(graphs, key, p, 4)
+}
+
+function cachedShown(dir: string, graph: Graph, starts: string[], path?: string): Promise<Set<string>> {
+	if (!path) return Promise.resolve(new Set(graph.keys()))
+	const key = `${dir}\0${starts.join(',')}\0${path}`
+	const hit = showns.get(key)
+	if (hit) return hit
+	const p = shownCommits(dir, graph, path)
+	p.catch(() => showns.delete(key))
+	return remember(showns, key, p, 16)
+}
+
 async function shownCommits(dir: string, graph: Graph, path?: string): Promise<Set<string>> {
 	if (!path) return new Set(graph.keys())
 	const blobOf = (commit: string) => blobAt(dir, commit, path)
@@ -150,11 +173,9 @@ export async function log(dir: string, path?: string, all = false): Promise<Comm
 	const main = await mainBranch(dir)
 	const tags = await tagMap(dir)
 	const tips = await collectTips(dir, main, all)
-	const graph = await walkGraph(
-		dir,
-		tips.map((t) => t.oid),
-	)
-	const shown = await shownCommits(dir, graph, path)
+	const starts = tips.map((t) => t.oid)
+	const graph = await cachedGraph(dir, starts)
+	const shown = await cachedShown(dir, graph, starts, path)
 	const { nearestShown, lineOf } = firstParentWalk(graph, shown)
 
 	const headOid = await tryResolve(dir, 'HEAD')
@@ -201,8 +222,21 @@ export async function log(dir: string, path?: string, all = false): Promise<Comm
 	return topoSort(list)
 }
 
-export async function lastChange(dir: string, path: string): Promise<{ oid: string; message: string; author: string; timestamp: number } | null> {
-	let oid = await tryResolve(dir, 'HEAD')
+type LastChange = { oid: string; message: string; author: string; timestamp: number } | null
+const lastChanges = new Map<string, Promise<LastChange>>()
+
+export async function lastChange(dir: string, path: string): Promise<LastChange> {
+	const head = await tryResolve(dir, 'HEAD')
+	const key = `${dir}\0${head}\0${path}`
+	const hit = lastChanges.get(key)
+	if (hit) return hit
+	const p = findLastChange(dir, head, path)
+	p.catch(() => lastChanges.delete(key))
+	return remember(lastChanges, key, p, 64)
+}
+
+async function findLastChange(dir: string, head: string | null, path: string): Promise<LastChange> {
+	let oid = head
 	for (let i = 0; oid && i < 2000; i++) {
 		const commit = await readCommitCached(dir, oid)
 		const parent = commit.parent[0]

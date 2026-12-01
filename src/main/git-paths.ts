@@ -41,12 +41,14 @@ export async function ensureEmptyDir(dir: string) {
 	if (items && items.length) throw new Error(t().errors.git.folderNotEmpty(basename(dir)))
 }
 
-export async function walkMd(root: string, dir = root, out: string[] = []): Promise<string[]> {
-	for (const ent of await fsp.readdir(dir, { withFileTypes: true })) {
-		if (ent.name.startsWith('.') || ent.name === 'node_modules' || ent.isSymbolicLink()) continue
-		const full = join(dir, ent.name)
-		if (ent.isDirectory()) await walkMd(root, full, out)
-		else if (isMdPath(ent.name)) out.push(toPosix(relative(root, full)))
-	}
-	return out
+export async function walkMd(root: string, dir = root): Promise<string[]> {
+	const found = await Promise.all(
+		(await fsp.readdir(dir, { withFileTypes: true })).map(async (ent): Promise<string[]> => {
+			if (ent.name.startsWith('.') || ent.name === 'node_modules' || ent.isSymbolicLink()) return []
+			const full = join(dir, ent.name)
+			if (ent.isDirectory()) return walkMd(root, full)
+			return isMdPath(ent.name) ? [toPosix(relative(root, full))] : []
+		}),
+	)
+	return found.flat()
 }

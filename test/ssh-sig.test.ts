@@ -5,18 +5,7 @@ import os from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { dsseSign, dsseVerify, verifyReviewEvent } from '../src/main/attest'
-import {
-	commitPayload,
-	generateSshKey,
-	loadSshKey,
-	NS_GIT,
-	publicKeyLine,
-	softSigner,
-	sshSign,
-	sshVerify,
-	stripTagSignature,
-	tagPayload,
-} from '../src/main/ssh-sig'
+import { commitPayload, generateSshKey, loadSshKey, NS_GIT, publicKeyLine, softSigner, sshSign, sshVerify, tagPayload } from '../src/main/ssh-sig'
 import { pae, reviewStatement } from '../src/shared/attestation'
 import type { ReviewEvent } from '../src/shared/review'
 
@@ -123,7 +112,6 @@ describe('SSH の署名（SSHSIG）', () => {
 		const tag =
 			'object o\ntype commit\ntag 施行/x\ntagger a 1 +0900\n\n施行日: 2026-04-01\n-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----\n'
 		expect(tagPayload(tag).payload).toBe('object o\ntype commit\ntag 施行/x\ntagger a 1 +0900\n\n施行日: 2026-04-01\n')
-		expect(stripTagSignature('施行日: 2026-04-01\n-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----\n')).toBe('施行日: 2026-04-01\n')
 	})
 })
 

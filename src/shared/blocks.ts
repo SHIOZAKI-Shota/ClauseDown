@@ -1,13 +1,13 @@
 import { inlinePropsHtml, propsAttrs, stripInlineProps, withCols, type CdProps } from './cd-prop'
 import MarkdownIt from 'markdown-it'
 import type { MarkdownIt as Md, Token } from 'markdown-it'
-import { render as renderMermaid } from 'pele'
 import { tableSpans, visibleCells } from './table-span'
 import { mathError, renderMath, useMath } from './math'
 import { useLocalImages } from './images'
 import { t } from './i18n'
 import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
 import { escHtml } from './escape'
+import { mermaidEngine, type MermaidEngine } from './engines'
 import { MERMAID_FENCE_RE, RICH_SPLIT_RE } from './md-patterns'
 
 interface CellTokens {
@@ -64,7 +64,7 @@ export function parseFence(raw: string): Fence | null {
 	return m ? { lang: m[2].toLowerCase(), body: m[3] } : null
 }
 
-type Figure = { svg: string; width: number; height: number; error?: string }
+type Figure = { svg: string; width: number; height: number; error?: string; pending?: true }
 
 function hash(s: string): string {
 	let h = 0x811c9dc5
@@ -77,15 +77,17 @@ const figureMemo = new Map<string, Figure>()
 export function mermaidSvg(body: string): Figure {
 	const hit = figureMemo.get(body)
 	if (hit) return hit
-	const r = drawMermaid(body)
+	const engine = mermaidEngine(body)
+	if (!engine) return { svg: '', width: 0, height: 0, pending: true }
+	const r = drawMermaid(engine, body)
 	if (figureMemo.size >= 100) figureMemo.delete(figureMemo.keys().next().value!)
 	figureMemo.set(body, r)
 	return r
 }
 
-function drawMermaid(body: string): Figure {
+function drawMermaid(engine: MermaidEngine, body: string): Figure {
 	try {
-		const { svg, width, height } = renderMermaid(body, {
+		const { svg, width, height } = engine.render(body, {
 			idPrefix: `cd-fig-${hash(body)}-`,
 			maxWidth: 620,
 			autoDirection: true,

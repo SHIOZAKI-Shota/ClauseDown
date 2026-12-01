@@ -1,5 +1,8 @@
+import { join } from 'node:path'
 import type { ProofreadConfig } from '../shared/api'
 import { proofread } from './proofread-core'
+
+Object.assign(globalThis, { kuromojin: { dicPath: join(import.meta.dirname, 'kuromojin.dict') } })
 
 interface Request {
 	id: number

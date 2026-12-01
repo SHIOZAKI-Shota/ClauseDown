@@ -29,24 +29,44 @@ function trimEnd(lines: string[], from: number, to: number): number {
 	return end
 }
 
-export function computeScopes(ld: LegalDoc | null, lines: string[]): Scopes {
+function firstAbove(list: number[], line: number, none: number): number {
+	let lo = 0
+	let hi = list.length
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1
+		if (list[mid] > line) hi = mid
+		else lo = mid + 1
+	}
+	return lo < list.length ? list[lo] : none
+}
+
+type Spans = Pick<Scopes, 'chapters' | 'articles'>
+type BlockScopes = Pick<Scopes, 'blocks' | 'blockDepth' | 'indent'>
+
+function computeSpans(ld: LegalDoc | null, lines: string[]): Spans {
 	const last = lines.length - 1
 	const chapters: Span[] = []
 	const articles: Span[] = []
-	if (ld) {
-		const heads = ld.chapters.filter((c) => c.line >= 0 && c.line <= last).map((c) => c.line)
-		const arts = ld.chapters.flatMap((c) => c.articles.map((a) => a.line)).filter((l) => l >= 0 && l <= last)
-		const nextAfter = (list: number[], line: number) => list.find((l) => l > line) ?? last + 1
-		for (const ch of ld.chapters) {
-			if (ch.line < 0 || ch.line > last || ch.kind === 'none') continue
-			chapters.push({ from: ch.line, to: trimEnd(lines, ch.line, nextAfter(heads, ch.line) - 1) })
-		}
-		for (const line of arts) {
-			const end = Math.min(nextAfter(arts, line), nextAfter(heads, line)) - 1
-			articles.push({ from: line, to: trimEnd(lines, line, end) })
-		}
+	if (!ld) return { chapters, articles }
+	const heads = ld.chapters
+		.filter((c) => c.line >= 0 && c.line <= last)
+		.map((c) => c.line)
+		.sort((a, b) => a - b)
+	const arts = ld.chapters.flatMap((c) => c.articles.map((a) => a.line)).filter((l) => l >= 0 && l <= last)
+	const sortedArts = [...arts].sort((a, b) => a - b)
+	for (const ch of ld.chapters) {
+		if (ch.line < 0 || ch.line > last || ch.kind === 'none') continue
+		chapters.push({ from: ch.line, to: trimEnd(lines, ch.line, firstAbove(heads, ch.line, last + 1) - 1) })
 	}
+	for (const line of arts) {
+		const end = Math.min(firstAbove(sortedArts, line, last + 1), firstAbove(heads, line, last + 1)) - 1
+		articles.push({ from: line, to: trimEnd(lines, line, end) })
+	}
+	return { chapters, articles }
+}
 
+function computeBlocks(lines: string[]): BlockScopes {
+	const last = lines.length - 1
 	const blocks: Block[] = []
 	const blockDepth = Array.from({ length: lines.length }, () => 0)
 	const indent = Array.from({ length: lines.length }, () => -1)
@@ -78,15 +98,23 @@ export function computeScopes(ld: LegalDoc | null, lines: string[]): Scopes {
 		}
 		if (text.trim()) indent[i] = Math.floor((/^ */.exec(text)![0].length || 0) / 2)
 	})
-	for (let i = 0; i < indent.length; i++) {
-		if (indent[i] >= 0) continue
-		let p = i - 1
-		while (p >= 0 && indent[p] < 0) p--
-		let n = i + 1
-		while (n < indent.length && indent[n] < 0) n++
-		indent[i] = Math.min(p >= 0 ? indent[p] : 0, n < indent.length ? indent[n] : 0)
+	const before = Array.from({ length: indent.length }, () => 0)
+	for (let i = 0, prev = -1; i < indent.length; i++) {
+		if (indent[i] >= 0) prev = indent[i]
+		before[i] = prev
 	}
-	return { chapters, articles, blocks, blockDepth, indent }
+	for (let i = indent.length - 1, next = -1; i >= 0; i--) {
+		if (indent[i] >= 0) {
+			next = indent[i]
+			continue
+		}
+		indent[i] = Math.min(before[i] >= 0 ? before[i] : 0, next >= 0 ? next : 0)
+	}
+	return { blocks, blockDepth, indent }
+}
+
+export function computeScopes(ld: LegalDoc | null, lines: string[]): Scopes {
+	return { ...computeSpans(ld, lines), ...computeBlocks(lines) }
 }
 
 const within = (spans: Span[], line: number) => spans.find((s) => s.from <= line && line <= s.to)
@@ -116,15 +144,15 @@ export function scopeGuides(
 	isLegalUpdate: (tr: Transaction) => boolean,
 	opts: GuideOptions = ALL_GUIDES,
 ): Extension {
-	const build = (state: EditorState): ScopeState => ({
-		scopes: computeScopes(legal(state), state.doc.toString().split('\n')),
-		line: state.doc.lineAt(state.selection.main.head).number - 1,
-	})
+	const linesOf = (state: EditorState) => state.doc.toString().split('\n')
+	const lineAt = (state: EditorState) => state.doc.lineAt(state.selection.main.head).number - 1
+	const build = (state: EditorState): ScopeState => ({ scopes: computeScopes(legal(state), linesOf(state)), line: lineAt(state) })
 	const field = StateField.define<ScopeState>({
 		create: build,
 		update: (v, tr) => {
-			if (tr.docChanged || isLegalUpdate(tr)) return build(tr.state)
-			if (tr.selection) return { scopes: v.scopes, line: tr.state.doc.lineAt(tr.state.selection.main.head).number - 1 }
+			if (isLegalUpdate(tr)) return build(tr.state)
+			if (tr.docChanged) return { scopes: { ...v.scopes, ...computeBlocks(linesOf(tr.state)) }, line: lineAt(tr.state) }
+			if (tr.selection) return { scopes: v.scopes, line: lineAt(tr.state) }
 			return v
 		},
 	})

@@ -4,12 +4,10 @@ import { t } from '../shared/i18n'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, shell } from 'electron'
-import electronUpdater, { type UpdateInfo } from 'electron-updater'
+import type { AppUpdater, UpdateInfo } from 'electron-updater'
 import type { UpdateState } from '../shared/api'
 import { appBundleOf, BREW_UPGRADE, brewFailure, brewUpgradeScript, isBrewInstall } from './brew'
 import { unescHtml } from '../shared/escape'
-
-const { autoUpdater } = electronUpdater
 
 const VIA: UpdateState['via'] = process.windowsStore
 	? 'store'
@@ -19,7 +17,8 @@ const VIA: UpdateState['via'] = process.windowsStore
 
 let state: UpdateState = { state: 'idle', current: app.getVersion(), via: VIA }
 let notify: (s: UpdateState) => void = () => {}
-let ready = false
+let updater: Promise<AppUpdater> | null = null
+let autoUpdater: AppUpdater | null = null
 
 const MANUAL = process.platform === 'darwin' && !VIA
 const brewLog = () => path.join(app.getPath('userData'), 'update.log')
@@ -45,20 +44,23 @@ function notesOf(info: UpdateInfo): string {
 
 const date = (info: UpdateInfo) => (info.releaseDate ? info.releaseDate.slice(0, 10) : undefined)
 
-function setup() {
-	if (ready) return
-	ready = true
-	autoUpdater.autoDownload = false
-	autoUpdater.autoInstallOnAppQuit = false
-	autoUpdater.logger = null
-	autoUpdater.on('checking-for-update', () => set({ state: 'checking' }))
-	autoUpdater.on('update-available', (info) => set({ state: 'available', version: info.version, notes: notesOf(info), date: date(info) }))
-	autoUpdater.on('update-not-available', () => set({ state: 'latest' }))
-	autoUpdater.on('download-progress', (p) =>
-		set({ state: 'downloading', version: state.version, notes: state.notes, date: state.date, percent: Math.round(p.percent) }),
-	)
-	autoUpdater.on('update-downloaded', (info) => set({ state: 'ready', version: info.version, notes: state.notes || notesOf(info), date: date(info) }))
-	autoUpdater.on('error', (e) => set({ state: 'error', version: state.version, message: friendly(e) }))
+function setup(): Promise<AppUpdater> {
+	updater ??= import('electron-updater').then(({ default: { autoUpdater: u } }) => {
+		u.autoDownload = false
+		u.autoInstallOnAppQuit = false
+		u.logger = null
+		u.on('checking-for-update', () => set({ state: 'checking' }))
+		u.on('update-available', (info) => set({ state: 'available', version: info.version, notes: notesOf(info), date: date(info) }))
+		u.on('update-not-available', () => set({ state: 'latest' }))
+		u.on('download-progress', (p) =>
+			set({ state: 'downloading', version: state.version, notes: state.notes, date: state.date, percent: Math.round(p.percent) }),
+		)
+		u.on('update-downloaded', (info) => set({ state: 'ready', version: info.version, notes: state.notes || notesOf(info), date: date(info) }))
+		u.on('error', (e) => set({ state: 'error', version: state.version, message: friendly(e) }))
+		autoUpdater = u
+		return u
+	})
+	return updater
 }
 
 function friendly(e: unknown): string {
@@ -91,10 +93,9 @@ export async function checkUpdate(): Promise<UpdateState> {
 	}
 	if (VIA === 'store') return state
 	if (state.state === 'downloading' || state.state === 'ready' || state.state === 'checking') return state
-	setup()
 	set({ state: 'checking' })
 	try {
-		await autoUpdater.checkForUpdates()
+		await (await setup()).checkForUpdates()
 	} catch (e) {
 		set({ state: 'error', message: friendly(e) })
 	}
@@ -112,10 +113,9 @@ export async function downloadUpdate(): Promise<UpdateState> {
 		set({ state: 'ready', version: state.version, notes: state.notes, date: state.date })
 		return state
 	}
-	setup()
 	set({ state: 'downloading', version: state.version, notes: state.notes, date: state.date, percent: 0 })
 	try {
-		await autoUpdater.downloadUpdate()
+		await (await setup()).downloadUpdate()
 	} catch (e) {
 		set({ state: 'error', version: state.version, message: friendly(e) })
 	}
@@ -135,5 +135,6 @@ export function installUpdate() {
 		setImmediate(() => app.quit())
 		return
 	}
-	setImmediate(() => autoUpdater.quitAndInstall(false, true))
+	const u = autoUpdater
+	if (u) setImmediate(() => u.quitAndInstall(false, true))
 }

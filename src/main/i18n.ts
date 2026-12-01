@@ -6,8 +6,10 @@ import { setAppMenu } from './menu'
 export const systemLanguages = (): string[] => app.getPreferredSystemLanguages()
 
 // 設定の言語を反映する。変わったらメニューを作り直す
-export function applyLocale(settings: Pick<AppSettings, 'prefs'>): void {
+export function applyLocale(settings: Pick<AppSettings, 'prefs'>): boolean {
 	const before = locale()
 	setLocale(resolveLocale(settings.prefs?.language, systemLanguages()))
-	if (locale() !== before) setAppMenu()
+	if (locale() === before) return false
+	setAppMenu()
+	return true
 }

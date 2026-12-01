@@ -7,10 +7,8 @@ import { promises as fsp } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { app } from 'electron'
-import { z } from 'zod'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { TOOLS, type ToolContext } from './ai-tools'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { ToolContext } from './ai-tools'
 import { aiMcpText, aiPresets, aiSystem } from '../shared/ai-presets'
 import { loadSecret, saveSecret } from './settings'
 import type { AiStatus, McpConfig } from '../shared/api'
@@ -41,7 +39,17 @@ export async function regenerateMcpToken(): Promise<string> {
 	return token
 }
 
-function buildServer(changed: ToolContext['changed']): McpServer {
+const loadSdk = () =>
+	Promise.all([
+		import('zod'),
+		import('@modelcontextprotocol/sdk/server/mcp.js'),
+		import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
+		import('./ai-tools'),
+	]).then(([{ z }, { McpServer }, { StreamableHTTPServerTransport }, { TOOLS }]) => ({ z, McpServer, StreamableHTTPServerTransport, TOOLS }))
+let sdk: ReturnType<typeof loadSdk> | null = null
+type Sdk = Awaited<ReturnType<typeof loadSdk>>
+
+function buildServer({ z, McpServer, TOOLS }: Sdk, changed: ToolContext['changed']): McpServer {
 	const mcp = new McpServer({ name: 'clausedown', version: app.getVersion() }, { instructions: aiSystem() })
 	const ctx: ToolContext = { by: 'mcp', changed }
 	for (const t of TOOLS) {
@@ -104,8 +112,9 @@ export async function stopMcp() {
 }
 
 async function handleMcp(req: http.IncomingMessage, res: http.ServerResponse, changed: ToolContext['changed']) {
-	const mcp = buildServer(changed)
-	const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+	const loaded = await (sdk ??= loadSdk())
+	const mcp = buildServer(loaded, changed)
+	const transport = new loaded.StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
 	res.on('close', () => {
 		void transport.close()
 		void mcp.close()

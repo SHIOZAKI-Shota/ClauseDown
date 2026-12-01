@@ -8,6 +8,7 @@ const ask = useConfirm()
 
 async function reset() {
 	if (!(await ask({ title: t.value.demo.resetTitle, description: t.value.demo.resetDesc, confirmLabel: t.value.demo.reset, color: 'error' }))) return
+	if (!__CD_DEMO__) return
 	const { resetDemo } = await import('~/demo/api')
 	resetDemo()
 	location.reload()

@@ -264,7 +264,3 @@ export function tagPayload(raw: string): { payload: string; signature: string | 
 	if (at < 0) return { payload: raw, signature: null }
 	return { payload: raw.slice(0, at), signature: raw.slice(at).trimEnd() }
 }
-
-export function stripTagSignature(message: string): string {
-	return tagPayload(message).payload.replace(/\n+$/, '\n')
-}
