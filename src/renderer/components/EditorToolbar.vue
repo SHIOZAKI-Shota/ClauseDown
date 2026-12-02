@@ -25,6 +25,7 @@ const emit = defineEmits<{
 const mode = defineModel<EditorMode>('mode', { required: true })
 const ai = defineModel<boolean>('ai', { required: true })
 const config = defineModel<boolean>('config', { required: true })
+const halfwidth = defineModel<boolean>('halfwidth', { required: true })
 
 const t = useT()
 const demo = isDemo()
@@ -127,6 +128,18 @@ function backToEditor(e: Event) {
 						<UBadge :label="String(warnings)" color="error" size="sm" />
 					</template>
 				</UButton>
+			</UTooltip>
+			<UTooltip :text="t.editor.toolbar.halfwidthTip">
+				<UButton
+					:label="compact ? undefined : t.editor.toolbar.halfwidth"
+					:aria-label="t.editor.toolbar.halfwidthTip"
+					:aria-pressed="halfwidth"
+					icon="i-lucide-languages"
+					size="sm"
+					:color="halfwidth ? 'primary' : 'neutral'"
+					:variant="halfwidth ? 'soft' : 'outline'"
+					@click="halfwidth = !halfwidth"
+				/>
 			</UTooltip>
 			<span class="cd-grow" />
 			<SegmentSwitch v-model="mode" :aria-label="t.editor.toolbar.view" :items="viewModes" />

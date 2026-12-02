@@ -70,6 +70,10 @@ const printKind = computed({
 	get: () => app.prefs.previewKind ?? 'normal',
 	set: (v: 'normal' | 'print') => app.setPrefsLive({ previewKind: v }),
 })
+const halfwidth = computed({
+	get: () => app.prefs.halfwidthMarkdown ?? true,
+	set: (v: boolean) => app.setPrefsLive({ halfwidthMarkdown: v }),
+})
 const PREVIEW_KINDS = computed(() => [
 	{ value: 'normal' as const, label: t.value.editor.previewKinds.normal, icon: 'i-lucide-scroll-text' },
 	{ value: 'print' as const, label: t.value.editor.previewKinds.print, icon: 'i-lucide-printer' },
@@ -220,6 +224,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			v-model:mode="layout.mode"
 			v-model:ai="layout.ai"
 			v-model:config="showConfig"
+			v-model:halfwidth="halfwidth"
 			:outline="outlinePane"
 			:history="history"
 			:insert-menu="insertMenu"
@@ -266,6 +271,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 							:legal="doc"
 							:backs="backs"
 							:wrap="app.prefs.lineWrap"
+							:halfwidth="halfwidth"
 							:guides="guides"
 							:sign-lock="cdsign"
 							:proofread="app.prefs.proofread"

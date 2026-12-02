@@ -337,6 +337,8 @@ Hold Ctrl and turn the mouse wheel over the editor to change the editor's font s
 
 The top row has the **Edit**, **Revision history**, **Comparison table** and **Effective dates & delivery** tabs and, on the same line, the document name and current version (on a narrow window the name is left out and shown in the title bar instead). The editing tools are below them. Click **Repository home** at the right end of the tab row to go to the repository home. If someone has asked you to review a draft, the button shows the number of drafts awaiting review. Click **Issues** to its left to go to the issues screen (it shows the number of open issues). When the window is narrow, the **Insert**, **Formatting**, **Export** and **Discard changes** buttons are shown as icons without text. Hover over an icon to see its name.
 
+When **Half-width** (to the right of **Formatting**) is on, Markdown symbols typed in full-width with a Japanese input method are entered as half-width where they work as symbols. For example, `＃＃＃　` at the start of a line becomes `### `, `ー　` becomes `- `, and `「「` becomes `[[`. Full-width spaces and symbols inside body text are entered as they are, and text already entered is not changed. Undo right after a symbol becomes half-width to keep it full-width.
+
 ### Writing articles, paragraphs and items
 
 In the editor, the symbol at the start of each line tells the app what kind of element the line is. **Do not type the numbers: they are assigned automatically.** The app calculates the numbers and shows them faintly at the start of each line.

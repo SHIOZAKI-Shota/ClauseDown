@@ -82,6 +82,8 @@ export const editor = {
 		insert: '挿入',
 		insertTip: '挿入（章・条・附則・表・図・画像など）',
 		formatting: '書式設定',
+		halfwidth: '半角記号',
+		halfwidthTip: 'Markdown記号の入力を半角で解釈する',
 		view: '表示',
 		editOnly: '編集のみ',
 		split: '編集とプレビュー',

@@ -28,6 +28,7 @@ export interface AppPrefs {
 	lineNumbers: boolean
 	lineWrap: boolean
 	numberHints: boolean
+	halfwidthMarkdown: boolean
 	guideChapter: boolean
 	guideArticle: boolean
 	guideBlock: boolean
@@ -72,6 +73,7 @@ export const DEFAULT_PREFS: AppPrefs = {
 	lineNumbers: true,
 	lineWrap: true,
 	numberHints: true,
+	halfwidthMarkdown: true,
 	guideChapter: false,
 	guideArticle: true,
 	guideBlock: true,
