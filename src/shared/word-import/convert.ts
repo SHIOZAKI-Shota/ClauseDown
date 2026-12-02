@@ -349,14 +349,17 @@ export function fromWord(content: WordContent, fallbackTitle: string): WordConve
 	if (content.images) warnings.push({ code: 'images', count: content.images })
 
 	const contract = cfg.inline > cfg.above
+	const PARA: Partial<Record<Kind, string>> = { ar: 'arabic', circ: 'circled', fw: 'fullwidth' }
+	const ITEM: Partial<Record<Kind, string>> = { pnum: 'paren', ar: 'paren', circ: 'circled', kanji: 'kanji' }
+	const SUB: Partial<Record<Kind, string>> = { pnum: 'paren', roman: 'roman' }
+	const pick = <T extends string>(map: Partial<Record<Kind, T>>, k: Kind | '') => (k ? map[k] : undefined)
 	const lines = [
-		`chapter: { numeral: ${cfg.chapter === 'kanji' || !cfg.chapter ? (contract ? 'arabic' : 'kanji') : cfg.chapter} }`,
+		`chapter: { numeral: ${cfg.chapter || (contract ? 'arabic' : 'kanji')} }`,
 		`article: { numeral: ${cfg.article || 'arabic'}, title: ${contract ? 'inline' : 'above'} }`,
-		`paragraph: { ${cfg.firstNumbered ? 'firstNumbered: true, ' : ''}numeral: ${cfg.paraKind === 'ar' ? 'arabic' : cfg.paraKind === 'circ' ? 'circled' : cfg.paraKind === 'fw' ? 'fullwidth' : contract ? 'arabic' : 'fullwidth'}${contract ? ', hang: text' : ''} }`,
-		`item: { style: ${cfg.item === 'pnum' || cfg.item === 'ar' ? 'paren' : cfg.item === 'circ' ? 'circled' : cfg.item === 'kanji' ? 'kanji' : contract ? 'paren' : 'kanji'} }`,
-		`subitem: { style: ${cfg.sub === 'pnum' ? 'paren' : cfg.sub === 'roman' ? 'roman' : 'iroha'} }`,
+		`paragraph: { ${cfg.firstNumbered ? 'firstNumbered: true, ' : ''}numeral: ${pick(PARA, cfg.paraKind) ?? (contract ? 'arabic' : 'fullwidth')}${contract ? ', hang: text' : ''} }`,
+		`item: { style: ${pick(ITEM, cfg.item) ?? (contract ? 'paren' : 'kanji')} }`,
+		`subitem: { style: ${pick(SUB, cfg.sub) ?? 'iroha'} }`,
 	]
-	if (cfg.chapter === 'kanji' && contract) lines[0] = 'chapter: { numeral: kanji }'
 	const body = out
 		.join('\n')
 		.replace(/\n{3,}/g, '\n\n')

@@ -165,6 +165,13 @@ describe('Word から条文への変換', () => {
 		)
 	})
 
+	it('丸数字は、項の番号の続きでなければ号として読む', () => {
+		const r = fromWord(content([p('第１条（義務）　乙は、次の義務を負う。'), p('①　秘密の保持'), p('②　報告'), p('２　甲は、乙に協力する。')]), 'x')
+		expect(body(r.text)).toBe(['### 義務', '- 乙は、次の義務を負う。', '  - 秘密の保持', '  - 報告', '- 甲は、乙に協力する。'].join('\n'))
+		expect(r.text).toContain('item: { style: circled }')
+		expect(r.text).toContain('numeral: fullwidth, hang: text')
+	})
+
 	it('本文の行頭の記号は Markdown として働かないようにする', () => {
 		const r = fromWord(content([p('# 注意'), p('- 見出しではない'), p('第1条（目的）'), p('本契約は…')]), '既定の題名')
 		expect(r.title).toBe('既定の題名')
