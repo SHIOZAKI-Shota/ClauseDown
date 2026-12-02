@@ -81,6 +81,11 @@ export const errors: Messages['errors'] = {
 		badDate: 'Invalid date',
 		unreadable: "Couldn't read this repository's due dates",
 	},
+	wordImport: {
+		notPicked: 'Choose the Word document again',
+		notDocx: "Couldn't read the file as a Word document (.docx). Save an older .doc file as .docx in Word, then choose it",
+		tooLarge: 'The Word document is too large (up to 50 MB)',
+	},
 	repoCopy: {
 		badName: 'Invalid folder name. \\ / : * ? " < > | can\'t be used',
 		exists: (dest) => `A folder with the same name already exists: ${dest}`,

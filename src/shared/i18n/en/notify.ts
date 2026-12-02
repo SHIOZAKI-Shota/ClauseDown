@@ -3,6 +3,7 @@ import type { Messages } from '../types'
 export const notify: Messages['notify'] = {
 	mainLabel: 'Current version',
 	commits: {
+		wordImported: (file) => `Import from Word document "${file}"`,
 		houritsuConverted: (n) => `Convert from houritsu format to ClauseDown (${n} file${n === 1 ? '' : 's'})`,
 		createRepo: 'Create repository',
 		pulledRemote: 'Pull changes from the remote',

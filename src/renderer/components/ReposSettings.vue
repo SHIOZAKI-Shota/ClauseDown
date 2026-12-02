@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { SegmentItem } from '~/components/SegmentSwitch.vue'
 import type { RepoEntry } from '@shared/api'
+import type { PickedWord } from '@shared/dto/word-import'
+import type { WordWarning } from '@shared/word-import/convert'
 import { FORGE_LABEL, knownBases, matchRemote } from '@shared/forge'
 import { cleanSection, groupRepos, sectionNames } from '@shared/repo-sections'
 import { useApp } from '~/stores/app'
@@ -14,21 +16,26 @@ const t = useT()
 const ask = useConfirm()
 const st = computed(() => t.value.settings)
 
-const mode = ref<'new' | 'open' | 'clone'>('new')
+type Mode = 'new' | 'open' | 'clone' | 'word'
+const mode = ref<Mode>('new')
+const wordFile = ref<PickedWord | null>(null)
+const toast = useToast()
 const url = ref('')
 const folderPath = ref('')
 const folderPaths = ref<string[]>([])
 const newName = ref('')
 const adding = computed(() => app.busy)
-const MODES = computed<SegmentItem<'new' | 'open' | 'clone'>[]>(() => [
+const MODES = computed<SegmentItem<Mode>[]>(() => [
 	{ value: 'new', label: st.value.repos.modes.new, icon: 'i-lucide-folder-plus' },
 	{ value: 'open', label: st.value.repos.modes.open, icon: 'i-lucide-folder-open' },
 	{ value: 'clone', label: st.value.repos.modes.clone, icon: 'i-lucide-cloud-download' },
+	{ value: 'word', label: st.value.repos.modes.word, icon: 'i-lucide-file-text' },
 ])
 watch(mode, () => {
 	folderPath.value = ''
 	folderPaths.value = []
 	newName.value = ''
+	wordFile.value = null
 })
 let nameFromUrl = ''
 watch(url, (u) => {
@@ -47,7 +54,49 @@ const nameError = computed(() => {
 const targetPath = computed(() =>
 	folderPath.value && newName.value.trim() && !nameError.value ? `${folderPath.value.replace(/[\\/]+$/, '')}${sepChar.value}${newName.value.trim()}` : '',
 )
-const canAdd = computed(() => (mode.value === 'open' ? folderPaths.value.length > 0 : !!targetPath.value && (mode.value === 'new' || !!url.value.trim())))
+const canAdd = computed(() => {
+	if (mode.value === 'open') return folderPaths.value.length > 0
+	if (!targetPath.value) return false
+	if (mode.value === 'clone') return !!url.value.trim()
+	if (mode.value === 'word') return !!wordFile.value
+	return true
+})
+async function pickWord() {
+	const f = await app.run(() => window.api.pickWordFile(), undefined, { busy: false })
+	if (!f) return
+	if (!newName.value.trim() || newName.value === wordFile.value?.name) newName.value = f.name
+	wordFile.value = f
+}
+function warningText(w: WordWarning): string {
+	const m = st.value.repos.wordWarn
+	if (w.code === 'noArticles') return m.noArticles
+	return m[w.code](w.count)
+}
+async function addWordRepo(target: string) {
+	const file = wordFile.value
+	if (!file) return
+	const r = await app.run(() => window.api.importWord(target, file.path))
+	if (!r) return
+	const name = newName.value.trim()
+	const repos = [...app.settings!.repos.filter((x) => x.dir !== target), { name, dir: target }]
+	await app.saveSettings({ ...app.settings!, repos, current: target })
+	await app.refreshDocs()
+	folderPath.value = ''
+	newName.value = ''
+	wordFile.value = null
+	const title = st.value.repos.wordCreated(name)
+	if (r.warnings.length)
+		toast.add({
+			title,
+			description: r.warnings.map(warningText).join('\n'),
+			color: 'warning',
+			icon: 'i-lucide-triangle-alert',
+			duration: 12000,
+			ui: { description: 'whitespace-pre-line' },
+		})
+	else app.notify(title)
+	app.openDoc(r.path)
+}
 async function pick() {
 	if (mode.value === 'open') {
 		const picked = await window.api.pickFolders()
@@ -91,6 +140,7 @@ async function addRepo() {
 	if (mode.value === 'open') return addOpenRepos()
 	const target = targetPath.value
 	if (!canAdd.value || !target) return
+	if (mode.value === 'word') return addWordRepo(target)
 	const ok = await app.runOk(async () => {
 		if (mode.value === 'clone') await window.api.cloneRepo(url.value.trim(), target)
 		else await window.api.initRepo(target)
@@ -254,6 +304,10 @@ function setSection(r: RepoEntry, v: string) {
 		</li>
 	</ul>
 	<template v-else-if="mode !== 'open'">
+		<SettingRow v-if="mode === 'word'" :label="t.settings.repos.wordFile" :description="t.settings.repos.wordFileDesc">
+			<span class="path">{{ wordFile ? `${wordFile.name}.docx` : t.settings.unselected }}</span>
+			<UButton :label="t.settings.choose" icon="i-lucide-file-text" size="sm" color="neutral" variant="outline" @click="pickWord" />
+		</SettingRow>
 		<SettingRow :label="t.settings.repos.name" :description="nameError || t.settings.repos.nameDesc">
 			<UInput
 				v-model="newName"
@@ -278,7 +332,9 @@ function setSection(r: RepoEntry, v: string) {
 						: t.settings.add
 					: mode === 'clone'
 						? t.settings.repos.cloneAdd
-						: t.settings.repos.createAdd
+						: mode === 'word'
+							? t.settings.repos.wordAdd
+							: t.settings.repos.createAdd
 			"
 			:disabled="!canAdd"
 			:loading="adding"

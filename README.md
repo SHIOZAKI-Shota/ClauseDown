@@ -100,7 +100,7 @@ Windows の Git Bash でも、macOS と同じ curl のコマンドで入れら�
 
 1. [起動と画面の構成](docs/manual/README.md#2-起動と画面の構成)
 2. [サンプルリポジトリで試す](docs/manual/README.md#サンプルリポジトリで試す)：設定の「Developer」で「サンプルリポジトリを追加」を押すと、社内規程・契約書・条例と要綱・houritsu の形式の法令の 4 つのリポジトリが、版の履歴・改定案・期日付きでできます
-3. [文書を作る](docs/manual/README.md#5-文書を作る)・[条文を書く](docs/manual/README.md#6-条文を書く)
+3. [文書を作る](docs/manual/README.md#5-文書を作る)・[条文を書く](docs/manual/README.md#6-条文を書く)：手元の Word 文書（.docx）から始めるときは、[Word 文書から作る](docs/manual/README.md#word-文書から作る)で条文の形に変換したリポジトリを作れます
 4. [版を保存する](docs/manual/README.md#7-版を保存する)
 5. [新旧対照表を作る](docs/manual/README.md#9-新旧対照表を作る)
 6. [改定案で書き直し、確認を受けて現行版に反映する](docs/manual/README.md#10-改定案で書き直し確認を受けて現行版に反映する)
@@ -169,7 +169,7 @@ article: { title: inline }
 |---|---|---|
 | 画面 | Nuxt 4（SSR なし）＋ Nuxt UI ＋ Pinia ＋ CodeMirror 6 | `src/renderer/` |
 | main プロセス | Electron ＋ isomorphic-git（PC に Git は不要） | `src/main/` |
-| 共通 | 条文の解析・番号・書式設定・条単位の差分・3 方向の統合・HTML／Word の出力・houritsu の変換 | `src/shared/` |
+| 共通 | 条文の解析・番号・書式設定・条単位の差分・3 方向の統合・HTML／Word の出力・Word の取り込み・houritsu の変換 | `src/shared/` |
 | サンプルの文書 | サンプルリポジトリの元の文書。アプリに組み込み、版の履歴は `src/main/samples.ts` で生成 | `example_repository/` |
 | テスト | vitest・Playwright（画面） | `test/`・`test/e2e/` |
 
@@ -341,6 +341,14 @@ AI にできるのは「文書を読む」「機械的なチェック」「作�
   - HTML の表は Markdown の表にします。結合したセルは `>`・`^` で残します。
   - 変換した文書はまとめて 1 つの版にします。途中で失敗したときは、書き換えた文書を前の版の内容に戻します。
 - **書き出し**：条・項・号の番号を本文に書き込み、続いて削除された条を「第X条から第Y条まで」「第X条及び第Y条」にまとめます。
+
+### Word 文書の取り込み
+
+- .docx の `word/document.xml`・`styles.xml`・`numbering.xml`・`docProps/core.xml` だけを展開し、小さな XML の読み取り（`src/shared/word-import/xml.ts`）で段落と表にします。
+- 自動の段落番号は `numbering.xml` の書式（`第%1条`・漢数字・全角数字・イロハなど）から文字にして、文字で書いた番号と同じように扱います。変更履歴の削除は捨て、挿入は残します。
+- 行の先頭の番号の種類（`２`・`2.`・`②`・`一`・`（1）`・`イ` など）を、出てきた順に項・号・細分に割り当てます。項の番号が順に続かない丸数字や算用数字は号とみなします。
+- 読み取った番号の書き方から書式設定（法令式か契約書式か、漢数字か算用数字か、見出しの位置）を決め、番号が自動の番号と違う条だけに `{n=… b=…}` を付けます。
+- 新しいリポジトリに文書を 1 つ書いて最初の版にします。途中で失敗したときは、作ったフォルダを消します。
 
 ## ライセンス
 

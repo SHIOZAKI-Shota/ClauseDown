@@ -30,6 +30,8 @@ export const ACCESS: Record<ApiMethod, Access> = {
 	openRepo: { dir: 'picked' },
 	repoStatus: {},
 	initRepo: { dir: 'picked', lock: true },
+	pickWordFile: {},
+	importWord: { dir: 'picked', lock: true },
 	listDocs: { dir: 'registered' },
 	readDoc: { dir: 'registered', doc: true },
 	writeDoc: { dir: 'registered', doc: true, lock: true },

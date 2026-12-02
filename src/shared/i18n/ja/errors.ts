@@ -80,6 +80,11 @@ export const errors = {
 		badDate: '日付が正しくありません',
 		unreadable: 'このリポジトリの期日を読めませんでした',
 	},
+	wordImport: {
+		notPicked: 'Word 文書を選び直してください',
+		notDocx: 'Word 文書（.docx）として読めませんでした。古い形式（.doc）は、Word で .docx に保存し直してから選んでください',
+		tooLarge: 'Word 文書が大きすぎます（50MB まで）',
+	},
 	repoCopy: {
 		badName: 'フォルダの名前が正しくありません。\\ / : * ? " < > | は使えません',
 		exists: (dest: string) => `同じ名前のフォルダがすでにあります：${dest}`,

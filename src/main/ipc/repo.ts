@@ -15,7 +15,10 @@ import * as issues from '../issues'
 import { proofread } from '../proofread'
 import { repoKey } from '../paths'
 import { addPicked, assertAllowedDir, assertPicked } from '../access'
+import { mainWindow } from '../window'
 import type { Handlers } from './types'
+
+const wordImport = () => import('../word-import')
 
 export const repoHandlers = {
 	detectHouritsu,
@@ -41,6 +44,8 @@ export const repoHandlers = {
 	openRepo: git.openRepo,
 	repoStatus: git.repoStatus,
 	initRepo: git.initRepo,
+	pickWordFile: async () => (await wordImport()).pickWordFile(mainWindow()),
+	importWord: async (dir: string, file: string) => (await wordImport()).importWord(dir, file),
 	listDocs: git.listDocs,
 	readDoc: git.readDoc,
 	writeDoc: git.writeDoc,

@@ -35,6 +35,8 @@ export const API_METHODS = [
 	'openRepo',
 	'repoStatus',
 	'initRepo',
+	'pickWordFile',
+	'importWord',
 	'listDocs',
 	'readDoc',
 	'writeDoc',
