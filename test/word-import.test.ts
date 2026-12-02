@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
 import { AlignmentType, Document, LevelFormat, Packer, Paragraph, Table, TableCell, TableRow, TextRun, VerticalMergeType } from 'docx'
 import { articleTitle, parseLegal } from '../src/shared/legal-parser'
@@ -257,5 +259,68 @@ describe('Word 文書の読み取り', () => {
 				'  | ^ | C | 2 |',
 			].join('\n'),
 		)
+	})
+})
+
+const pickedPath = { value: '' }
+vi.mock('../src/main/dialogs', () => ({ pickFile: async () => pickedPath.value }))
+vi.mock('../src/main/settings', () => ({
+	getToken: async () => null,
+	loadSettings: async () => ({ repos: [], author: { name: 'テスト', email: 't@example.com' }, username: '' }),
+}))
+
+describe('Word 文書からリポジトリを作る', () => {
+	const sample = async () => {
+		const md = readFileSync('example_repository/契約書/著作権譲渡契約書.md', 'utf8')
+		const file = join(mkdtempSync(join(tmpdir(), 'clausedown-word-')), '譲渡契約.docx')
+		writeFileSync(file, await docToDocx(parseLegal(md)))
+		return { md, file }
+	}
+
+	it('変換した文書を最初の版として記録する', async () => {
+		const w = await import('../src/main/word-import')
+		const git = await import('../src/main/git')
+		const { md, file } = await sample()
+		pickedPath.value = file
+		expect(await w.pickWordFile(null)).toEqual({ path: file, name: '譲渡契約' })
+		const dir = join(mkdtempSync(join(tmpdir(), 'clausedown-word-repo-')), '新しいリポジトリ')
+		const r = await w.importWord(dir, file)
+		expect(r.path).toBe(`${parseLegal(md).title}.md`)
+		const [last] = await git.log(dir)
+		expect(last.message).toContain('Word 文書「譲渡契約.docx」から取り込む')
+		expect((await git.listDocs(dir)).map((d) => [d.path, d.changed])).toEqual([[r.path, false]])
+		expect(readFileSync(join(dir, r.path), 'utf8')).toContain('<!-- clausedown')
+		await expect(w.importWord(join(dir, '..', '別'), file)).rejects.toThrow('選び直して')
+	})
+
+	it('選んでいないファイルと、Word でないファイルは取り込まない', async () => {
+		const w = await import('../src/main/word-import')
+		const dir = join(mkdtempSync(join(tmpdir(), 'clausedown-word-repo-')), 'x')
+		await expect(w.importWord(dir, '/etc/hosts')).rejects.toThrow('選び直して')
+		const bad = join(mkdtempSync(join(tmpdir(), 'clausedown-word-')), 'bad.docx')
+		writeFileSync(bad, 'not a zip')
+		pickedPath.value = bad
+		await w.pickWordFile(null)
+		await expect(w.importWord(dir, bad)).rejects.toThrow('.docx')
+		expect(existsSync(dir)).toBe(false)
+	})
+
+	it('記録に失敗したら、作ったフォルダを消す', async () => {
+		const w = await import('../src/main/word-import')
+		const igit = (await import('../src/main/igit')).default
+		const { file } = await sample()
+		pickedPath.value = file
+		await w.pickWordFile(null)
+		const dir = join(mkdtempSync(join(tmpdir(), 'clausedown-word-repo-')), 'y')
+		const spy = vi.spyOn(igit, 'commit').mockRejectedValueOnce(new Error('書き込めません'))
+		await expect(w.importWord(dir, file)).rejects.toThrow('書き込めません')
+		spy.mockRestore()
+		expect(existsSync(dir)).toBe(false)
+	})
+
+	it('文書のファイル名に使えない文字を除く', async () => {
+		const w = await import('../src/main/word-import')
+		expect(w.docName('A/B:契約書?')).toBe('AB契約書.md')
+		expect(w.docName('...')).toBe('document.md')
 	})
 })

@@ -18,6 +18,7 @@ import type {
 	SyncState,
 } from './dto/git'
 import type { HouritsuConversion } from './houritsu'
+import type { PickedWord, WordImportResult } from './dto/word-import'
 import type { ForgeAccount, ForgeLogin, Identity, Issue, IssueDetail, IssuePatch } from './dto/issues'
 import type { AddMdKeyInput, ExportCdsignInput, MdKeyEntry, MdSigningPatch, MdVerifyReport, ReceivedCdsign } from './mdsig'
 import type { Finding } from './mdsig-layout'
@@ -63,6 +64,8 @@ export interface Api {
 	openRepo(dir: string): Promise<{ ok: boolean; message?: string }>
 	repoStatus(dirs: string[]): Promise<Record<string, RepoState>>
 	initRepo(dir: string): Promise<void>
+	pickWordFile(): Promise<PickedWord | null>
+	importWord(dir: string, file: string): Promise<WordImportResult>
 
 	listDocs(dir: string): Promise<DocFile[]>
 	readDoc(dir: string, path: string): Promise<string>

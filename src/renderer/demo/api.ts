@@ -264,6 +264,8 @@ type DemoUnsupported =
 	| 'changeRemote'
 	| 'disconnectRemote'
 	| 'initRepo'
+	| 'pickWordFile'
+	| 'importWord'
 	| 'moveDoc'
 	| 'copyDocToRepo'
 	| 'showDocInFolder'

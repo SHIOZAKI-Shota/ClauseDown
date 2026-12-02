@@ -2,6 +2,7 @@
 export const notify = {
 	mainLabel: '現行版',
 	commits: {
+		wordImported: (file: string) => `Word 文書「${file}」から取り込む`,
 		houritsuConverted: (n: number) => `houritsu の形式から ClauseDown の形に変換（${n} 件）`,
 		createRepo: 'リポジトリを作成',
 		pulledRemote: 'リモートの変更を取り込みました',
