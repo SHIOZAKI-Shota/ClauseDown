@@ -1,7 +1,7 @@
 import fs, { promises as fsp } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { BrowserWindow } from 'electron'
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8, unzipSync } from 'fflate/browser'
 import git from './igit'
 import { author } from './git-base'
 import { initRepo } from './git-repo'

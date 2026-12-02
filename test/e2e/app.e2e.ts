@@ -370,6 +370,40 @@ describe('画面', () => {
 		await expect.poll(async () => (await git.log(dir))[0].message).toContain('削除する文書')
 	})
 
+	it('Word 文書からリポジトリを作ると、条文に変換した文書が最初の版として記録され、編集画面で開く', async () => {
+		const { docToDocx } = await import('../../src/shared/docx/document')
+		const { parseLegal } = await import('../../src/shared/legal-parser')
+		const docx = join(tmp, '見本契約.docx')
+		fs.writeFileSync(docx, await docToDocx(parseLegal(fs.readFileSync(join(ROOT, 'example_repository/契約書/著作権譲渡契約書.md'), 'utf8'))))
+		const parent = join(tmp, 'word-repos')
+		fs.mkdirSync(parent)
+		await store(`s.openSettings('setup', 'repos')`)
+		await win
+			.getByRole('radio', { name: 'Word 文書から作る' })
+			.or(win.getByRole('button', { name: 'Word 文書から作る' }))
+			.first()
+			.click()
+		await app.evaluate(({ dialog }, path) => {
+			dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+		}, docx)
+		const choose = win.getByRole('button', { name: '選ぶ', exact: true }).filter({ visible: true })
+		await choose.first().click()
+		await seen('見本契約.docx')
+		await app.evaluate(({ dialog }, path) => {
+			dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+		}, parent)
+		await choose.last().click()
+		await win.getByRole('button', { name: '変換して追加' }).click()
+		const repo = join(parent, '見本契約')
+		await seen('Word 文書からリポジトリ「見本契約」を作成しました')
+		await expect.poll(() => store('return s.view')).toBe('editor')
+		const [last] = await git.log(repo)
+		expect(last.message).toContain('Word 文書「見本契約.docx」から取り込む')
+		const docs = await git.listDocs(repo)
+		expect(docs).toHaveLength(1)
+		expect(fs.readFileSync(join(repo, docs[0].path), 'utf8')).toContain('<!-- clausedown')
+	})
+
 	it('ここまでの画面でエラーが出ていない', () => {
 		expect(errors).toEqual([])
 	})
