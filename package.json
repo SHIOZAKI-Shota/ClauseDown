@@ -87,6 +87,7 @@
 		"electron-builder": "^26.18.0",
 		"electron-updater": "^6.8.11",
 		"electron-vite": "^6.0.0",
+		"fflate": "^0.8.3",
 		"isomorphic-git": "^1.44.10",
 		"markdown-it": "^15.0.3",
 		"nuxt": "^4.6.4",
