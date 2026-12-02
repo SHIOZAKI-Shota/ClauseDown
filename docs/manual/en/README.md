@@ -18,6 +18,7 @@ This manual is also available in Japanese: [日本語版](../README.md)
     - [Home](#home)
     - [Finding documents, articles, drafts and actions by name](#finding-documents-articles-drafts-and-actions-by-name)
   - [3. Setting up a repository](#3-setting-up-a-repository)
+    - [Creating from a Word document](#creating-from-a-word-document)
     - [Trying the sample repositories](#trying-the-sample-repositories)
     - [Duplicating a repository](#duplicating-a-repository)
     - [Forking a repository](#forking-a-repository)
@@ -191,13 +192,49 @@ Before you create documents, set up a repository to hold them. Click **Add repos
 
 ![The repository list and adding a repository](images/setup-repos.png)
 
-Under **How**, choose one of three options.
+Under **How**, choose one of four options.
 
 - **Create new (local)**: Creates a new folder on your computer as an empty repository. Give it a name that shows the client and document type, such as "Acme_Contracts" or "CompanyB_Rules".
 - **Open a local folder**: Adds a repository copied from another computer or one you created earlier. Hold Ctrl or Shift while selecting to add several at once.
 - **Clone from GitHub or GitLab**: Copies a repository from a remote to your computer and adds it. Sign in under **GitHub/GitLab** in Settings first ([chapter 14](#14-sharing-with-other-computers-and-other-people)).
+- **From a Word document**: Converts a Word document (.docx) into articles and records it as the first version of a new repository ([next section](#creating-from-a-word-document)).
 
 **Remove from list** only removes the repository from the app's list. The folder and its versions are not deleted.
+
+### Creating from a Word document
+
+Use this to start from contracts or rules you have been writing in Word.
+
+1. Under **How**, choose **From a Word document**.
+2. Click **Choose** next to **Word document** and select a .docx file. The file name is filled in as the repository name.
+3. Check the name and location, then click **Convert and add**.
+
+![Creating from a Word document](images/repo-word.png)
+
+The app creates one converted document in the new repository and records it as a version named "Import from Word document “…”". It then opens the document in the editor.
+
+The conversion reads the structure from the numbers at the start of each line. It reads both Word's automatic numbering and numbers typed as text. Only Japanese-style numbering is read. English-style numbering (Section 1, 1.1, etc.) isn't read, and such text is imported as body text.
+
+| Line in Word | Becomes |
+|---|---|
+| The first centered line, or a line in the Title style | Document title |
+| `第1章　総則` | Chapter |
+| `第1条（目的）`, or `第一条` on the line after `（目的）` | Article and heading |
+| `２　…`, `2. …`, `②　…` (continuing the paragraph numbers) | Paragraph |
+| `一　…`, `（1）…`, `①　…` | Item |
+| `イ　…`, `（ア）…` | Sub-item |
+| `附則` | Supplementary provisions |
+| `別表第一`, `別紙`, etc. | Appended table |
+| Text before the first article | Preamble |
+| From a sentence such as "…証するため" onward | Closing and signature block |
+
+- Article, paragraph and item numbers are not kept as text; the app numbers them ([chapter 6](#writing-articles-paragraphs-and-items)). Articles whose numbers don't run from 1 in order keep their numbers with the numbering syntax. Articles such as "第三条　削除" become deleted articles.
+- The numbering style (kanji or Arabic numerals, heading position, etc.) is set in Formatting to match the original ([Formatting](#formatting-changing-how-chapters-and-paragraphs-are-numbered)).
+- Tables become ClauseDown tables. Merged cells are kept with `>` and `^` ([Merging table cells](#merging-table-cells)).
+- Font sizes, bold and other decoration, headers and footers, footnotes and comments are not imported. Tracked changes are imported as accepted.
+- References such as "第3条" in the text stay as plain text. Rewrite them as cross-references if needed ([Cross-references](#cross-references-referring-to-other-articles)).
+
+If there were images, part or section headings, or unnumbered paragraphs that became paragraphs of articles, the notice after creation tells you. Check the result, fix it if needed, and then save the next version. Save an older .doc file as .docx in Word before choosing it.
 
 ### Trying the sample repositories
 

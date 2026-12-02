@@ -427,6 +427,24 @@ shot('setup-repos.png', async () => {
 	await save('setup-repos.png', { clip: { x: 0, y: 0, width: 1920, height: 760 } })
 })
 
+shot('repo-word.png', async () => {
+	const { docToDocx } = await import('../src/shared/docx/document')
+	const { parseLegal } = await import('../src/shared/legal-parser')
+	const docx = join(tmp, LANG === 'ja' ? '業務委託契約書.docx' : 'Service Agreement.docx')
+	fs.writeFileSync(docx, await docToDocx(parseLegal(fs.readFileSync(join(ROOT, 'example_repository/契約書/業務委託契約書.md'), 'utf8'))))
+	await store(`s.view = 'home'; s.openSettings('setup', 'repos')`)
+	await seen(L.settings.repos.addHeading)
+	await win.getByRole('button', { name: L.settings.repos.modes.word }).or(win.getByRole('radio', { name: L.settings.repos.modes.word })).first().click()
+	await app.evaluate(({ dialog }, d) => {
+		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] })
+	}, docx)
+	await win.getByRole('button', { name: L.settings.choose, exact: true }).filter({ visible: true }).first().click()
+	await seen(docx.split('/').pop()!)
+	await wait(800)
+	await save('repo-word.png', { clip: { x: 0, y: 0, width: 1920, height: 760 } })
+	await win.getByRole('button', { name: L.settings.repos.modes.new }).or(win.getByRole('radio', { name: L.settings.repos.modes.new })).first().click()
+})
+
 async function repoRowButton(repo: string, label: string) {
 	await store(`s.view = 'home'; s.openSettings('setup', 'repos')`)
 	await seen(L.settings.repos.addHeading)
