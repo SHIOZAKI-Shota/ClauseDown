@@ -84,6 +84,8 @@ export const editor: Messages['editor'] = {
 		insert: 'Insert',
 		insertTip: 'Insert (chapter, article, supplementary provisions, table, diagram, image, etc.)',
 		formatting: 'Formatting',
+		halfwidth: 'Half-width',
+		halfwidthTip: 'Interpret Markdown symbols typed in full-width as half-width',
 		view: 'View',
 		editOnly: 'Edit only',
 		split: 'Edit and preview',

@@ -13,6 +13,7 @@ import { ALL_GUIDES, type GuideOptions } from '~/utils/scope-guides'
 import { diffHighlight, setDiffBase } from '~/utils/diff-highlight'
 import { searchPanel } from '~/utils/search-panel'
 import { signatureLock } from '~/utils/signature-lock'
+import { halfwidthMarkdown } from '~/utils/halfwidth-input'
 import { useT } from '~/composables/useT'
 
 const props = withDefaults(
@@ -21,6 +22,7 @@ const props = withDefaults(
 		legal: LegalDoc
 		backs: Map<number, BackRef[]>
 		wrap?: boolean
+		halfwidth?: boolean
 		proofread?: boolean
 		readonly?: boolean
 		diffBase?: string | null
@@ -28,10 +30,11 @@ const props = withDefaults(
 		guides?: GuideOptions
 		signLock?: boolean
 	}>(),
-	{ wrap: true, readonly: false, diffBase: null, proofread: true, spellLang: null, guides: () => ALL_GUIDES, signLock: false },
+	{ wrap: true, halfwidth: true, readonly: false, diffBase: null, proofread: true, spellLang: null, guides: () => ALL_GUIDES, signLock: false },
 )
 const guiding = new Compartment()
 const wrapping = new Compartment()
+const halfwidthing = new Compartment()
 const proofreading = new Compartment()
 const proofreadExt = proofreadLinter((text) => window.api.proofread(text))
 const locking = new Compartment()
@@ -74,6 +77,7 @@ onMounted(() => {
 				basicSetup,
 				markdown(),
 				wrapping.of(props.wrap ? EditorView.lineWrapping : []),
+				halfwidthing.of(props.halfwidth ? halfwidthMarkdown() : []),
 				proofreading.of(props.proofread ? proofreadExt : []),
 				locking.of(lockExt(props.readonly)),
 				signLocking.of(signLockExt(props.signLock)),
@@ -179,6 +183,10 @@ watch(
 watch(
 	() => props.signLock,
 	(on) => view?.dispatch({ effects: signLocking.reconfigure(signLockExt(on)) }),
+)
+watch(
+	() => props.halfwidth,
+	(on) => view?.dispatch({ effects: halfwidthing.reconfigure(on ? halfwidthMarkdown() : []) }),
 )
 watch(
 	() => props.readonly,

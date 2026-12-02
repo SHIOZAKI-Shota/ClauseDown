@@ -272,6 +272,38 @@ describe('画面', () => {
 		await seen('版を保存していない変更があります')
 	})
 
+	it('編集：Markdown記号の入力を半角で解釈する（入力した文字だけ。ツールバーで切り替え、元に戻すと全角に戻る）', async () => {
+		const line = () => win.locator('.cm-activeLine').first().textContent()
+		const toggle = win.getByRole('button', { name: 'Markdown記号の入力を半角で解釈する' })
+		await win.locator('.cm-content').first().click()
+		await win.keyboard.press('ControlOrMeta+End')
+		await win.keyboard.press('Enter')
+		await win.keyboard.insertText('＃＃＃　見出し')
+		await expect.poll(line, { timeout: 5000 }).toBe('### 見出し')
+
+		await toggle.click()
+		await expect.poll(() => toggle.getAttribute('aria-pressed'), { timeout: 5000 }).toBe('false')
+		await expect.poll(() => store('return s.prefs.halfwidthMarkdown'), { timeout: 5000 }).toBe(false)
+		await win.locator('.cm-content').first().click()
+		await win.keyboard.press('ControlOrMeta+End')
+		await win.keyboard.press('Enter')
+		await win.keyboard.insertText('＃')
+		await expect.poll(line, { timeout: 5000 }).toBe('＃')
+
+		await toggle.click()
+		await expect.poll(() => toggle.getAttribute('aria-pressed'), { timeout: 5000 }).toBe('true')
+		await win.locator('.cm-content').first().click()
+		await win.keyboard.press('ControlOrMeta+End')
+		await win.keyboard.insertText('＃　')
+		await expect.poll(line, { timeout: 5000 }).toBe('＃＃　')
+
+		await win.keyboard.press('Enter')
+		await win.keyboard.insertText('ー')
+		await expect.poll(line, { timeout: 5000 }).toBe('-')
+		await win.keyboard.press('ControlOrMeta+z')
+		await expect.poll(line, { timeout: 5000 }).toBe('ー')
+	})
+
 	it('規則の署名：署名なしの規則に署名し、承認者を足す変更を提案すると第 2 版になる', async () => {
 		await store(`s.openSettings('repo', 'rules')`)
 		await seen('署名なしの規則')
