@@ -129,11 +129,20 @@ async function loadStore(): Promise<Store> {
 
 async function readStore(): Promise<Store> {
 	let raw: string
+	let reEncrypt: boolean
 	try {
-		raw = safeStorage.decryptString(await fs.readFile(tokenPath()))
+		const r = await safeStorage.decryptStringAsync(await fs.readFile(tokenPath()))
+		raw = r.result
+		reEncrypt = r.shouldReEncrypt
 	} catch {
 		return { v: 2, hosts: {} }
 	}
+	const store = parseStore(raw)
+	if (reEncrypt && Object.keys(store.hosts).length) await writeStore(store).catch(() => {})
+	return store
+}
+
+function parseStore(raw: string): Store {
 	let j: unknown
 	try {
 		j = JSON.parse(raw)
@@ -152,9 +161,13 @@ async function saveStore(s: Store): Promise<void> {
 		await fs.rm(tokenPath(), { force: true })
 		return
 	}
-	if (!safeStorage.isEncryptionAvailable()) throw new Error(t().errors.settings.noEncryptionAuth)
+	if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error(t().errors.settings.noEncryptionAuth)
+	await writeStore(s)
+}
+
+async function writeStore(s: Store): Promise<void> {
 	await fs.mkdir(app.getPath('userData'), { recursive: true })
-	await writeAtomic(tokenPath(), safeStorage.encryptString(JSON.stringify(s)))
+	await writeAtomic(tokenPath(), await safeStorage.encryptStringAsync(JSON.stringify(s)))
 }
 
 const storeQueue = serialQueue()
@@ -237,9 +250,13 @@ export async function saveSecret(name: SecretName, value: string): Promise<void>
 		await fs.rm(secretPath(name), { force: true })
 		return
 	}
-	if (!safeStorage.isEncryptionAvailable()) throw new Error(t().errors.settings.noEncryptionSecret)
+	if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error(t().errors.settings.noEncryptionSecret)
+	await writeSecret(name, value)
+}
+
+async function writeSecret(name: SecretName, value: string): Promise<void> {
 	await fs.mkdir(app.getPath('userData'), { recursive: true })
-	await writeAtomic(secretPath(name), safeStorage.encryptString(value))
+	await writeAtomic(secretPath(name), await safeStorage.encryptStringAsync(value))
 }
 
 const OWN_FILE = /^(settings\.json(\.bak|\.broken-\d+)?|notified\.json|token\.bin|(ai-key|mcp-token)(-[a-z0-9-]+)?\.bin|sign-[a-z0-9-]+\.bin)$/
@@ -254,7 +271,9 @@ export async function resetAllData(): Promise<void> {
 
 export async function loadSecret(name: SecretName): Promise<string | null> {
 	try {
-		return safeStorage.decryptString(await fs.readFile(secretPath(name))) || null
+		const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(await fs.readFile(secretPath(name)))
+		if (shouldReEncrypt && result) await writeSecret(name, result).catch(() => {})
+		return result || null
 	} catch {
 		return null
 	}

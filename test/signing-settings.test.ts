@@ -85,9 +85,9 @@ const userData = (await import('node:fs')).mkdtempSync(join((await import('node:
 vi.mock('electron', () => ({
 	app: { getPath: () => userData },
 	safeStorage: {
-		isEncryptionAvailable: () => true,
-		encryptString: (s: string) => Buffer.from(s, 'utf8'),
-		decryptString: (b: Buffer) => b.toString('utf8'),
+		isAsyncEncryptionAvailable: async () => true,
+		encryptStringAsync: async (s: string) => Buffer.from(s, 'utf8'),
+		decryptStringAsync: async (b: Buffer) => ({ result: b.toString('utf8'), shouldReEncrypt: false }),
 	},
 }))
 

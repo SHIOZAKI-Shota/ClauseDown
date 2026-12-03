@@ -19,6 +19,6 @@ export default defineNuxtPlugin(() => {
 				return (tex, options) => temml.renderToString(tex, options)
 			},
 		},
-		{ track: () => void version.value, changed: () => version.value++ },
+		{ track: () => version.value, changed: () => version.value++ },
 	)
 })
