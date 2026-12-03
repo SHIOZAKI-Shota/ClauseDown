@@ -8,9 +8,9 @@ const userData = fs.mkdtempSync(join(os.tmpdir(), 'clausedown-ud-'))
 vi.mock('electron', () => ({
 	app: { getPath: () => userData },
 	safeStorage: {
-		isEncryptionAvailable: () => true,
-		encryptString: (s: string) => Buffer.from(s),
-		decryptString: (b: Buffer) => b.toString(),
+		isAsyncEncryptionAvailable: async () => true,
+		encryptStringAsync: async (s: string) => Buffer.from(s),
+		decryptStringAsync: async (b: Buffer) => ({ result: b.toString(), shouldReEncrypt: false }),
 	},
 }))
 const settings = await import('../src/main/settings')
