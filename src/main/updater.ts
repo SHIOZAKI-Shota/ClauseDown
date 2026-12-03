@@ -7,7 +7,7 @@ import { app, shell } from 'electron'
 import type { AppUpdater, UpdateInfo } from 'electron-updater'
 import type { UpdateState } from '../shared/api'
 import { appBundleOf, BREW_UPGRADE, brewFailure, brewUpgradeScript, isBrewInstall } from './brew'
-import { unescHtml } from '../shared/escape'
+import { notesOf } from './release-notes'
 
 const VIA: UpdateState['via'] = process.windowsStore
 	? 'store'
@@ -27,19 +27,6 @@ const RELEASES_URL = 'https://github.com/SHIOZAKI-Shota/ClauseDown/releases/late
 function set(next: Omit<UpdateState, 'current' | 'via'>) {
 	state = { ...next, current: app.getVersion(), via: VIA }
 	notify(state)
-}
-
-function notesOf(info: UpdateInfo): string {
-	const raw = info.releaseNotes
-	const text = Array.isArray(raw) ? raw.map((n) => `${n.version}\n${n.note ?? ''}`).join('\n\n') : (raw ?? '')
-	return text
-		.replace(/<br\s*\/?>/gi, '\n')
-		.replace(/<\/(p|li|h\d)>/gi, '\n')
-		.replace(/<li>/gi, '・')
-		.replace(/<[^>]+>/g, '')
-		.replace(/&(amp|lt|gt|quot|#39);/g, (e) => unescHtml(e))
-		.replace(/\n{3,}/g, '\n\n')
-		.trim()
 }
 
 const date = (info: UpdateInfo) => (info.releaseDate ? info.releaseDate.slice(0, 10) : undefined)
