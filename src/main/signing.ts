@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
 import { errText } from './util'
-import { promises as fs } from 'node:fs'
+import { accessSync, constants, promises as fs, statSync } from 'node:fs'
 import os from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, extname, isAbsolute, join } from 'node:path'
 import { t } from '../shared/i18n'
 import { DEFAULT_SIGNING, type KeyStorage, type SigningSettings, type SshKeyInfo } from '../shared/signing'
 import { loadSecret, loadSettings, saveSecret, updateSigning } from './settings'
@@ -22,6 +22,29 @@ const EXTRA_PATH =
 		: ['/opt/homebrew/bin', '/usr/local/bin', '/usr/local/MacGPG2/bin', '/usr/bin', '/bin']
 
 const toolEnv = () => ({ ...process.env, PATH: [process.env.PATH ?? '', ...EXTRA_PATH].filter(Boolean).join(delimiter) })
+
+// Windows は cwd を PATH より先に探すため、絶対パスで起動する
+const isRunnable = (file: string) => {
+	try {
+		if (!statSync(file).isFile()) return false
+		if (process.platform !== 'win32') accessSync(file, constants.X_OK)
+		return true
+	} catch {
+		return false
+	}
+}
+
+export function resolveTool(cmd: string): string {
+	const notFound = () => Object.assign(new Error(`${cmd}: not found`), { code: 'ENOENT' })
+	if (isAbsolute(cmd)) return cmd
+	if (/[\\/]/.test(cmd)) throw notFound()
+	const exts = process.platform === 'win32' && !extname(cmd) ? ['.exe', '.com'] : ['']
+	const dirs = [...(process.env.PATH ?? '').split(delimiter), ...EXTRA_PATH].filter((d) => d && isAbsolute(d))
+	for (const d of dirs) for (const ext of exts) if (isRunnable(join(d, cmd + ext))) return join(d, cmd + ext)
+	throw notFound()
+}
+
+const TOOL_CWD = os.homedir()
 
 let keyCache: { raw: string; signer: KeySigner } | null = null
 
@@ -78,9 +101,9 @@ export async function deleteSigningKey(): Promise<void> {
 	await updateSigning((signing) => ({ ...signing, commit: { ...signing.commit, key: undefined, registered: {} } }))
 }
 
-function run(cmd: string, args: string[], opts: { cwd?: string; input?: string } = {}): Promise<{ stdout: string; stderr: string }> {
+function run(cmd: string, args: string[], opts: { input?: string } = {}): Promise<{ stdout: string; stderr: string }> {
 	return new Promise((resolve, reject) => {
-		const p = spawn(cmd, args, { cwd: opts.cwd, env: toolEnv(), windowsHide: true })
+		const p = spawn(resolveTool(cmd), args, { cwd: TOOL_CWD, env: toolEnv(), windowsHide: true })
 		let stdout = ''
 		let stderr = ''
 		const timer = setTimeout(() => p.kill(), 60_000)
@@ -106,17 +129,29 @@ function signingConfig(dir: string | undefined): Promise<Map<string, string>> {
 	const hit = configMemo.get(key)
 	if (hit && Date.now() - hit.at < 5000) return hit.value
 	const value = new Promise<Map<string, string>>((resolve) => {
-		execFile('git', ['config', '-z', '--get-regexp', '^(user\\.signingkey|gpg\\.)'], { cwd: dir, env: toolEnv(), windowsHide: true }, (err, out) => {
-			const m = new Map<string, string>()
-			if (!err) {
-				for (const rec of out.split('\0')) {
-					if (!rec) continue
-					const cut = rec.indexOf('\n')
-					m.set((cut < 0 ? rec : rec.slice(0, cut)).toLowerCase(), cut < 0 ? '' : rec.slice(cut + 1).trim())
+		let git: string
+		try {
+			git = resolveTool('git')
+		} catch {
+			return resolve(new Map())
+		}
+		const target = dir ? ['-C', dir] : []
+		execFile(
+			git,
+			[...target, 'config', '-z', '--get-regexp', '^(user\\.signingkey|gpg\\.)'],
+			{ cwd: TOOL_CWD, env: toolEnv(), windowsHide: true },
+			(err, out) => {
+				const m = new Map<string, string>()
+				if (!err) {
+					for (const rec of out.split('\0')) {
+						if (!rec) continue
+						const cut = rec.indexOf('\n')
+						m.set((cut < 0 ? rec : rec.slice(0, cut)).toLowerCase(), cut < 0 ? '' : rec.slice(cut + 1).trim())
+					}
 				}
-			}
-			resolve(m)
-		})
+				resolve(m)
+			},
+		)
 	})
 	if (configMemo.size >= 32) configMemo.clear()
 	configMemo.set(key, { at: Date.now(), value })
@@ -141,10 +176,10 @@ export async function externalConfig(dir?: string): Promise<ExternalConfig | nul
 
 const home = (p: string) => (p.startsWith('~/') ? join(os.homedir(), p.slice(2)) : p)
 
-async function externalSign(cfg: ExternalConfig, payload: string, cwd?: string): Promise<string> {
+async function externalSign(cfg: ExternalConfig, payload: string): Promise<string> {
 	if (cfg.format === 'x509') throw new Error(t().signing.errors.x509)
 	try {
-		if (cfg.format === 'openpgp') return (await run(cfg.program, ['--status-fd=2', '-bsau', cfg.key], { cwd, input: payload })).stdout
+		if (cfg.format === 'openpgp') return (await run(home(cfg.program), ['--status-fd=2', '-bsau', cfg.key], { input: payload })).stdout
 		const tmp = await fs.mkdtemp(join(os.tmpdir(), 'clausedown-sign-'))
 		try {
 			const file = join(tmp, 'payload')
@@ -157,7 +192,7 @@ async function externalSign(cfg: ExternalConfig, payload: string, cwd?: string):
 				keyArgs = ['-f', pub, '-U']
 			} else if (cfg.key.endsWith('.pub')) keyArgs = ['-f', home(cfg.key), '-U']
 			else keyArgs = ['-f', home(cfg.key)]
-			await run(cfg.program, ['-Y', 'sign', '-n', NS_GIT, ...keyArgs, file], { cwd })
+			await run(home(cfg.program), ['-Y', 'sign', '-n', NS_GIT, ...keyArgs, file])
 			return await fs.readFile(`${file}.sig`, 'utf8')
 		} finally {
 			await fs.rm(tmp, { recursive: true, force: true })
@@ -171,7 +206,7 @@ async function externalSign(cfg: ExternalConfig, payload: string, cwd?: string):
 export async function testExternalSigning(dir?: string): Promise<ExternalConfig> {
 	const cfg = await externalConfig(dir)
 	if (!cfg) throw new Error(t().signing.errors.externalNotSet)
-	await externalSign(cfg, 'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n\nClauseDown signing test\n', dir)
+	await externalSign(cfg, 'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n\nClauseDown signing test\n')
 	return cfg
 }
 
@@ -187,5 +222,5 @@ export async function signOpts(dir: string, purpose: SignPurpose): Promise<SignO
 	if (purpose === 'record') return {}
 	const cfg = await externalConfig(dir)
 	if (!cfg) return {}
-	return { signingKey: cfg.key, onSign: async ({ payload }) => ({ signature: await externalSign(cfg, payload, dir) }) }
+	return { signingKey: cfg.key, onSign: async ({ payload }) => ({ signature: await externalSign(cfg, payload) }) }
 }
