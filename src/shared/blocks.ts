@@ -8,7 +8,7 @@ import { t } from './i18n'
 import { SIGNATURE_TABLE_SLOT } from './mdsig-chain'
 import { escHtml } from './escape'
 import { mermaidEngine, type MermaidEngine } from './engines'
-import { MERMAID_FENCE_RE, RICH_SPLIT_RE } from './md-patterns'
+import { findFences } from './md-patterns'
 
 interface CellTokens {
 	open: number
@@ -116,12 +116,11 @@ export function renderBlock(raw: string, props?: CdProps): string {
 
 export function renderRich(raw: string, props?: CdProps): string {
 	const out: string[] = []
-	const re = MERMAID_FENCE_RE
 	let last = 0
-	for (const m of raw.matchAll(re)) {
+	for (const m of findFences(raw, { lang: 'mermaid' })) {
 		out.push(inlinePropsHtml(md.render(raw.slice(last, m.index))))
-		out.push(renderBlock(m[0]))
-		last = m.index + m[0].length
+		out.push(renderBlock(m.text))
+		last = m.end
 	}
 	out.push(inlinePropsHtml(md.render(raw.slice(last))))
 	const html = withCols(out.join(''), props)
@@ -164,17 +163,16 @@ export function blockLines(raw: string): string[] {
 
 export function appendixLines(raw: string): string[] {
 	const out: string[] = []
-	const re = RICH_SPLIT_RE
 	let last = 0
-	for (const m of raw.matchAll(re)) {
+	for (const m of findFences(raw, { tables: true })) {
 		out.push(
 			...raw
 				.slice(last, m.index)
 				.split('\n')
 				.filter((l) => l.trim()),
 		)
-		out.push(...blockLines(m[0]))
-		last = m.index + m[0].length
+		out.push(...blockLines(m.text))
+		last = m.end
 	}
 	out.push(
 		...raw

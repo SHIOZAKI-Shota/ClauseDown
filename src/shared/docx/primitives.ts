@@ -6,7 +6,7 @@ import { inlineRuns, mergeProps, parseImageProps, stripImageMarks, type CdProps 
 import { tableSpans } from '../table-span'
 import { imageLine, inlineImages } from '../images'
 import { displayLine, mathKey, useMath } from '../math'
-import { RICH_SPLIT_RE } from '../md-patterns'
+import { findFences } from '../md-patterns'
 import { borders } from './compare'
 import type { Block, Ctx } from './types'
 import { EM, halfPoints } from './units'
@@ -225,7 +225,6 @@ export function attachBlocks(blocks: string[], indent: number, out: Block[], ctx
 }
 
 export function richBlocks(raw: string, out: Block[], ctx: Ctx, inherit?: CdProps) {
-	const re = RICH_SPLIT_RE
 	let last = 0
 	let first = inherit
 	const take = () => {
@@ -242,10 +241,10 @@ export function richBlocks(raw: string, out: Block[], ctx: Ctx, inherit?: CdProp
 			else out.push(para(ctx, plain(line, ctx.doc), 0, 0, { props: take() }))
 		}
 	}
-	for (const m of raw.matchAll(re)) {
+	for (const m of findFences(raw, { tables: true })) {
 		text(raw.slice(last, m.index))
-		attachBlocks([m[0].trim()], 0, out, ctx, [take()])
-		last = m.index + m[0].length
+		attachBlocks([m.text.trim()], 0, out, ctx, [take()])
+		last = m.end
 	}
 	text(raw.slice(last))
 }

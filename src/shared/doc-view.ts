@@ -4,7 +4,7 @@ import { checkDefinitions } from './definitions'
 import { formatNumber, type NumeralStyle } from './numerals'
 import { branchSuffixJa, isLatinDoc, type RefTarget } from './legal-styles'
 import { t } from './i18n'
-import { langFenceRe } from './md-patterns'
+import { findFences } from './md-patterns'
 
 interface LineInfo {
 	label: string
@@ -156,8 +156,8 @@ export function checkDoc(input: string): DocIssue[] {
 		if (r[0] === '[[_TOC_]]' && doc.toc && lineOf(r.index) === doc.toc.line + 1) continue
 		if (!doc.refs[r[1].trim()]) out.push({ line: lineOf(r.index), severity: 'error', message: t().checks.missingRef(r[0], r[1].trim()) })
 	}
-	for (const f of source.matchAll(langFenceRe('mermaid'))) {
-		const fence = parseFence(f[0].replace(/^[ \t]+/gm, ''))
+	for (const f of findFences(source, { indent: true, lang: 'mermaid' })) {
+		const fence = parseFence(f.text.replace(/^[ \t]+/gm, ''))
 		if (!fence) continue
 		const { error } = mermaidSvg(fence.body)
 		if (error) out.push({ line: lineOf(f.index), severity: 'warning', message: t().checks.figureError(error) })

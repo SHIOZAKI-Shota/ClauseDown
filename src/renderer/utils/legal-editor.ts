@@ -13,7 +13,7 @@ import type { ProofreadIssue } from '@shared/api'
 import { lineLabels, type BackRef } from '@shared/doc-view'
 import { t as i18n } from '@shared/i18n'
 import { scopeGuides, scopeTheme, type GuideOptions } from './scope-guides'
-import { langFenceRe } from '@shared/md-patterns'
+import { findFences } from '@shared/md-patterns'
 import { isLatinDoc } from '@shared/legal-styles'
 
 export interface EditorIssue {
@@ -356,15 +356,15 @@ const legalLinter = linter(
 				out.push({ from: r.index, to: r.index + r[0].length, severity: 'error', message: msg.noArticle(r[1]) })
 			}
 		}
-		for (const f of text.matchAll(langFenceRe('mermaid'))) {
-			const fence = parseFence(f[0].replace(/^[ \t]+/gm, ''))
+		for (const f of findFences(text, { indent: true, lang: 'mermaid' })) {
+			const fence = parseFence(f.text.replace(/^[ \t]+/gm, ''))
 			if (!fence) continue
 			const error = mermaidError(fence.body)
-			if (error) out.push({ from: f.index, to: f.index + f[0].length, severity: 'warning', message: msg.figure(error) })
+			if (error) out.push({ from: f.index, to: f.end, severity: 'warning', message: msg.figure(error) })
 		}
-		for (const f of text.matchAll(langFenceRe('math'))) {
-			const error = mathError(f[2], true)
-			if (error) out.push({ from: f.index, to: f.index + f[0].length, severity: 'warning', source: msg.mathSource, message: msg.math(error) })
+		for (const f of findFences(text, { indent: true, lang: 'math' })) {
+			const error = mathError(f.body, true)
+			if (error) out.push({ from: f.index, to: f.end, severity: 'warning', source: msg.mathSource, message: msg.math(error) })
 		}
 		for (const m of findMath(text)) {
 			const error = mathError(m.tex, m.display)
