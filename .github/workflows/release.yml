@@ -19,7 +19,7 @@ jobs:
     prepare:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             - name: タグと package.json の版をそろえる
               if: github.event_name == 'push'
@@ -45,15 +45,16 @@ jobs:
         needs: prepare
         runs-on: macos-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
               with:
                   node-version: 26
                   cache: npm
 
-            - uses: dtolnay/rust-toolchain@stable
+            - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
               with:
+                  toolchain: stable
                   targets: x86_64-apple-darwin
 
             - name: 部品を入れる
@@ -70,7 +71,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: npx electron-builder --mac dmg zip --arm64 --x64 --publish "$PUBLISH"
 
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
                   name: mac
                   path: |
@@ -84,14 +85,16 @@ jobs:
         needs: prepare
         runs-on: windows-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
               with:
                   node-version: 26
                   cache: npm
 
-            - uses: dtolnay/rust-toolchain@stable
+            - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+              with:
+                  toolchain: stable
 
             - name: 部品を入れる
               run: npm ci
@@ -110,7 +113,7 @@ jobs:
             - name: Microsoft Store 用の appx を作る
               run: npx electron-builder --win appx --x64 --publish never
 
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
                   name: windows
                   path: |
@@ -119,7 +122,7 @@ jobs:
                       release/latest.yml
                   if-no-files-found: error
 
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
                   name: msstore
                   path: release/*.appx

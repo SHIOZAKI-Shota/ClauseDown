@@ -1,7 +1,7 @@
-import { BrowserWindow, net, shell } from 'electron'
+import { BrowserWindow, net, session, shell } from 'electron'
 import { createServer, type Server } from 'node:http'
 import { promises as fsp } from 'node:fs'
-import { basename, dirname, resolve, sep } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import {
 	connectPasskeyViaPage,
 	DEFAULT_KEY_DIRECTORIES,
@@ -58,9 +58,14 @@ import { changedPaths, lastChange, readAt, safeJoin } from './git'
 import { findDelivery, saveReceived } from './receive'
 import { pickFile, saveAs } from './dialogs'
 import { errText, safeFileName, shortId } from './util'
-import { blockingFetch, rosterBlocker, SYSTEM_DNS, verifierFetch } from './mdsig-fetch'
+import { blockingFetch, directFetch, rosterBlocker, SYSTEM_DNS, verifierFetch } from './mdsig-fetch'
 
-const rawFetch: typeof fetch = (input, init) => net.fetch(String(input instanceof Request ? input.url : input), init)
+const direct = directFetch()
+const rawFetch: typeof fetch = async (input, init) => {
+	const url = String(input instanceof Request ? input.url : input)
+	const proxy = await session.defaultSession.resolveProxy(url).catch(() => 'DIRECT')
+	return proxy === 'DIRECT' ? direct(url, init) : net.fetch(url, init)
+}
 const fetchFn = verifierFetch(rawFetch)
 const MAX_CDSIGN = 20 * 1024 * 1024
 const HANDOFF_TIMEOUT = 5 * 60 * 1000
@@ -82,10 +87,8 @@ function resourceLoader(docDir?: string) {
 	if (!docDir) return undefined
 	const root = resolve(docDir)
 	return async (ref: string): Promise<Uint8Array | null> => {
-		const full = resolve(root, ref)
-		if (full !== root && !full.startsWith(root + sep)) return null
 		try {
-			return new Uint8Array(await fsp.readFile(full))
+			return new Uint8Array(await fsp.readFile(safeJoin(root, ref)))
 		} catch {
 			return null
 		}

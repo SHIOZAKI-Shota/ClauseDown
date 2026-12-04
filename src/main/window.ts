@@ -1,4 +1,4 @@
-import { BrowserWindow, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { AppSettings, DocChangedEvent } from '../shared/api'
@@ -6,6 +6,8 @@ import { API_EVENTS, type ApiEvent, type ApiEventPayload } from '../shared/api-m
 import { loadSettings } from './settings'
 
 let win: BrowserWindow | null = null
+
+export const devRendererUrl = (): string | undefined => (app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL)
 export const mainWindow = () => win
 
 const DEV_ICON = resolve(import.meta.dirname, '../../build/icon.png')
@@ -57,8 +59,7 @@ export async function createWindow() {
 		if (url !== win?.webContents.getURL()) e.preventDefault()
 	})
 	win.webContents.session.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'clipboard-sanitized-write'))
-	if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
-	else void win.loadURL('app://bundle/')
+	void win.loadURL(devRendererUrl() ?? 'app://bundle/')
 }
 
 export const emit = <E extends ApiEvent>(event: E, payload: ApiEventPayload<E>) => win?.webContents.send(API_EVENTS[event], payload)

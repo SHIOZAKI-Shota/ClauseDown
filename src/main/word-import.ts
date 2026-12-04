@@ -14,6 +14,7 @@ import { fromWord } from '../shared/word-import/convert'
 import type { PickedWord, WordImportResult } from '../shared/dto/word-import'
 
 const MAX_DOCX = 50 * 1024 * 1024
+const MAX_UNZIPPED = 200 * 1024 * 1024
 const PARTS = new Set(['word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'docProps/core.xml'])
 const picked = new Set<string>()
 
@@ -38,11 +39,21 @@ export async function convertDocx(path: string, fallbackTitle: string) {
 	if (st.size > MAX_DOCX) throw new Error(t().errors.wordImport.tooLarge)
 	const bytes = new Uint8Array(await fsp.readFile(path))
 	let entries: Record<string, Uint8Array>
+	let total = 0
+	const seen = new Set<string>()
 	try {
-		entries = unzipSync(bytes, { filter: (f) => PARTS.has(f.name) })
+		entries = unzipSync(bytes, {
+			filter: (f) => {
+				if (!PARTS.has(f.name) || seen.has(f.name)) return false
+				seen.add(f.name)
+				total += f.originalSize
+				return total <= MAX_UNZIPPED
+			},
+		})
 	} catch {
 		throw new Error(t().errors.wordImport.notDocx)
 	}
+	if (total > MAX_UNZIPPED) throw new Error(t().errors.wordImport.tooLarge)
 	if (!entries['word/document.xml']) throw new Error(t().errors.wordImport.notDocx)
 	const xml: Record<string, string> = {}
 	for (const [k, v] of Object.entries(entries)) xml[k] = strFromU8(v)

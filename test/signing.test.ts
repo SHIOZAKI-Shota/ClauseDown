@@ -127,6 +127,36 @@ describe.skipIf(!HAS_GIT)('版の署名（この PC の Git の設定）', () =>
 		}
 	})
 
+	it('外部ツールは PATH の絶対パスから探し、リポジトリや相対パスの PATH にあるものは使わない', () => {
+		const dir = fs.mkdtempSync(join(os.tmpdir(), 'clausedown-tool-'))
+		const name = process.platform === 'win32' ? 'cd-fake-tool.exe' : 'cd-fake-tool'
+		fs.writeFileSync(join(dir, name), '', { mode: 0o755 })
+		const saved = { path: process.env.PATH, cwd: process.cwd() }
+		try {
+			process.chdir(dir)
+			process.env.PATH = ['.', saved.path].join(process.platform === 'win32' ? ';' : ':')
+			expect(() => signing.resolveTool('cd-fake-tool')).toThrow()
+			expect(() => signing.resolveTool('./cd-fake-tool')).toThrow()
+			process.env.PATH = [dir, saved.path].join(process.platform === 'win32' ? ';' : ':')
+			expect(signing.resolveTool('cd-fake-tool')).toBe(join(dir, name))
+		} finally {
+			process.chdir(saved.cwd)
+			process.env.PATH = saved.path
+		}
+	})
+
+	it('リポジトリの .git/config に書かれた署名プログラムは使わない', async () => {
+		const dir = fs.mkdtempSync(join(os.tmpdir(), 'clausedown-localprog-'))
+		await git.initRepo(dir)
+		execFileSync('git', ['config', 'user.signingkey', 'key::ssh-ed25519 AAAA'], { cwd: dir })
+		execFileSync('git', ['config', 'gpg.format', 'ssh'], { cwd: dir })
+		execFileSync('git', ['config', 'gpg.ssh.program', './evil'], { cwd: dir })
+		execFileSync('git', ['config', 'gpg.program', './evil'], { cwd: dir })
+		const cfg = await signing.externalConfig(dir)
+		expect(cfg).toMatchObject({ format: 'ssh', key: 'key::ssh-ed25519 AAAA' })
+		expect(cfg!.program).not.toBe('./evil')
+	})
+
 	it('鍵が設定されていなければ分かるエラーにする', async () => {
 		const dir = fs.mkdtempSync(join(os.tmpdir(), 'clausedown-nokey-'))
 		await git.initRepo(dir)

@@ -1,3 +1,4 @@
+import { escHtml } from './escape'
 import { fontNames } from './fonts'
 import { FENCE_OPEN_RE } from './md-patterns'
 
@@ -41,7 +42,10 @@ export function parseProps(attrs: string): CdProps {
 			}
 			case 'font-family':
 			case 'font': {
-				const v = value.replace(/[;{}<>"'\\():/=]/g, '').trim()
+				const v = value
+					.replace(/[^\p{L}\p{N} _\-・]/gu, '')
+					.trim()
+					.slice(0, 64)
 				if (v) out.fontFamily = v
 				break
 			}
@@ -154,7 +158,7 @@ export function propsStyle(p: CdProps | undefined): string {
 export function propsAttrs(p: CdProps | undefined, cls = ''): string {
 	const classes = [cls, p?.break ? 'cd-break' : ''].filter(Boolean).join(' ')
 	const style = propsStyle(p)
-	return `${classes ? ` class="${classes}"` : ''}${style ? ` style="${style.replace(/"/g, '&quot;')}"` : ''}`
+	return `${classes ? ` class="${classes}"` : ''}${style ? ` style="${escHtml(style)}"` : ''}`
 }
 
 export function withCols(html: string, p: CdProps | undefined): string {
@@ -213,7 +217,7 @@ export function inlinePropsHtml(html: string): string {
 		const p = parseProps(attrs.replace(/&quot;/g, '"').replace(/&#39;/g, "'"))
 		if (!hasProps(p)) return whole
 		const style = propsStyle(p)
-		return style ? `<span style="${style.replace(/"/g, '&quot;')}">${body}</span>` : body
+		return style ? `<span style="${escHtml(style)}">${body}</span>` : body
 	})
 	return out.replace(MARK_RE, (_, i: string) => tags[Number(i)])
 }

@@ -91,12 +91,20 @@ function newAdminKeys(prev: PolicyDoc | null, next: PolicyDoc): PolicyKey[] {
 	return next.admins.flatMap((a) => a.keys).filter((k) => !known.has(k.publicKey))
 }
 
+const CLOCK_SKEW = 5 * 60_000
+
+function inOrder(prev: PolicyDoc | null, c: Candidate): boolean {
+	const at = Date.parse(c.doc.createdAt)
+	if (Number.isNaN(at) || at > Date.now() + CLOCK_SKEW) return false
+	return !prev || at >= Date.parse(prev.createdAt)
+}
+
 function accepts(prev: PolicyDoc | null, c: Candidate): { ok: boolean; have: number; needed: number } {
 	const base = prev ?? c.doc
 	const have = signersAmong(base.admins, c, c.doc.createdAt).length
 	const needed = base.adminThreshold
 	const selfSigned = newAdminKeys(prev, c.doc).every((k) => c.signers.has(fpOf(k.publicKey) ?? ''))
-	return { ok: have >= needed && selfSigned, have, needed }
+	return { ok: have >= needed && selfSigned && inOrder(prev, c), have, needed }
 }
 
 const byAge = (a: Candidate, b: Candidate) => a.doc.createdAt.localeCompare(b.doc.createdAt) || a.hash.localeCompare(b.hash)
@@ -138,7 +146,7 @@ export async function readChain(dir: string): Promise<PolicyChain> {
 			break
 		}
 		if (ok.length > 1) warnings.push({ kind: 'forked', version: v })
-		head = ok[0]
+		head = (pins?.head && ok.find((c) => c.hash === pins.head)) || ok[0]
 	}
 	const orphans = all.filter((c) => c.doc.version > head.doc.version + 1 || (c.doc.version === head.doc.version + 1 && c.doc.previous !== head.hash))
 	if (orphans.length) warnings.push({ kind: 'unapproved', version: Math.min(...orphans.map((c) => c.doc.version)) })
@@ -152,12 +160,14 @@ async function pinned(dir: string, chain: PolicyChain): Promise<{ doc: PolicyDoc
 	if (pin && chain.genesis && pin.genesis !== chain.genesis.hash) warnings.push({ kind: 'genesisChanged', version: 1 })
 	else if (pin && !chain.genesis) warnings.push({ kind: 'removed', version: pin.version })
 	else if (pin && chain.head && chain.head.doc.version < pin.version) warnings.push({ kind: 'rollback', version: pin.version })
+	else if (pin?.head && chain.head && chain.head.doc.version === pin.version && chain.head.hash !== pin.head)
+		warnings.push({ kind: 'rollback', version: pin.version })
 	if (warnings.length) return { doc: cleanPolicyDoc(pin?.doc), warnings }
-	if (chain.head && (!pin || chain.head.doc.version > pin.version)) {
+	if (chain.head && (!pin || chain.head.doc.version > pin.version || !pin.head)) {
 		const head = chain.head
 		await updateSettings((s) => ({
 			...s,
-			policyPins: { ...s.policyPins, [key]: { genesis: chain.genesis!.hash, version: head.doc.version, doc: head.doc } },
+			policyPins: { ...s.policyPins, [key]: { genesis: chain.genesis!.hash, version: head.doc.version, head: head.hash, doc: head.doc } },
 		})).catch(() => {})
 	}
 	return { doc: chain.head?.doc ?? null, warnings }

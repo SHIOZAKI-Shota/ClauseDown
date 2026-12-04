@@ -29,7 +29,7 @@ import { openSignSession, type SignSession } from './sign-service'
 import { verifyDocText, verifyMd } from './mdsig'
 import { fillSignatureTable, signatureTableCells, signatureTableHtml } from '../shared/mdsig-table'
 import { escHtml } from '../shared/escape'
-import { MERMAID_FENCE_RE } from '../shared/md-patterns'
+import { findFences } from '../shared/md-patterns'
 import { openPaths, saveAs } from './dialogs'
 import { mainWindow } from './window'
 
@@ -191,7 +191,7 @@ function mermaidBodies(doc: LegalDoc): string[] {
 			}
 		}
 		if (ch.kind === 'appendix') {
-			for (const m of ch.raw.matchAll(MERMAID_FENCE_RE)) out.push(m[2])
+			for (const m of findFences(ch.raw, { lang: 'mermaid' })) out.push(m.body)
 		}
 	}
 	return [...new Set(out)]

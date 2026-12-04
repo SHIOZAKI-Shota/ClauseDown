@@ -80,7 +80,8 @@ export const signing = {
 		signDesc: '確認依頼・承認・修正依頼の記録に、アプリの鍵で署名します（in-toto 形式）。署名済みの承認は、記録の改ざんを検知可能です',
 		needKey: '署名にはアプリの鍵が必要です',
 		publish: 'このリポジトリの署名者名簿に登録',
-		publishDesc: 'GitHub・GitLab と未接続のリポジトリで、他の利用者があなたの署名を確認可能にします。名簿は最初に登録した鍵を信頼する、強度の低い方式です',
+		publishDesc:
+			'GitHub・GitLab と未接続のリポジトリで、他の利用者があなたの署名を確認可能にします。名簿は人ごとに、各 PC が最初に確認した鍵だけを信頼する、強度の低い方式です。GitHub・GitLab と接続したリポジトリでは使用しません',
 		publishButton: '登録',
 		published: '署名者名簿に登録しました',
 	},
@@ -250,6 +251,7 @@ export const signing = {
 		record: '受領した署名済み PDF',
 		recordRow: (file: string, by: string) => `${file}（${by}）`,
 		signers: (names: string) => `署名者：${names}`,
+		signersUnverified: (names: string) => `署名者（未検証）：${names}`,
 		suffix: '_受領',
 		tooLarge: 'PDF のサイズが上限（100MB）を超えています',
 		notPicked: '保存する PDF を再度選択してください',
@@ -273,7 +275,7 @@ export const signing = {
 		warnings: {
 			invalid: '形式の不正な規則のファイルがあります（無視しました）',
 			unapproved: (n: number) => `管理者の署名が不足した規則の変更があります（第 ${n} 版、未採用）`,
-			forked: (n: number) => `第 ${n} 版に有効な変更が複数あります。最も古いものを採用しました`,
+			forked: (n: number) => `第 ${n} 版に有効な変更が複数あります。この PC で確認済みのもの（未確認なら最も古いもの）を採用しました`,
 			genesisChanged: '規則の起点が、この PC で確認済みのものから変更されています。以前の内容を使用中です',
 			rollback: (n: number) => `規則が巻き戻されています（この PC では第 ${n} 版まで確認済み）。以前の内容を使用中です`,
 			removed: '署名済みの規則が削除されています。以前の内容を使用中です',

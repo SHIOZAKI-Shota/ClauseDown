@@ -4,7 +4,7 @@ import { noHankakuKana } from './proofread-hankaku'
 import { legalEnglish } from './proofread-legal-en'
 import { LEGAL_OKURIGANA_YAML, LEGAL_TERMS_YAML } from './proofread-legal'
 import { DEFAULT_JOSHI_ALLOW, MAX_TEN, PROOFREAD_RULES, ruleLabel, ruleOn } from '../shared/proofread-rules'
-import { FENCED_BLOCK_RE, FRONTMATTER_RE, globalRe } from '../shared/md-patterns'
+import { FRONTMATTER_RE, findFences, globalRe } from '../shared/md-patterns'
 
 const MAX_CHARS = 200_000
 
@@ -120,7 +120,7 @@ export function ignoredRanges(source: string): [number, number][] {
 	}
 	add(globalRe(FRONTMATTER_RE))
 	add(/<!--[\s\S]*?-->/g)
-	add(FENCED_BLOCK_RE)
+	for (const f of findFences(source, { indent: true })) out.push([f.index, f.end])
 	add(/\[\[[^\]\n]*\]\]/g)
 	add(/\{[^{}\n]*\}/g)
 	add(/^[ \t]*:{3,}[^\n]*$/gm)

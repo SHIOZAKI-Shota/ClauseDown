@@ -1,11 +1,11 @@
 import type { DocConfig } from './config'
 import { legalStyle, type DocLang, type StyleId } from './legal-styles'
-import { FENCED_BLOCK_RE, FRONTMATTER_RE, globalRe } from './md-patterns'
+import { FRONTMATTER_RE, globalRe, replaceFences } from './md-patterns'
 
-const MASKS = [
+const MASKS: (RegExp | ((s: string) => string))[] = [
 	globalRe(FRONTMATTER_RE),
 	/<!--[\s\S]*?-->/g,
-	FENCED_BLOCK_RE,
+	(s) => replaceFences(s, () => ' '),
 	/\[\[[^\]\n]*\]\]/g,
 	/\{[^{}\n]*\}/g,
 	/https?:\/\/\S+/g,
@@ -17,7 +17,7 @@ export const LATIN_RATIO = 0.7
 
 export function detectLang(source: string, minChars = MIN_DETECT_CHARS): DocLang {
 	let text = source
-	for (const re of MASKS) text = text.replace(re, ' ')
+	for (const re of MASKS) text = typeof re === 'function' ? re(text) : text.replace(re, ' ')
 	const cjk = (text.match(/[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]/g) ?? []).length
 	const latinChars = (text.match(/[A-Za-zÀ-ɏ]/g) ?? []).length
 	const total = cjk + latinChars

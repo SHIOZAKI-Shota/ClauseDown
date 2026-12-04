@@ -84,7 +84,7 @@ export const signing: Messages['signing'] = {
 		needKey: 'Signing requires an app key',
 		publish: "Add to this repository's signer list",
 		publishDesc:
-			"Lets others check your signatures in repositories that aren't connected to GitHub or GitLab. The list trusts whichever key was added first, so it is weaker",
+			"Lets others check your signatures in repositories that aren't connected to GitHub or GitLab. For each person, every PC trusts only the first key it sees, so it is weaker. Repositories connected to GitHub or GitLab don't use the list",
 		publishButton: 'Add',
 		published: 'Added to the signer list',
 	},
@@ -255,6 +255,7 @@ export const signing: Messages['signing'] = {
 		record: 'Signed PDFs received',
 		recordRow: (file, by) => `${file} (${by})`,
 		signers: (names) => `Signed by: ${names}`,
+		signersUnverified: (names) => `Signed by (not verified): ${names}`,
 		suffix: '_received',
 		tooLarge: 'The PDF exceeds the size limit (100 MB)',
 		notPicked: 'Choose the PDF to save again',
@@ -279,7 +280,7 @@ export const signing: Messages['signing'] = {
 		warnings: {
 			invalid: 'Some rules files are malformed and were ignored',
 			unapproved: (n) => `A rules change lacks enough administrator signatures (version ${n}, not applied)`,
-			forked: (n) => `Version ${n} has several valid changes. The oldest one was applied`,
+			forked: (n) => `Version ${n} has several valid changes. The one this PC already confirmed was applied (or the oldest, if none was)`,
 			genesisChanged: 'The origin of the rules differs from the one this PC trusted. The previous rules are still in use',
 			rollback: (n) => `The rules were rolled back (this PC had verified up to version ${n}). The previous rules are still in use`,
 			removed: 'The signed rules were deleted. The previous rules are still in use',

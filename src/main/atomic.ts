@@ -2,9 +2,9 @@ import { promises as fsp } from 'node:fs'
 import { sleep } from './util'
 import { randomBytes } from 'node:crypto'
 
-export async function writeAtomic(full: string, data: string | Uint8Array): Promise<void> {
+export async function writeAtomic(full: string, data: string | Uint8Array, mode?: number): Promise<void> {
 	const tmp = `${full}.${randomBytes(4).toString('hex')}.tmp`
-	await fsp.writeFile(tmp, data, typeof data === 'string' ? 'utf8' : undefined)
+	await fsp.writeFile(tmp, data, { encoding: typeof data === 'string' ? 'utf8' : undefined, mode })
 	for (let i = 0; ; i++) {
 		try {
 			await fsp.rename(tmp, full)

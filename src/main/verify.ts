@@ -10,7 +10,8 @@ import { remoteForge } from './git-base'
 import * as gh from './github'
 import * as gl from './gitlab'
 import { RECORD, readRecords } from './records'
-import { loadCredential, loadSettings, updateSigning } from './settings'
+import { loadCredential, loadSettings, updateSettings, updateSigning } from './settings'
+import { repoKey } from './paths'
 import { signingSettings } from './signing'
 import { blobOfPublicKey, commitPayload, fingerprintOf, sshVerify, NS_GIT } from './ssh-sig'
 import { getRules } from './workflow'
@@ -73,6 +74,44 @@ function loginFromEmail(email: string): string | null {
 	return m ? m[1] : null
 }
 
+const rosterId = (s: { name?: unknown; login?: unknown }) =>
+	typeof s.login === 'string' && s.login ? `@${s.login.toLowerCase()}` : typeof s.name === 'string' && s.name ? `name:${s.name}` : ''
+
+async function rosterKeys(dir: string): Promise<SignerEntry[]> {
+	const records = await readRecords<{ name?: string; login?: string; publicKey?: unknown; at?: unknown }>(dir, RECORD.signers).catch(() => [])
+	const byId = new Map<string, { entry: SignerEntry; fp: string; at: string }[]>()
+	for (const r of records) {
+		const blob = typeof r?.publicKey === 'string' ? blobOfPublicKey(r.publicKey) : null
+		const id = blob ? rosterId(r) : ''
+		if (!blob || !id) continue
+		const list = byId.get(id) ?? []
+		list.push({
+			entry: { publicKey: r.publicKey as string, name: r.name, login: r.login, source: 'repo' },
+			fp: fingerprintOf(blob),
+			at: typeof r.at === 'string' ? r.at : '',
+		})
+		byId.set(id, list)
+	}
+	const key = repoKey(dir)
+	const pins: Record<string, string> = { ...(await loadSettings()).signerPins?.[key] }
+	const out: SignerEntry[] = []
+	let changed = false
+	for (const [id, list] of byId) {
+		const hit = pins[id] ? list.find((x) => x.fp === pins[id]) : list.sort((a, b) => a.at.localeCompare(b.at) || a.fp.localeCompare(b.fp))[0]
+		if (!hit) continue
+		if (!pins[id]) {
+			pins[id] = hit.fp
+			changed = true
+		}
+		out.push(hit.entry)
+	}
+	if (changed)
+		await Promise.resolve()
+			.then(() => updateSettings((s) => ({ ...s, signerPins: { ...s.signerPins, [key]: { ...s.signerPins?.[key], ...pins } } })))
+			.catch(() => {})
+	return out
+}
+
 export async function keyring(dir: string, emails: string[] = []): Promise<Map<string, SignerEntry>> {
 	const ring = new Map<string, SignerEntry>()
 	const add = (entry: SignerEntry) => {
@@ -89,10 +128,8 @@ export async function keyring(dir: string, emails: string[] = []): Promise<Map<s
 	const policy = (await loadPolicy(dir).catch(() => null))?.doc
 	for (const p of [...(policy?.approvers ?? []), ...(policy?.admins ?? [])])
 		for (const k of p.keys) add({ publicKey: k.publicKey, name: p.name, login: p.login, source: 'policy' })
-	for (const s of await readRecords<SignerEntry & { publicKey: string }>(dir, RECORD.signers).catch(() => [])) {
-		if (typeof s?.publicKey === 'string') add({ publicKey: s.publicKey, name: s.name, login: s.login, source: 'repo' })
-	}
 	const m = await remoteForge(dir, settings)
+	if (!m) for (const s of await rosterKeys(dir)) add(s)
 	if (m) {
 		const logins = new Set<string>()
 		const me = (await loadCredential(m.base))?.login

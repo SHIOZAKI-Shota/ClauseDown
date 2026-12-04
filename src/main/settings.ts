@@ -89,7 +89,7 @@ export async function updateSigning(fn: (s: SigningSettings) => SigningSettings)
 	return next
 }
 
-export const MAIN_OWNED_KEYS = ['mcp', 'ai', 'signing', 'policyPins'] as const satisfies readonly (keyof AppSettings)[]
+export const MAIN_OWNED_KEYS = ['mcp', 'ai', 'signing', 'policyPins', 'signerPins'] as const satisfies readonly (keyof AppSettings)[]
 
 export function forgetCachedSettings() {
 	cached = null

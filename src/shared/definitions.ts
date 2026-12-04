@@ -1,7 +1,7 @@
 import { parseLegal } from './legal-parser'
 import { t } from './i18n'
 import { escRegExp } from './escape'
-import { FENCED_BLOCK_RE, FRONTMATTER_RE } from './md-patterns'
+import { FRONTMATTER_RE, replaceFences } from './md-patterns'
 
 export interface Definition {
 	term: string
@@ -27,7 +27,7 @@ function maskIgnored(source: string): string {
 	}
 	hide(FRONTMATTER_RE)
 	hide(/<!--[\s\S]*?-->/g)
-	hide(FENCED_BLOCK_RE)
+	out = replaceFences(out, blank)
 	hide(/\[\[[^\]\n]*\]\]/g)
 	hide(/\{[^{}\n]*\}/g)
 	const title = /^# [^\n]*/m.exec(out)

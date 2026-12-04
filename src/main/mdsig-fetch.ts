@@ -1,4 +1,6 @@
-import { promises as dns } from 'node:dns'
+import { lookup as dnsLookup, promises as dns, type LookupAddress } from 'node:dns'
+import http from 'node:http'
+import https from 'node:https'
 import { isIP } from 'node:net'
 import { parseDocument, parseRequire, publicHostFetch } from '@mdsig/core'
 
@@ -50,6 +52,77 @@ export function publicAddressFetch(base: typeof fetch, lookup: Lookup = lookupAl
 	}
 }
 
+// DNS rebinding を防ぐため、接続時の名前解決で確かめる
+const guardedLookup = ((host: string, opts: { all?: boolean }, cb: (err: Error | null, addr?: string | LookupAddress[], family?: number) => void) => {
+	dnsLookup(host, { ...opts, all: true, verbatim: true }, (err, list) => {
+		if (err) return cb(err)
+		if (!list.length || list.some((a) => privateAddress(a.address))) return cb(new Error(`refused request to ${host}`))
+		if (opts.all) cb(null, list)
+		else cb(null, list[0].address, list[0].family)
+	})
+}) as unknown as typeof dnsLookup
+
+const NO_BODY = new Set([101, 204, 205, 304])
+
+export function directFetch(maxBody = MAX_BODY): typeof fetch {
+	return (input, init) =>
+		new Promise<Response>((resolve, reject) => {
+			const url = new URL(input instanceof Request ? input.url : String(input))
+			if (isIP(url.hostname.replace(/^\[|\]$/g, '')) && privateAddress(url.hostname.replace(/^\[|\]$/g, '')))
+				return reject(new TypeError(`refused request to ${url.hostname}`))
+			const headers = Object.fromEntries(new Headers(init?.headers).entries())
+			const req = (url.protocol === 'https:' ? https : http).request(
+				url,
+				{ method: init?.method ?? 'GET', headers, lookup: guardedLookup, signal: init?.signal ?? undefined, timeout: 20_000 },
+				(res) => {
+					const chunks: Buffer[] = []
+					let total = 0
+					res.on('data', (c: Buffer) => {
+						total += c.length
+						if (total > maxBody) res.destroy(new TypeError('response too large'))
+						else chunks.push(c)
+					})
+					res.on('error', reject)
+					res.on('end', () => {
+						const h = new Headers()
+						for (const [k, v] of Object.entries(res.headers)) for (const x of [v ?? []].flat()) h.append(k, x)
+						const status = res.statusCode ?? 502
+						resolve(new Response(NO_BODY.has(status) ? null : Buffer.concat(chunks), { status, statusText: res.statusMessage, headers: h }))
+					})
+				},
+			)
+			req.on('timeout', () => req.destroy(new TypeError('timeout')))
+			req.on('error', reject)
+			if (typeof init?.body === 'string' || init?.body instanceof Uint8Array) req.write(init.body)
+			req.end()
+		})
+}
+
+async function readLimited(res: Response, max: number): Promise<ArrayBuffer> {
+	if (Number(res.headers.get('content-length') ?? 0) > max) throw new TypeError('response too large')
+	if (!res.body) return res.arrayBuffer()
+	const reader = res.body.getReader()
+	const chunks: Uint8Array[] = []
+	let total = 0
+	for (;;) {
+		const { done, value } = await reader.read()
+		if (done) break
+		total += value.length
+		if (total > max) {
+			await reader.cancel()
+			throw new TypeError('response too large')
+		}
+		chunks.push(value)
+	}
+	const out = new Uint8Array(total)
+	let at = 0
+	for (const c of chunks) {
+		out.set(c, at)
+		at += c.length
+	}
+	return out.buffer
+}
+
 export function verifierFetch(base: typeof fetch, resolve?: (n: string) => Promise<string[][]>, lookup?: Lookup): CachedFetch {
 	const outside = publicHostFetch(publicAddressFetch(base, lookup))
 	return cachedFetch(async (input, init) => {
@@ -68,6 +141,7 @@ interface Cached {
 const CACHE_MS = 5 * 60 * 1000
 const CACHE_MAX = 200
 const CACHE_BODY_MAX = 2 * 1024 * 1024
+const MAX_BODY = 8 * 1024 * 1024
 
 export type CachedFetch = typeof fetch & { clear: () => void }
 
@@ -81,7 +155,7 @@ export function cachedFetch(base: typeof fetch, now: () => number = Date.now): C
 		if (hit && now() - hit.at < CACHE_MS) return new Response(hit.body.slice(0), { status: hit.status, headers: hit.headers })
 		const res = await base(input, init)
 		if (res.status >= 500 || /no-store/i.test(res.headers.get('cache-control') ?? '')) return res
-		const body = await res.arrayBuffer()
+		const body = await readLimited(res, MAX_BODY)
 		if (body.byteLength <= CACHE_BODY_MAX) {
 			memo.delete(url)
 			memo.set(url, { at: now(), status: res.status, headers: [...res.headers], body })

@@ -59,7 +59,7 @@ function buildServer({ z, McpServer, TOOLS }: Sdk, changed: ToolContext['changed
 				title: t.title,
 				description: t.description,
 				inputSchema: t.schema,
-				annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
+				annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: !t.readOnly, idempotentHint: t.readOnly, openWorldHint: false },
 			},
 			async (args: unknown) => {
 				try {

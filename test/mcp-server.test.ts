@@ -46,8 +46,11 @@ async function connect(t: string) {
 describe('MCP サーバー', () => {
 	it('道具とプロンプトの一覧を返し、版を保存する道具は出さない', async () => {
 		const client = await connect(token)
-		const tools = (await client.listTools()).tools.map((t) => t.name)
+		const list = (await client.listTools()).tools
+		const tools = list.map((t) => t.name)
 		expect(tools).toEqual(expect.arrayContaining(['list_repos', 'read_doc', 'edit_doc', 'check_doc', 'compare_versions']))
+		for (const name of ['edit_doc', 'write_doc'])
+			expect(list.find((t) => t.name === name)?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
 		expect(tools.some((n) => /save|merge|deliver|commit/.test(n))).toBe(false)
 		const prompts = (await client.listPrompts()).prompts.map((p) => p.name)
 		expect(prompts).toContain('legal_check')

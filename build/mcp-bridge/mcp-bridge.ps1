@@ -5,6 +5,27 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = $utf8
 $name = $Pipe -replace '^\\\\\.\\pipe\\', ''
 
+Add-Type -Namespace ClauseDown -Name Native -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint pid);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+[DllImport("advapi32.dll", SetLastError = true)] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
+'@
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+
+function Test-Owner($pipe) {
+    $id = [uint32]0
+    if (-not [ClauseDown.Native]::GetNamedPipeServerProcessId($pipe.SafePipeHandle.DangerousGetHandle(), [ref]$id)) { return $false }
+    $proc = [ClauseDown.Native]::OpenProcess(0x1000, $false, $id)
+    if ($proc -eq [IntPtr]::Zero) { return $false }
+    try {
+        $token = [IntPtr]::Zero
+        if (-not [ClauseDown.Native]::OpenProcessToken($proc, 0x8, [ref]$token)) { return $false }
+        try { return (New-Object System.Security.Principal.WindowsIdentity($token)).User -eq $me }
+        finally { [ClauseDown.Native]::CloseHandle($token) | Out-Null }
+    } finally { [ClauseDown.Native]::CloseHandle($proc) | Out-Null }
+}
+
 function Send-Line([string]$text) {
     [Console]::Out.WriteLine($text)
     [Console]::Out.Flush()
@@ -20,6 +41,11 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     try {
         $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut)
         $pipe.Connect(3000)
+        if (-not (Test-Owner $pipe)) {
+            $pipe.Dispose()
+            Fail 'ClauseDown 以外のプロセスが接続先を使っています' $line
+            continue
+        }
         $body = $utf8.GetBytes($line)
         $head = [System.Text.Encoding]::ASCII.GetBytes("POST /mcp HTTP/1.0`r`nHost: clausedown`r`nContent-Type: application/json`r`nAccept: application/json, text/event-stream`r`nContent-Length: $($body.Length)`r`n`r`n")
         $pipe.Write($head, 0, $head.Length)
