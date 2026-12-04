@@ -2,7 +2,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { generateSshKey } from '../src/main/ssh-sig'
+import { createHash } from 'node:crypto'
+import { generateSshKey, loadSshKey } from '../src/main/ssh-sig'
+import { pae } from '../src/shared/attestation'
+import type { PolicyFile } from '../src/main/policy'
 import { DEFAULT_SIGNING } from '../src/shared/signing'
 import type { AppSettings } from '../src/shared/api'
 
@@ -267,5 +270,77 @@ describe('鍵の交代', () => {
 		expect((await policy.policyStatus(dir)).version).toBe(3)
 		const approve = (await wf.listReviews(dir)).find((e) => e.action === 'approve')!
 		expect(approve.signed).toBe('verified')
+	})
+})
+
+describe('作成日時のさかのぼり', () => {
+	it('交代で終了日時を付けた旧い鍵で、作成日時を過去にした版を署名しても採用しない', async () => {
+		const T = Date.parse('2026-06-01T00:00:00Z')
+		const iso = (h: number) => new Date(T + h * 3600_000).toISOString()
+		const dir = await repo()
+		as('A')
+		try {
+			vi.useFakeTimers({ toFake: ['Date'], now: T })
+			await policy.signLegacyRules(dir)
+			vi.setSystemTime(T + 2 * 3600_000)
+			const draft = (await policy.policyStatus(dir)).draft
+			const st = await policy.proposePolicy(dir, {
+				...draft,
+				admins: [{ ...person('A'), keys: [{ ...person('A').keys[0], validUntil: iso(1) }] }, person('B')],
+			})
+			as('B')
+			await policy.cosignPolicy(dir, st.pending[0].file)
+			as('A')
+		} finally {
+			vi.useRealTimers()
+		}
+		const [, v2raw] = (await readRecordEntries<PolicyFile>(dir, 'policy/')).find(([f]) => f.startsWith('policy/000002-'))!
+		const v2payload = Buffer.from(v2raw.envelope.payload, 'base64')
+		const v2 = JSON.parse(v2payload.toString())
+		const doc = {
+			...v2,
+			version: 3,
+			previous: createHash('sha256').update(v2payload).digest('hex'),
+			requireApproval: false,
+			admins: [person('A')],
+			createdAt: iso(0.5),
+		}
+		const payload = Buffer.from(JSON.stringify(doc))
+		const sig = (await loadSshKey(keys.A.pem).sign(pae(policy.POLICY_PAYLOAD, payload))).toString('base64')
+		await writeRecord(dir, `policy/000003-${createHash('sha256').update(payload).digest('hex').slice(0, 8)}.json`, {
+			envelope: { payload: payload.toString('base64'), payloadType: policy.POLICY_PAYLOAD, signatures: [{ keyid: keys.A.fingerprint, sig }] },
+			publicKeys: [keys.A.publicKey],
+		})
+		const now = await policy.policyStatus(dir)
+		expect(now.version).toBe(2)
+		expect(now.draft.admins).toHaveLength(2)
+	})
+
+	it('同じ版に有効な候補が複数あっても、この PC で確認済みの版を使い続ける', async () => {
+		const T = Date.parse('2026-06-01T00:00:00Z')
+		const at = (h: number) => vi.useFakeTimers({ toFake: ['Date'], now: T + h * 3600_000 })
+		const dir = await repo()
+		as('A')
+		try {
+			at(0)
+			await policy.signLegacyRules(dir)
+			const before = structuredClone(state.pins)
+			const base = (await policy.policyStatus(dir)).draft
+			at(2)
+			await policy.proposePolicy(dir, { ...base, approvers: [{ name: '正規', keys: [] }] })
+			const after = structuredClone(state.pins)
+			const [file, raw] = (await readRecordEntries(dir, 'policy/')).find(([f]) => f.startsWith('policy/000002-'))!
+			state.pins = before
+			await writeRecord(dir, file, { broken: true })
+			at(1)
+			await policy.proposePolicy(dir, { ...base, approvers: [{ name: '偽', keys: [] }] })
+			await writeRecord(dir, file, raw)
+			state.pins = after
+		} finally {
+			vi.useRealTimers()
+		}
+		const st = await policy.policyStatus(dir)
+		expect(st.warnings.map((w) => w.kind)).toContain('forked')
+		expect((await wf.getRules(dir)).approvers).toEqual(['正規'])
 	})
 })

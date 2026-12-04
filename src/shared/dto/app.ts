@@ -30,7 +30,7 @@ export interface AppSettings {
 	experiments?: Partial<Record<ExperimentId, boolean>>
 	clauseLibrary?: string
 	signing?: SigningSettings
-	policyPins?: Record<string, { genesis: string; version: number; doc: PolicyDoc }>
+	policyPins?: Record<string, { genesis: string; version: number; head?: string; doc: PolicyDoc }>
 	signerPins?: Record<string, Record<string, string>>
 }
 

@@ -279,7 +279,7 @@ export const signing: Messages['signing'] = {
 		warnings: {
 			invalid: 'Some rules files are malformed and were ignored',
 			unapproved: (n) => `A rules change lacks enough administrator signatures (version ${n}, not applied)`,
-			forked: (n) => `Version ${n} has several valid changes. The oldest one was applied`,
+			forked: (n) => `Version ${n} has several valid changes. The one this PC already confirmed was applied (or the oldest, if none was)`,
 			genesisChanged: 'The origin of the rules differs from the one this PC trusted. The previous rules are still in use',
 			rollback: (n) => `The rules were rolled back (this PC had verified up to version ${n}). The previous rules are still in use`,
 			removed: 'The signed rules were deleted. The previous rules are still in use',
