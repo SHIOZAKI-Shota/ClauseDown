@@ -138,15 +138,19 @@ function signingConfig(dir: string | undefined): Promise<Map<string, string>> {
 		const target = dir ? ['-C', dir] : []
 		execFile(
 			git,
-			[...target, 'config', '-z', '--get-regexp', '^(user\\.signingkey|gpg\\.)'],
+			[...target, 'config', '-z', '--show-scope', '--get-regexp', '^(user\\.signingkey|gpg\\.)'],
 			{ cwd: TOOL_CWD, env: toolEnv(), windowsHide: true },
 			(err, out) => {
 				const m = new Map<string, string>()
 				if (!err) {
-					for (const rec of out.split('\0')) {
-						if (!rec) continue
-						const cut = rec.indexOf('\n')
-						m.set((cut < 0 ? rec : rec.slice(0, cut)).toLowerCase(), cut < 0 ? '' : rec.slice(cut + 1).trim())
+					const recs = out.split('\0')
+					for (let i = 0; i + 1 < recs.length; i += 2) {
+						const scope = recs[i]
+						const cut = recs[i + 1].indexOf('\n')
+						const name = (cut < 0 ? recs[i + 1] : recs[i + 1].slice(0, cut)).toLowerCase()
+						// リポジトリの .git/config で差し替えさせない
+						if (name.endsWith('.program') && (scope === 'local' || scope === 'worktree')) continue
+						m.set(name, cut < 0 ? '' : recs[i + 1].slice(cut + 1).trim())
 					}
 				}
 				resolve(m)

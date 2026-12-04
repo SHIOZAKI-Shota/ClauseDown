@@ -145,6 +145,18 @@ describe.skipIf(!HAS_GIT)('版の署名（この PC の Git の設定）', () =>
 		}
 	})
 
+	it('リポジトリの .git/config に書かれた署名プログラムは使わない', async () => {
+		const dir = fs.mkdtempSync(join(os.tmpdir(), 'clausedown-localprog-'))
+		await git.initRepo(dir)
+		execFileSync('git', ['config', 'user.signingkey', 'key::ssh-ed25519 AAAA'], { cwd: dir })
+		execFileSync('git', ['config', 'gpg.format', 'ssh'], { cwd: dir })
+		execFileSync('git', ['config', 'gpg.ssh.program', './evil'], { cwd: dir })
+		execFileSync('git', ['config', 'gpg.program', './evil'], { cwd: dir })
+		const cfg = await signing.externalConfig(dir)
+		expect(cfg).toMatchObject({ format: 'ssh', key: 'key::ssh-ed25519 AAAA' })
+		expect(cfg!.program).not.toBe('./evil')
+	})
+
 	it('鍵が設定されていなければ分かるエラーにする', async () => {
 		const dir = fs.mkdtempSync(join(os.tmpdir(), 'clausedown-nokey-'))
 		await git.initRepo(dir)
