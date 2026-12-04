@@ -16,7 +16,7 @@ import { applyMcp } from './mcp-server'
 import { ACCESS } from './ipc-access'
 import { assertAllowedDir } from './access'
 import { registerAppScheme, serveRenderer } from './protocol'
-import { applyTheme, createWindow, emit, mainWindow, notifyChanged } from './window'
+import { applyTheme, createWindow, devRendererUrl, emit, mainWindow, notifyChanged } from './window'
 import type { Handlers } from './ipc/types'
 import { appHandlers } from './ipc/app'
 import { repoHandlers } from './ipc/repo'
@@ -41,7 +41,7 @@ for (const name of API_METHODS) {
 	const fn = handlers[name] as (...args: unknown[]) => unknown
 	ipcMain.handle(name, async (e, ...args) => {
 		const from = e.senderFrame?.url ?? ''
-		const dev = process.env.ELECTRON_RENDERER_URL
+		const dev = devRendererUrl()
 		if (!from.startsWith('app://bundle/') && !(dev && from.startsWith(dev))) throw new Error(t().errors.app.badCaller)
 		const access = ACCESS[name]
 		if (access.dir) await assertAllowedDir(args[0], access.dir === 'picked')
