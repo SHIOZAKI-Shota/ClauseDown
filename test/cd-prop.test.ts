@@ -1,6 +1,7 @@
+import { parseFragment } from 'parse5'
 import { describe, expect, it } from 'vitest'
 import { readZipEntry } from './helpers'
-import { extractProps, inlineRuns, parseProps, stripInlineProps } from '../src/shared/cd-prop'
+import { extractProps, inlineRuns, parseProps, propsAttrs, stripInlineProps } from '../src/shared/cd-prop'
 import { parseLegal, articleLines } from '../src/shared/legal-parser'
 import { renderDoc } from '../src/shared/legal-renderer'
 
@@ -23,6 +24,13 @@ describe('parseProps', () => {
 	it('危ない値は捨てる', () => {
 		expect(parseProps('size="9pt;color:red" font="a;}<b>"')).toEqual({ fontFamily: 'ab' })
 		expect(parseProps('align=evil cols="a,b"')).toEqual({})
+	})
+
+	it('フォント名の文字参照で CSS の文字列を抜け出せない', () => {
+		const font = parseProps('font="x&#39&#59position&#58fixed&#59z-index&#58 99999&#39"').fontFamily!
+		expect(font).not.toMatch(/[&#;:']/)
+		const p = parseFragment(`<p${propsAttrs({ fontFamily: 'a&#39;&#59position&#58fixed' })}></p>`).childNodes![0]
+		expect(p.attrs!.find((a) => a.name === 'style')!.value).toBe("font-family:'a&#39;&#59position&#58fixed'")
 	})
 })
 
