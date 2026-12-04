@@ -84,7 +84,7 @@ export const signing: Messages['signing'] = {
 		needKey: 'Signing requires an app key',
 		publish: "Add to this repository's signer list",
 		publishDesc:
-			"Lets others check your signatures in repositories that aren't connected to GitHub or GitLab. The list trusts whichever key was added first, so it is weaker",
+			"Lets others check your signatures in repositories that aren't connected to GitHub or GitLab. For each person, every PC trusts only the first key it sees, so it is weaker. Repositories connected to GitHub or GitLab don't use the list",
 		publishButton: 'Add',
 		published: 'Added to the signer list',
 	},

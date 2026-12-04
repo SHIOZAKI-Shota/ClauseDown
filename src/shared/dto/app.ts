@@ -31,6 +31,7 @@ export interface AppSettings {
 	clauseLibrary?: string
 	signing?: SigningSettings
 	policyPins?: Record<string, { genesis: string; version: number; doc: PolicyDoc }>
+	signerPins?: Record<string, Record<string, string>>
 }
 
 export interface McpConfig {
