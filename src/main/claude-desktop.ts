@@ -111,8 +111,12 @@ async function save(entry: DesktopEntry | null): Promise<DesktopStatus> {
 		await fsp.writeFile(file, out, 'utf8')
 		return desktopStatus()
 	}
-	if (text !== null) await fsp.writeFile(`${file}.bak`, text, 'utf8')
-	await writeAtomic(file, out)
+	const mode = text === null ? 0o600 : (await fsp.stat(file)).mode & 0o777
+	if (text !== null) {
+		await fsp.rm(`${file}.bak`, { force: true })
+		await fsp.writeFile(`${file}.bak`, text, { encoding: 'utf8', mode })
+	}
+	await writeAtomic(file, out, mode)
 	return desktopStatus()
 }
 

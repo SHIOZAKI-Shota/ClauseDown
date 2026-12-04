@@ -449,7 +449,13 @@ const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.ef
 							<dd>
 								<div v-for="(x, i) in selDelivery.received" :key="i">
 									{{ t.signing.received.recordRow(x.file, x.by) }}<span class="cd-muted">{{ t.common.sep }}{{ fmtDate(x.at, 'ymdhm') }}</span>
-									<div v-if="x.signers.length" class="cd-muted">{{ t.signing.received.signers(x.signers.join(t.common.sep)) }}</div>
+									<div v-if="x.signers.length" class="cd-muted">
+										{{
+											(x.kind === 'cdsign' ? t.signing.received.signers : t.signing.received.signersUnverified)(
+												x.signers.join(t.common.sep),
+											)
+										}}
+									</div>
 									<div v-if="x.kind === 'cdsign' && x.agreement" class="cd-muted">
 										{{ t.mdsig.pane.agreement.title }}{{ t.common.sep }}{{ t.mdsig.receive.agreement[x.agreement] }}
 									</div>

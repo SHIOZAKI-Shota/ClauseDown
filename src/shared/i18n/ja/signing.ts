@@ -251,6 +251,7 @@ export const signing = {
 		record: '受領した署名済み PDF',
 		recordRow: (file: string, by: string) => `${file}（${by}）`,
 		signers: (names: string) => `署名者：${names}`,
+		signersUnverified: (names: string) => `署名者（未検証）：${names}`,
 		suffix: '_受領',
 		tooLarge: 'PDF のサイズが上限（100MB）を超えています',
 		notPicked: '保存する PDF を再度選択してください',

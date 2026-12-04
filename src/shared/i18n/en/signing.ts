@@ -255,6 +255,7 @@ export const signing: Messages['signing'] = {
 		record: 'Signed PDFs received',
 		recordRow: (file, by) => `${file} (${by})`,
 		signers: (names) => `Signed by: ${names}`,
+		signersUnverified: (names) => `Signed by (not verified): ${names}`,
 		suffix: '_received',
 		tooLarge: 'The PDF exceeds the size limit (100 MB)',
 		notPicked: 'Choose the PDF to save again',

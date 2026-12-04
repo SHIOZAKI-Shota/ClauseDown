@@ -1,6 +1,7 @@
+import http from 'node:http'
 import { describe, expect, it } from 'vitest'
 import { generateEd25519, MemoryTofuStore, signDocument, toBase64, verifyDocument } from '@mdsig/core'
-import { blockingFetch, cachedFetch, privateAddress, rosterBlocker, SYSTEM_DNS, systemTxt, verifierFetch } from '../src/main/mdsig-fetch'
+import { blockingFetch, cachedFetch, directFetch, privateAddress, rosterBlocker, SYSTEM_DNS, systemTxt, verifierFetch } from '../src/main/mdsig-fetch'
 import { keySourceJa } from '../src/shared/mdsig-table'
 
 const err = (code: string) => Object.assign(new Error(code), { code })
@@ -75,6 +76,25 @@ describe('検証の通信', () => {
 		])
 			expect(privateAddress(ip)).toBe(true)
 		for (const ip of ['8.8.8.8', '172.32.0.1', '2001:4860:4860::8888']) expect(privateAddress(ip)).toBe(false)
+	})
+})
+
+describe('接続時の住所の確認と受信量の上限', () => {
+	it('接続する時点で内部の住所に解決される名前には通信しない', async () => {
+		const server = http.createServer((_, res) => res.end('secret'))
+		await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+		const { port } = server.address() as { port: number }
+		try {
+			await expect(directFetch()(`http://127.0.0.1:${port}/`)).rejects.toThrow('refused')
+			await expect(directFetch()(`http://localhost:${port}/`)).rejects.toThrow('refused')
+		} finally {
+			server.close()
+		}
+	})
+
+	it('上限を超える応答は読み切らずに失敗にする', async () => {
+		const f = cachedFetch(async () => new Response(new Uint8Array(9 * 1024 * 1024)))
+		await expect(f('https://keys.mdsig.dev/big')).rejects.toThrow('too large')
 	})
 })
 

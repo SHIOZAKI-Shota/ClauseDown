@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { AlignmentType, Document, LevelFormat, Packer, Paragraph, Table, TableCell, TableRow, TextRun, VerticalMergeType } from 'docx'
 import { articleTitle, parseLegal } from '../src/shared/legal-parser'
 import { docToDocx } from '../src/shared/docx/document'
@@ -310,6 +310,19 @@ describe('Word 文書からリポジトリを作る', () => {
 		await w.pickWordFile(null)
 		await expect(w.importWord(dir, bad)).rejects.toThrow('.docx')
 		expect(existsSync(dir)).toBe(false)
+	})
+
+	it('展開後の大きさを偽った圧縮ファイルは、展開する前に断る', async () => {
+		const w = await import('../src/main/word-import')
+		const zip = Buffer.from(zipSync({ 'word/document.xml': strToU8('<w:document/>') }))
+		for (let i = 0; i + 4 <= zip.length; i++) {
+			const sig = zip.readUInt32LE(i)
+			if (sig === 0x04034b50) zip.writeUInt32LE(0xfffffff0, i + 22)
+			if (sig === 0x02014b50) zip.writeUInt32LE(0xfffffff0, i + 24)
+		}
+		const file = join(mkdtempSync(join(tmpdir(), 'clausedown-word-')), 'bomb.docx')
+		writeFileSync(file, zip)
+		await expect(w.convertDocx(file, 'x')).rejects.toThrow('大きすぎます')
 	})
 
 	it('記録に失敗したら、作ったフォルダを消す', async () => {
