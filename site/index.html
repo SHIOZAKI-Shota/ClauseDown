@@ -22,6 +22,7 @@
         <link rel="alternate" hreflang="ja" href="https://clausedown.app/" />
         <link rel="alternate" hreflang="en" href="https://clausedown.app/?lang=en" />
         <link rel="alternate" hreflang="x-default" href="https://clausedown.app/" />
+        <link rel="canonical" href="https://clausedown.app/" />
         <link rel="icon" href="favicon.ico" sizes="any" />
         <link rel="icon" href="favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -38,6 +39,8 @@
                 try {
                     lang = ok(new URLSearchParams(location.search).get('lang'))
                 } catch {}
+                // 正規 URL は ?lang= だけで決める（ブラウザーの言語で英語を出しても / は / のまま）
+                if (lang === 'en') document.querySelector('link[rel="canonical"]').href = 'https://clausedown.app/?lang=en'
                 if (!lang)
                     try {
                         lang = ok(localStorage.getItem('clausedown-lang'))
@@ -4565,6 +4568,7 @@ Closes #2</span><span class="caret" id="issue-caret"></span></pre>
                 const url = new URL(location.href)
                 url.searchParams.set('lang', lang)
                 history.replaceState(history.state, '', url)
+                document.querySelector('link[rel="canonical"]').href = lang === 'en' ? 'https://clausedown.app/?lang=en' : 'https://clausedown.app/'
                 applyText()
                 for (const fn of langHooks) fn()
             }
