@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appBundleOf, BREW, brewAppdir, brewFailure, brewUpgradeScript, CASKROOM, isBrewInstall } from '../src/main/brew'
+import { appBundleOf, BREW, brewAppdir, brewError, brewFailure, brewUpgradeScript, CASKROOM, dmgSize, isBrewInstall } from '../src/main/brew'
 
 const EXEC = '/Applications/ClauseDown.app/Contents/MacOS/ClauseDown'
 const config = (appdir: string, explicit?: string) => JSON.stringify({ default: { appdir }, explicit: explicit ? { appdir: explicit } : {} })
@@ -43,7 +43,8 @@ describe('Homebrew での更新', () => {
 		const script = brewUpgradeScript(123, "/Applications/Clause'Down.app", '/tmp/update.log')
 		const lines = script.split('\n')
 		expect(lines[0]).toContain('kill -0 123')
-		expect(script).toContain(`${BREW} upgrade --cask shiozaki-shota/tap/clausedown`)
+		expect(script).toContain(`{ ${BREW} upgrade --cask shiozaki-shota/tap/clausedown;`)
+		expect(script).not.toContain(`${BREW} update`)
 		expect(script).toContain(`> '/tmp/update.log' 2>&1`)
 		expect(lines.at(-1)).toBe(`open '/Applications/Clause'\\''Down.app'`)
 	})
@@ -53,5 +54,17 @@ describe('Homebrew での更新', () => {
 		expect(brewFailure("==> Downloading\nError: Download failed on Cask 'clausedown'\nexit=1\n")).toBe("Download failed on Cask 'clausedown'")
 		expect(brewFailure('something went wrong\nexit=2')).toBe('something went wrong')
 		expect(brewFailure('')).toBeNull()
+		expect(brewError('Warning: x\nError: No available cask', '1')).toBe('No available cask')
+	})
+
+	it('進み具合の分母に、この CPU 向けの dmg の大きさを使う', () => {
+		const files = [
+			{ url: 'ClauseDown-1.0.0-arm64-mac.zip', size: 1 },
+			{ url: 'ClauseDown-1.0.0-x64.dmg', size: 2 },
+			{ url: 'ClauseDown-1.0.0-arm64.dmg', size: 3 },
+		]
+		expect(dmgSize(files, 'arm64')).toBe(3)
+		expect(dmgSize(files, 'x64')).toBe(2)
+		expect(dmgSize(files, 'ia32')).toBeUndefined()
 	})
 })

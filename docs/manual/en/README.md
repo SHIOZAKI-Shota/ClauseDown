@@ -1334,7 +1334,7 @@ How updating works depends on how you installed the app.
 |---|---|
 | Windows (download, PowerShell, winget) | Update inside the app as described above. You can also update with `winget upgrade ShiozakiShota.ClauseDown` |
 | Windows (Microsoft Store) | Microsoft Store updates the app. The app does not update itself from **About** |
-| macOS (Homebrew) | Click **Update** → **Restart to update** to close the app, replace it with the new version through Homebrew and restart. If this fails, the next time you start the app it shows the reason and the command to run by hand |
+| macOS (Homebrew) | Click **Update** to download the new version through Homebrew while the app stays open, with its progress shown. When it finishes, click **Restart to update** to close the app, replace it and restart. If the download fails, the app shows the reason and the command to run by hand right away; if the replacement fails, it shows them the next time you start the app |
 | macOS (download, Terminal command) | Install the new version from **Open download page**. You can also update by running the Terminal command again |
 
 ---

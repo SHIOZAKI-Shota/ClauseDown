@@ -44,6 +44,10 @@ export function useUpdateNotice() {
 		})
 	}
 
+	function showFailed(message: string) {
+		toast.add({ id: 'update', title: t().shell.update.failed, description: message, icon: 'i-lucide-circle-alert', color: 'error', duration: 0 })
+	}
+
 	function showReady(u: UpdateState) {
 		const m = t().shell.update
 		toast.add({
@@ -70,11 +74,10 @@ export function useUpdateNotice() {
 		// About の画面でダウンロードしたときは、そこに「再起動して更新」が出るので知らせない
 		off = window.api.onUpdateState((u) => {
 			if (u.state === 'ready' && (fromToast || app.view !== 'about')) showReady(u)
+			if (u.state === 'error' && fromToast && u.message) showFailed(u.message)
 		})
 		void window.api.updateState().then((u) => {
-			if (u.via === 'brew' && u.state === 'error' && u.message) {
-				toast.add({ id: 'update', title: t().shell.update.failed, description: u.message, icon: 'i-lucide-circle-alert', color: 'error', duration: 0 })
-			}
+			if (u.via === 'brew' && u.state === 'error' && u.message) showFailed(u.message)
 		})
 	})
 	onBeforeUnmount(() => {

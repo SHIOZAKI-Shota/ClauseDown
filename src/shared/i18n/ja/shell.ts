@@ -62,7 +62,8 @@ export const shell = {
 		latest: '最新のバージョンです',
 		available: (version: string | undefined, date: string | undefined, brew: boolean) =>
 			`バージョン ${version} があります${date ? `（${date}）` : ''}${brew ? '。Homebrew で更新します' : ''}`,
-		downloading: (version: string | undefined, percent: number) => `バージョン ${version} をダウンロードしています（${percent}%）`,
+		downloading: (version: string | undefined, percent?: number) =>
+			percent === undefined ? `バージョン ${version} の準備をしています` : `バージョン ${version} をダウンロードしています（${percent}%）`,
 		readyBrew: (version?: string) => `再起動すると、Homebrew でバージョン ${version} に更新します`,
 		ready: (version?: string) => `バージョン ${version} の準備ができました`,
 		error: '更新でエラーが起きました',

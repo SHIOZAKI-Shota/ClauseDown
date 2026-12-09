@@ -5,7 +5,7 @@ import path from 'node:path'
 export const BREW = '/opt/homebrew/bin/brew'
 export const CASKROOM = '/opt/homebrew/Caskroom/clausedown'
 export const CASK = 'shiozaki-shota/tap/clausedown'
-export const BREW_UPGRADE = `brew upgrade --cask ${CASK}`
+export const BREW_UPGRADE = `brew update && brew upgrade --cask ${CASK}`
 
 export function appBundleOf(execPath: string): string | null {
 	const m = execPath.match(/^(.+?\.app)\/Contents\/MacOS\//)
@@ -49,13 +49,20 @@ export function brewUpgradeScript(pid: number, bundle: string, log: string, cask
 	].join('\n')
 }
 
-export function brewFailure(log: string): string | null {
-	const m = log.match(/exit=(\d+)\s*$/)
-	if (!m || m[1] === '0') return null
-	const lines = log
-		.slice(0, m.index)
+export function brewError(output: string, code: string): string {
+	const lines = output
 		.split('\n')
 		.map((l) => l.trim())
 		.filter(Boolean)
-	return lines.find((l) => l.startsWith('Error:'))?.replace(/^Error:\s*/, '') ?? lines.at(-1) ?? t().errors.updater.exitCode(m[1])
+	return lines.find((l) => l.startsWith('Error:'))?.replace(/^Error:\s*/, '') ?? lines.at(-1) ?? t().errors.updater.exitCode(code)
+}
+
+export function brewFailure(log: string): string | null {
+	const m = log.match(/exit=(\d+)\s*$/)
+	if (!m || m[1] === '0') return null
+	return brewError(log.slice(0, m.index), m[1])
+}
+
+export function dmgSize(files: readonly { url: string; size?: number }[], arch: string): number | undefined {
+	return files.find((f) => f.url.endsWith(`-${arch}.dmg`))?.size
 }

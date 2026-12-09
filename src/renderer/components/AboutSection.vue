@@ -39,7 +39,7 @@ const status = computed(() => {
 		case 'available':
 			return m.available(u.version, u.date, u.via === 'brew')
 		case 'downloading':
-			return m.downloading(u.version, u.percent ?? 0)
+			return m.downloading(u.version, u.percent)
 		case 'ready':
 			return u.via === 'brew' ? m.readyBrew(u.version) : m.ready(u.version)
 		case 'error':
@@ -85,7 +85,7 @@ async function install() {
 				@click="check"
 			/>
 		</SettingRow>
-		<UProgress v-if="update?.state === 'downloading'" :model-value="update.percent ?? 0" size="sm" class="progress" />
+		<UProgress v-if="update?.state === 'downloading'" :model-value="update.percent ?? null" size="sm" class="progress" />
 		<div v-if="update?.notes && (update.state === 'available' || update.state === 'downloading' || update.state === 'ready')" class="notes">
 			<p class="notes-head">{{ t.shell.about.notesHead(update.version) }}</p>
 			<pre>{{ update.notes }}</pre>

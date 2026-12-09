@@ -92,7 +92,7 @@ ClauseDown は法律案・条例・契約書・規約・規程など、「第○
 | macOS（Apple シリコン・Intel） | ターミナル | `curl -fsSL https://clausedown.app/install.sh \| sh` |
 | macOS（Apple シリコン・Intel） | Homebrew | `brew install --cask shiozaki-shota/tap/clausedown` |
 
-Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。新しい版は、アプリの「このソフトについて」から入れられます（[アプリを更新する](docs/manual/README.md#アプリを更新する)）。`winget upgrade ShiozakiShota.ClauseDown`・`brew upgrade --cask shiozaki-shota/tap/clausedown`、またはインストールのコマンドの再実行でも更新できます。Microsoft Store で入れたときは、Store が更新します。
+Windows の Git Bash でも、macOS と同じ curl のコマンドで入れられます。新しい版は、アプリの「このソフトについて」から入れられます（[アプリを更新する](docs/manual/README.md#アプリを更新する)）。`winget upgrade ShiozakiShota.ClauseDown`・`brew update && brew upgrade --cask shiozaki-shota/tap/clausedown`、またはインストールのコマンドの再実行でも更新できます。Microsoft Store で入れたときは、Store が更新します。
 
 ## 使い方
 
@@ -194,7 +194,7 @@ npm run release    # dist と同じものを作り、GitHub Releases に公開�
 
 VS Code のターミナルでは `ELECTRON_RUN_AS_NODE=1` が設定されていることがあります。`npm run dev` は自動で外しますが、`electron .` などを直接実行するときは外してください。
 
-macOS 版は Apple の Developer ID で署名・公証していません（アドホック署名）。そのため、ダウンロードした dmg から入れたアプリは、初回の起動を macOS が止めます。「システム設定」→「プライバシーとセキュリティ」の「このまま開く」で起動できます。また、アプリの中からの自動更新はできないので、macOS では更新の確認だけを行い、配布ページを開きます（`src/main/updater.ts`）。ただし Homebrew で入れたときは、アプリを閉じてから `brew upgrade --cask shiozaki-shota/tap/clausedown` を実行し、起動し直します（`src/main/brew.ts`）。インストールのスクリプト（`site/install.sh`）と Homebrew の cask（`packaging/homebrew/clausedown.rb`）は検疫属性を外すので、「このまま開く」は要りません。
+macOS 版は Apple の Developer ID で署名・公証していません（アドホック署名）。そのため、ダウンロードした dmg から入れたアプリは、初回の起動を macOS が止めます。「システム設定」→「プライバシーとセキュリティ」の「このまま開く」で起動できます。また、アプリの中からの自動更新はできないので、macOS では更新の確認だけを行い、配布ページを開きます（`src/main/updater.ts`）。ただし Homebrew で入れたときは、アプリを開いたまま `brew update` と `brew fetch` で tap の取り直しとダウンロードを進み具合付きで済ませ、アプリを閉じてから `brew upgrade --cask shiozaki-shota/tap/clausedown` で入れ替えて起動し直します（`src/main/brew.ts`）。インストールのスクリプト（`site/install.sh`）と Homebrew の cask（`packaging/homebrew/clausedown.rb`）は検疫属性を外すので、「このまま開く」は要りません。
 
 GitHub Actions でもビルドできます（`.github/workflows/release.yml`）。
 

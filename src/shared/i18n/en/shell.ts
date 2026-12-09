@@ -67,7 +67,8 @@ export const shell: Messages['shell'] = {
 		latest: "You're up to date",
 		available: (version: string | undefined, date: string | undefined, brew: boolean) =>
 			`Version ${version} is available${date ? ` (${date})` : ''}${brew ? '. It will be installed with Homebrew.' : ''}`,
-		downloading: (version: string | undefined, percent: number) => `Downloading version ${version} (${percent}%)`,
+		downloading: (version: string | undefined, percent?: number) =>
+			percent === undefined ? `Preparing version ${version}` : `Downloading version ${version} (${percent}%)`,
 		readyBrew: (version?: string) => `Restart to update to version ${version} with Homebrew`,
 		ready: (version?: string) => `Version ${version} is ready`,
 		error: 'An error occurred while updating',
