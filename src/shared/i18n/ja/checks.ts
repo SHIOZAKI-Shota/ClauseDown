@@ -4,6 +4,13 @@ export const checks = {
 	headingTooDeep: '見出しは ### （条）までしか使えません',
 	duplicateId: (id: string) => `条の名前「${id}」が重複しています`,
 	missingRef: (ref: string, id: string) => `条参照「${ref}」の参照先（{#${id}}）がありません`,
+	idHash: (id: string) => `条の名前「${id}」に # は使えません（# は他の文書の条を指すときの区切りです）`,
+	aliasClash: (id: string) =>
+		`条の名前「${id}」が他の文書の別名と同じです。[[${id}]] はこの条を指します。文書を指すときは [[${id}#]] と書くか、どちらかの名前を変えてください`,
+	missingDoc: (ref: string, alias: string) => `条参照「${ref}」の別名「${alias}」が設定（over_links）にありません`,
+	extUnavailable: (ref: string, alias: string, reason: string) => `条参照「${ref}」の参照先の文書「${alias}」を読めません：${reason}`,
+	extMissingArticle: (ref: string, title: string, id: string) => `条参照「${ref}」：${title}に「${id}」という名前の条がありません`,
+	deletedRef: (ref: string, label: string) => `条参照「${ref}」は削除された条（${label}）を指しています`,
 	figureError: (error: string) => `図を描けません：${error}`,
 	mathError: (error: string) => `数式を描けません：${error}`,
 	definition: (message: string) => `定義語：${message}`,

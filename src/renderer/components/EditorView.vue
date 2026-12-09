@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { useConfirm } from '~/composables/useConfirm'
 import { parseLegal } from '@shared/legal-parser'
+import { withLinks } from '@shared/legal-doc'
+import { useDocLinks } from '~/composables/useDocLinks'
+import { CONFIG_BLOCK_RE } from '@shared/md-patterns'
 import { renderDoc } from '@shared/legal-renderer'
 import { fillSignatureTable, signatureTableHtml } from '@shared/mdsig-table'
 import { messagesOf } from '@shared/i18n'
 import { CONTRACT_PRESET, DEFAULT_CONFIG, readConfig, writeConfig, type DocConfig } from '@shared/config'
+import { linkNeedsAction } from '@shared/link-spec'
 import { backRefs } from '@shared/doc-view'
 import { spellLang } from '@shared/legal-styles'
 import { useApp } from '~/stores/app'
@@ -40,6 +44,9 @@ const loaded = ref(false)
 const editor = ref<InstanceType<typeof CodeEditor>>()
 const preview = ref<HTMLDivElement>()
 const showConfig = ref(false)
+const showLinks = ref(false)
+watch(showConfig, (v) => v && (showLinks.value = false))
+watch(showLinks, (v) => v && (showConfig.value = false))
 const showSave = ref(false)
 const newDoc = ref(false)
 const cursorLine = ref(0)
@@ -55,7 +62,8 @@ watch(text, (v) => {
 	parseTimer = setTimeout(() => (settled.value = v), v.length > 200_000 ? 500 : 120)
 })
 onBeforeUnmount(() => clearTimeout(parseTimer))
-const doc = computed(() => parseLegal(settled.value))
+const { ext, resolved: linkResults, refresh: refreshLinks } = useDocLinks({ source: settled, path })
+const doc = computed(() => withLinks(parseLegal(settled.value), ext.value))
 const backs = computed(() => backRefs(settled.value, doc.value))
 const countArticles = (d: typeof doc.value) => d.chapters.reduce((n, ch) => n + ch.articles.length, 0)
 let referenced = new Map<string, string>()
@@ -133,7 +141,7 @@ function noteBlocked() {
 	setTimeout(() => (blockedNoted = false), 5000)
 }
 watch(sigFull, (full) => {
-	if (full) showConfig.value = false
+	if (full) showConfig.value = showLinks.value = false
 })
 
 const ins = useEditorInserts({ editor, text, doc, path, cdsign, cursorLine })
@@ -154,6 +162,34 @@ watch(issuesOpen, (v) => {
 function changeConfig(c: DocConfig) {
 	editor.value?.flush()
 	text.value = writeConfig(text.value, c)
+}
+const linksView = ref<'list' | 'graph'>('list')
+const linkIssues = computed(() => Object.values(linkResults.value ?? {}).filter(linkNeedsAction).length)
+const bodyStartLine = computed(() => {
+	const src = settled.value
+	const block = CONFIG_BLOCK_RE.exec(src)
+	const title = /^# .*$/m.exec(src)
+	const end = Math.max(block ? block.index + block[0].length : -1, title ? title.index + title[0].length : -1)
+	return end < 0 ? 0 : src.slice(0, end).split('\n').length
+})
+const canInsertRef = computed(() => cursorLine.value >= bodyStartLine.value)
+function gotoLine(n: number) {
+	showLinks.value = false
+	nextTick(() => editor.value?.goToLine(n))
+}
+function insertLinkRef(alias: string) {
+	showLinks.value = false
+	nextTick(() => editor.value?.insertRef(`${alias}#`))
+}
+const linkRequest = ref<{ alias: string; n: number } | null>(null)
+function registerLink(alias: string) {
+	linksView.value = 'list'
+	showLinks.value = true
+	linkRequest.value = { alias, n: (linkRequest.value?.n ?? 0) + 1 }
+}
+function changeSource(edit: (md: string) => string) {
+	editor.value?.flush()
+	text.value = edit(text.value)
 }
 function preset(kind: DocPreset) {
 	const doc = { ...readConfig(text.value).config.doc }
@@ -224,6 +260,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			v-model:mode="layout.mode"
 			v-model:ai="layout.ai"
 			v-model:config="showConfig"
+			v-model:links="showLinks"
 			v-model:halfwidth="halfwidth"
 			:outline="outlinePane"
 			:history="history"
@@ -231,6 +268,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			:export-menu="exportMenu"
 			:locked="sigFull"
 			:warnings="doc.warnings.length"
+			:link-issues="linkIssues"
 			:changed="!!changed"
 			@undo="editor?.undo()"
 			@redo="editor?.redo()"
@@ -285,6 +323,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 							@images="addImages"
 							@blocked="noteBlocked"
 							@issues="(l) => (issueList = l)"
+							@register-link="registerLink"
 							@open-issues="issuesOpen ? (issuesOpen = false) : toggleIssues('all')"
 						/>
 					</div>
@@ -379,6 +418,21 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 					@change="changeConfig"
 					@preset="preset"
 					@close="showConfig = false"
+				/>
+				<DocLinksSheet
+					v-else-if="showLinks"
+					v-model:view="linksView"
+					:source="settled"
+					:doc-path="path"
+					:doc="doc"
+					:resolved="linkResults"
+					:request="linkRequest"
+					:can-insert="canInsertRef"
+					@source="changeSource"
+					@goto="gotoLine"
+					@insert="insertLinkRef"
+					@refresh="refreshLinks"
+					@close="showLinks = false"
 				/>
 			</Transition>
 		</div>

@@ -1,5 +1,6 @@
 import { effectiveTag, fromTagPath, parseEffectiveTag } from '@shared/tag-path'
 import type {
+	ResolvedLinks,
 	Api,
 	BranchInfo,
 	CommitInfo,
@@ -38,6 +39,29 @@ import {
 	type DemoState,
 } from './state'
 import { docTitleOf, isMdPath } from '@shared/doc-path'
+import { readConfig } from '@shared/config'
+import { isCommitHash, noLinkTargets, repoName } from '@shared/link-spec'
+
+const DEMO_REMOTE = 'https://github.com/mihon-city'
+const demoRepoAt = (url: string) => state.repos.find((x) => repoName(x.dir) === repoName(url))
+
+function demoRef(repo: DemoRepo, ref: string): string | undefined {
+	const named = repo.tags[ref] ?? repo.branches[ref]
+	if (named || !isCommitHash(ref)) return named
+	const hits = Object.keys(repo.commits).filter((oid) => oid.startsWith(ref.toLowerCase()))
+	return hits.length === 1 ? hits[0] : undefined
+}
+
+function demoLinkedPath(docPath: string, path: string): string | null {
+	const parts = docPath.split('/').slice(0, -1)
+	for (const p of path.split('/')) {
+		if (p === '..') {
+			if (!parts.length) return null
+			parts.pop()
+		} else if (p && p !== '.') parts.push(p)
+	}
+	return parts.join('/')
+}
 
 // 見本の言語ごとに別に保存する（サイトの言語を切り替えても、もう一方の言語の状態を消さない）
 const KEY = DEMO_LANG === 'en' ? 'clausedown-demo-en' : 'clausedown-demo'
@@ -432,6 +456,59 @@ const impl: Omit<Api, DemoUnsupported> = {
 		return c ? { oid: c.oid, message: c.message, author: c.author, timestamp: c.timestamp } : null
 	},
 	readAt: async (dir, oid, path) => repoOf(dir).commits[oid]?.files[path] ?? null,
+	resolveLinks: async (dir, docPath, source, at) => {
+		const repo = repoOf(dir)
+		const out: ResolvedLinks = Object.create(null)
+		for (const [alias, spec] of Object.entries(readConfig(source).links)) {
+			if (spec.repo) {
+				const other = demoRepoAt(spec.repo)
+				if (!other) {
+					out[alias] = { error: t().errors.links.offline }
+					continue
+				}
+				const oid = spec.ref ? demoRef(other, spec.ref) : other.branches[MAIN]
+				const text = oid ? other.commits[oid]?.files[spec.path] : undefined
+				out[alias] = !oid
+					? { error: t().errors.links.refNotFound(spec.ref ?? '') }
+					: typeof text === 'string'
+						? { source: text, from: 'local', oid }
+						: { error: t().errors.links.notFound(spec.path) }
+				continue
+			}
+			const path = demoLinkedPath(docPath, spec.path)
+			if (!path || path === docPath) {
+				out[alias] = { error: path ? t().errors.links.self : t().errors.links.outside(spec.path) }
+				continue
+			}
+			const oid = spec.ref ? demoRef(repo, spec.ref) : at === 'HEAD' ? repo.branches[repo.current] : at
+			if (spec.ref && !oid) {
+				out[alias] = { error: t().errors.links.refNotFound(spec.ref) }
+				continue
+			}
+			const text = oid ? repo.commits[oid]?.files[path] : workOf(repo)[path]
+			out[alias] =
+				text === undefined || text === null ? { error: t().errors.links.notFound(path) } : { source: text, from: 'repo', ...(oid ? { oid } : {}) }
+		}
+		return out
+	},
+	approveLinkRepo: async () => {},
+	linkRepos: async (dir) => state.repos.filter((r) => r.dir !== dir).map((r) => ({ name: r.name, url: `${DEMO_REMOTE}/${repoName(r.dir)}` })),
+	linkTargets: async (dir, url) => {
+		const repo = url ? demoRepoAt(url) : repoOf(dir)
+		if (!repo) return noLinkTargets({ error: t().errors.links.offline })
+		return {
+			where: repo.dir === dir ? ('repo' as const) : ('local' as const),
+			docs: docsOf(repo),
+			tags: Object.entries(repo.tags)
+				.map(([n, oid]) => ({ name: n, oid }))
+				.sort((a, b) => b.name.localeCompare(a.name)),
+			branches: Object.keys(repo.branches),
+			commits: log(repo)
+				.filter((c) => c.onMain)
+				.slice(0, 50)
+				.map((c) => ({ oid: c.oid, message: c.message.split('\n')[0], timestamp: c.timestamp })),
+		}
+	},
 	saveVersion: mutate((dir, input: SaveVersionInput) => {
 		const repo = repoOf(dir)
 		const message = input.message.trim() || t().demo.defaultMessage

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ReviewAction } from '@shared/api'
 import { compareSources } from '@shared/article-diff'
+import { extDocsOf } from '@shared/link-docs'
 import { renderCompareTable } from '@shared/legal-renderer'
 import { docLang } from '@shared/legal-parser'
 import { docWords } from '@shared/legal-styles'
@@ -55,7 +56,12 @@ watch(file, async (f) => {
 	if (!f || !b.value || !app.mainBranch) return (rendered.value = null)
 	const [oldSrc, newSrc] = await Promise.all([window.api.readAt(app.repoDir!, app.mainBranch.oid, f), window.api.readAt(app.repoDir!, b.value.oid, f)])
 	const lang = docLang(newSrc || oldSrc || '')
-	rendered.value = { html: withImages(renderCompareTable(compareSources(oldSrc ?? '', newSrc ?? ''), { omitUnchanged: true, lang }), app.repoDir, f), lang }
+	const linked = (src: string | null, oid: string) =>
+		src?.includes('clausedown') ? window.api.resolveLinks(app.repoDir!, f, src, oid).then(extDocsOf, () => undefined) : undefined
+	const [oldExt, newExt] = await Promise.all([linked(oldSrc, app.mainBranch.oid), linked(newSrc, b.value.oid)])
+	if (file.value !== f) return
+	const rows = compareSources(oldSrc ?? '', newSrc ?? '', { old: oldExt, new: newExt })
+	rendered.value = { html: withImages(renderCompareTable(rows, { omitUnchanged: true, lang }), app.repoDir, f), lang }
 })
 
 async function act(action: ReviewAction) {

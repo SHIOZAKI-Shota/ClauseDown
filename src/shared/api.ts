@@ -1,6 +1,7 @@
 import type { AiEvent, AiModel, AiRunInput, AiStatus, DocChangedEvent, ProofreadContext, ProofreadIssue } from './dto/ai'
 import type { AiConfig, AiProvider } from './ai-providers'
 import type { AppSettings, DesktopStatus, LicenseList, McpConfig, OpenScheduleEvent, RepoState, UpdateState } from './dto/app'
+import type { LinkRepoChoice, LinkTargets, ResolvedLinks } from './dto/links'
 import type { DeliverInput, DeliveryRecord, DocBase, ExportRequest } from './dto/delivery'
 import type { StyleLayers, StyleOverride } from './folder-style'
 import type { ForgeKind } from './forge'
@@ -33,6 +34,7 @@ import type { DeepPartial } from './types'
 export type { RepoRules, ReviewAction, ReviewEvent, AppPrefs, DocStyle }
 export type { CertInfo, PdfCertEntry, SigInfo }
 export type * from './dto/app'
+export type * from './dto/links'
 export type * from './dto/ai'
 export type * from './dto/git'
 export type * from './dto/delivery'
@@ -84,6 +86,10 @@ export interface Api {
 	log(dir: string, path?: string, all?: boolean): Promise<CommitInfo[]>
 	lastChange(dir: string, path: string): Promise<{ oid: string; message: string; author: string; timestamp: number } | null>
 	readAt(dir: string, oid: string, path: string): Promise<string | null>
+	resolveLinks(dir: string, docPath: string, source: string, at?: string): Promise<ResolvedLinks>
+	approveLinkRepo(url: string): Promise<void>
+	linkRepos(dir: string): Promise<LinkRepoChoice[]>
+	linkTargets(dir: string, repo?: string): Promise<LinkTargets>
 	saveVersion(dir: string, input: SaveVersionInput): Promise<string>
 	discardChanges(dir: string, path: string): Promise<void>
 

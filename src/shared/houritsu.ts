@@ -1,4 +1,5 @@
 import { articleLabel, articleTitle, parseLegal, resolveRefs, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
+import { withLinks, type ExtDocs } from './legal-doc'
 import { toFullwidth, toKanji } from './numerals'
 import { stripInlineProps } from './cd-prop'
 import { CONFIG_MARK_RE } from './md-patterns'
@@ -341,9 +342,9 @@ function paragraphLines(ps: Paragraph[], doc: LegalDoc, out: string[], numberFir
 	})
 }
 
-export function toHouritsu(source: string): string {
+export function toHouritsu(source: string, ext?: ExtDocs): string {
 	const { fm } = splitFrontmatter(source.replace(/^﻿/, ''))
-	const doc = parseLegal(source)
+	const doc = withLinks(parseLegal(source), ext)
 	const cfg = { ...doc.config, article: { ...doc.config.article, numeral: 'kanji' as const } }
 	const label = (a: Article) => articleLabel(a.number, a.branch, cfg, a.branchPath)
 	const out: string[] = []

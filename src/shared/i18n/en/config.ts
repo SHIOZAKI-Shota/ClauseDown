@@ -33,4 +33,11 @@ export const config: Messages['config'] = {
 	invalidYaml: (message) => `Invalid settings syntax: ${message}`,
 	unknownKey: (key) => `Unknown setting: ${key}`,
 	invalidValue: (label, key, value) => `${label} (${key}) does not accept "${value}"`,
+	linkInvalid: (key) => `Write ${key} as "alias: path" entries`,
+	linkBadAlias: (name) => `Alias "${name}" is not allowed (no : # [ ])`,
+	linkBadRepo: (name) => `The repo of alias "${name}" must be a repository URL starting with https`,
+	linkBadPath: (name) => `The path of alias "${name}" must be a relative .md path (.. is not allowed for another repository)`,
+	linkBadRef: (name) => `The ref of alias "${name}" must be a tag, branch or commit hash`,
+	linkTooMany: (max: number) => `Up to ${max} linked documents are allowed. Later aliases are ignored`,
+	linkRefNumber: (name) => `The ref of alias "${name}" was read as a number. Quote digit-only commit hashes, like "0123456"`,
 }

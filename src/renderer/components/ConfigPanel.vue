@@ -6,8 +6,16 @@ import { useT } from '~/composables/useT'
 import type { DocPreset } from '@shared/doc-preset'
 
 const t = useT()
-const props = defineProps<{ config: DocConfig; warnings: string[]; styleId?: StyleId }>()
-const emit = defineEmits<{ change: [DocConfig]; preset: [DocPreset]; close: [] }>()
+const props = defineProps<{
+	config: DocConfig
+	warnings: string[]
+	styleId?: StyleId
+}>()
+const emit = defineEmits<{
+	change: [DocConfig]
+	preset: [DocPreset]
+	close: []
+}>()
 
 type Group = 'chapter' | 'article' | 'paragraph' | 'item'
 const COLUMNS: { id: Group; keys: ConfigKey[] }[][] = [
@@ -36,11 +44,7 @@ function update(key: ConfigKey, value: string | undefined) {
 </script>
 
 <template>
-	<aside class="cfg" :aria-label="t.editor.config.title">
-		<div class="head">
-			<span class="title">{{ t.editor.config.title }}</span>
-			<UButton icon="i-lucide-x" size="xs" square color="neutral" variant="ghost" :aria-label="t.editor.config.close" @click="emit('close')" />
-		</div>
+	<BottomSheet :title="t.editor.config.title" :close-label="t.editor.config.close" @close="emit('close')">
 		<div class="scroll">
 			<div class="col">
 				<section class="group">
@@ -113,39 +117,10 @@ function update(key: ConfigKey, value: string | undefined) {
 				</div>
 			</template>
 		</div>
-	</aside>
+	</BottomSheet>
 </template>
 
 <style scoped>
-.cfg {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 6;
-	display: flex;
-	flex-direction: column;
-	max-height: min(60%, 520px);
-	border-top: 1px solid var(--ui-border);
-	background: var(--ui-bg);
-	box-shadow: 0 -10px 30px rgb(0 0 0 / 0.08);
-}
-
-.head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	height: 36px;
-	flex: none;
-	padding: 0 8px 0 16px;
-	border-bottom: 1px solid var(--ui-border);
-}
-
-.title {
-	font-size: 13px;
-	font-weight: 600;
-}
-
 .scroll {
 	flex: 1;
 	min-height: 0;

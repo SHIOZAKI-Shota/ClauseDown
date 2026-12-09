@@ -14,6 +14,8 @@ import { saveImage } from '../images'
 import * as issues from '../issues'
 import { proofread } from '../proofread'
 import { repoKey } from '../paths'
+import { approveLinkRepo, resolveLinks } from '../link-resolver'
+import { linkRepos, linkTargets } from '../link-targets'
 import { addPicked, assertAllowedDir, assertPicked } from '../access'
 import { mainWindow } from '../window'
 import type { Handlers } from './types'
@@ -67,6 +69,10 @@ export const repoHandlers = {
 	log: git.log,
 	lastChange: git.lastChange,
 	readAt: git.readAt,
+	resolveLinks: (dir: string, docPath: string, source: string, at?: string) => resolveLinks(dir, docPath, source, typeof at === 'string' ? at : undefined),
+	approveLinkRepo: (url: string) => approveLinkRepo(String(url)),
+	linkRepos: (dir: string) => linkRepos(dir),
+	linkTargets: (dir: string, repo?: string) => linkTargets(dir, typeof repo === 'string' && repo ? repo : undefined),
 	saveVersion: async (dir: string, input: Parameters<typeof git.saveVersion>[1]) => {
 		const oid = await git.saveVersion(dir, input)
 		await issues.afterSave(dir, oid).catch((e) => console.error('[issues]', e))

@@ -71,8 +71,10 @@ export function number(doc: LegalDoc) {
 			a.label = style.articleLabel(a, owner, config)
 			a.refLabel = style.articleRef(a, owner, config, ch.kind === 'supplement')
 			numberParagraphs(a.paragraphs, config, style, false, a, owner)
-			if (a.id) {
+			if (a.id?.includes('#')) doc.warnings.push(tr().checks.atLine(a.line + 1, tr().checks.idHash(a.id)))
+			else if (a.id) {
 				if (doc.refs[a.id]) doc.warnings.push(tr().checks.duplicateId(a.id))
+				else if (doc.links && Object.hasOwn(doc.links, a.id)) doc.warnings.push(tr().checks.atLine(a.line + 1, tr().checks.aliasClash(a.id)))
 				doc.refs[a.id] = a
 			}
 			prev = a

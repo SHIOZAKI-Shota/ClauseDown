@@ -1,4 +1,6 @@
-import { docStyle, parseLegal, REF_RE, warningLine, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
+import { docStyle, parseLegal, warningLine, type Article, type Item, type LegalDoc, type Paragraph } from './legal-parser'
+import { withLinks, type ExtDocs } from './legal-doc'
+import { collectRefs, extTitle, type RefHit } from './legal-refs'
 import { mermaidSvg, parseFence } from './blocks'
 import { checkDefinitions } from './definitions'
 import { formatNumber, type NumeralStyle } from './numerals'
@@ -117,28 +119,43 @@ export function backRefs(input: string, doc: LegalDoc): Map<number, BackRef[]> {
 		return hit
 	}
 	const out = new Map<number, BackRef[]>()
-	input
-		.replace(/\r\n?/g, '\n')
-		.split('\n')
-		.forEach((text, line) => {
-			for (const r of text.matchAll(REF_RE)) {
-				const target = doc.refs[r[1].trim()]
-				if (!target || target.line < 0) continue
-				const info = before(labels, line, (l) => l[0])?.[1]
-				const label = info?.label || t().checks.preamble
-				const own = info?.article
-				if (own === target) continue
-				const list = out.get(target.line) ?? []
-				if (!list.some((b) => b.line === line)) list.push({ line, label, article: own?.refLabel ?? label })
-				out.set(target.line, list)
-			}
-		})
+	for (const r of collectRefs(input, doc)) {
+		const target = r.article
+		if (!target || r.target || target.line < 0) continue
+		const line = r.line
+		const info = before(labels, line, (l) => l[0])?.[1]
+		const label = info?.label || t().checks.preamble
+		const own = info?.article
+		if (own === target) continue
+		const list = out.get(target.line) ?? []
+		if (!list.some((b) => b.line === line)) list.push({ line, label, article: own?.refLabel ?? label })
+		out.set(target.line, list)
+	}
 	return out
 }
 
-export function checkDoc(input: string): DocIssue[] {
+export function refIssue(r: RefHit): { severity: 'error' | 'warning'; message: string } | null {
+	const c = t().checks
+	switch (r.status) {
+		case 'missingDoc':
+			return { severity: 'error', message: c.missingDoc(r.raw, r.alias ?? '') }
+		case 'unavailable':
+			return { severity: 'error', message: c.extUnavailable(r.raw, r.alias ?? '', r.reason ?? '') }
+		case 'missingArticle':
+			return { severity: 'error', message: r.alias ? c.extMissingArticle(r.raw, extTitle(r.alias, r.target), r.id ?? '') : c.missingRef(r.raw, r.name) }
+		case 'deleted':
+			return {
+				severity: 'warning',
+				message: c.deletedRef(r.raw, r.target ? `${extTitle(r.alias ?? '', r.target)}${r.article!.refLabel}` : r.article!.refLabel),
+			}
+		default:
+			return null
+	}
+}
+
+export function checkDoc(input: string, ext?: ExtDocs): DocIssue[] {
 	const source = input.replace(/\r\n?/g, '\n')
-	const doc = parseLegal(source)
+	const doc = withLinks(parseLegal(source), ext)
 	const out: DocIssue[] = []
 	const starts = [0]
 	for (let i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) starts.push(i + 1)
@@ -152,9 +169,9 @@ export function checkDoc(input: string): DocIssue[] {
 		}
 		return lo + 1
 	}
-	for (const r of source.matchAll(REF_RE)) {
-		if (r[0] === '[[_TOC_]]' && doc.toc && lineOf(r.index) === doc.toc.line + 1) continue
-		if (!doc.refs[r[1].trim()]) out.push({ line: lineOf(r.index), severity: 'error', message: t().checks.missingRef(r[0], r[1].trim()) })
+	for (const r of collectRefs(source, doc)) {
+		const issue = refIssue(r)
+		if (issue) out.push({ line: r.line + 1, ...issue })
 	}
 	for (const f of findFences(source, { indent: true, lang: 'mermaid' })) {
 		const fence = parseFence(f.text.replace(/^[ \t]+/gm, ''))

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { localHm, localHms, localYmd, pad2 } from '../src/shared/date'
 import { isLoopbackHost } from '../src/shared/net'
 import { errText, safeFileName, shortId, uniquePath } from '../src/main/util'
-import { recent, remember } from '../src/main/memo'
+import { fresh, recent, remember } from '../src/main/memo'
 
 describe('日付の書式', () => {
 	const d = new Date(2026, 0, 5, 7, 8, 9)
@@ -79,5 +79,18 @@ describe('キャッシュの helper', () => {
 		get('c')
 		expect([...m.keys()]).toEqual(['a', 'c'])
 		expect(made).toBe(3)
+	})
+})
+
+describe('fresh', () => {
+	it('ttl のあいだは前回の結果を使い、同時の取得は1回にまとめる', async () => {
+		const map = new Map<string, { at: number; value: number }>()
+		const inflight = new Map<string, Promise<number>>()
+		let calls = 0
+		const run = async () => ++calls
+		const [a, b] = await Promise.all([fresh(map, inflight, 'k', 1000, 10, run), fresh(map, inflight, 'k', 1000, 10, run)])
+		expect([a, b, calls]).toEqual([1, 1, 1])
+		expect(await fresh(map, inflight, 'k', 1000, 10, run)).toBe(1)
+		expect(await fresh(map, inflight, 'k', -1, 10, run)).toBe(2)
 	})
 })

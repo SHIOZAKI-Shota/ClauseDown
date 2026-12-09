@@ -1,5 +1,6 @@
 import type { ForgeKind } from '../forge'
 import type { DocStyle } from '../prefs'
+import type { UsedLink } from './links'
 
 export type DeliveryItem = 'docPdf' | 'docDocx' | 'cmpPdf' | 'cmpDocx'
 
@@ -44,6 +45,7 @@ export interface DeliveryRecord {
 	releaseUrl?: string
 	releaseError?: string
 	releaseForge?: ForgeKind
+	links?: UsedLink[]
 }
 
 export interface DocBase {
@@ -69,5 +71,7 @@ export type ExportRequest =
 			omitUnchanged: boolean
 			compareStyle?: 'table' | 'inline'
 			style?: DocStyle
+			oldOid?: string
+			newOid?: string
 	  } & Partial<DocBase> &
 			ExportSign)

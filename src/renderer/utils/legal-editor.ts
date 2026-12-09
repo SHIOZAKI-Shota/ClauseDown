@@ -1,4 +1,4 @@
-import { autocompletion, type Completion, type CompletionContext } from '@codemirror/autocomplete'
+import { autocompletion, startCompletion, type Completion, type CompletionContext } from '@codemirror/autocomplete'
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { linter, type Diagnostic } from '@codemirror/lint'
 import { EditorSelection, StateEffect, StateField, type Extension, RangeSetBuilder } from '@codemirror/state'
@@ -10,7 +10,10 @@ import { articleTitle, docStyle, warningLine } from '@shared/legal-parser'
 import { checkDefinitions } from '@shared/definitions'
 import { findMath, mathError } from '@shared/math'
 import type { ProofreadIssue } from '@shared/api'
-import { lineLabels, type BackRef } from '@shared/doc-view'
+import { lineLabels, refIssue, type BackRef } from '@shared/doc-view'
+import { collectRefs, extTitle, lookupRef, REF_RE, refOk } from '@shared/legal-refs'
+import { isExtDoc } from '@shared/legal-doc'
+import { LINK_ALIAS_BAD_RE } from '@shared/link-spec'
 import { t as i18n } from '@shared/i18n'
 import { scopeGuides, scopeTheme, type GuideOptions } from './scope-guides'
 import { findFences } from '@shared/md-patterns'
@@ -221,7 +224,6 @@ class BackRefWidget extends WidgetType {
 }
 
 const ATTR_RE = /\s\{[^{}]*\}\s*$/
-const REF_RE = /\[\[([^\]:]+)(?::\d+)*\]\]/g
 const PROP_INLINE_RE = /\](\{[^{}]*\})/g
 const PROP_LINE_RE = /^\s*(?::{3,}.*|\{[^{}]*\})\s*$/
 
@@ -258,7 +260,8 @@ function buildDecorations(view: EditorView): DecorationSet {
 					marks.push({ from: line.from + r.index, to: line.from + r.index + r[0].length, deco: Decoration.mark({ class: 'cd-prop' }) })
 					continue
 				}
-				const ok = !!ld?.refs[r[1].trim()]
+				const status = ld ? lookupRef(r[1], ld).status : 'missingArticle'
+				const ok = refOk(status) || status === 'pending'
 				marks.push({
 					from: line.from + r.index,
 					to: line.from + r.index + r[0].length,
@@ -301,7 +304,38 @@ function refCompletions(ctx: CompletionContext) {
 	if (!m) return null
 	const ld = ctx.state.field(legalDocField)?.ld
 	if (!ld) return null
+	const typed = m.text.slice(2)
+	const hash = typed.indexOf('#')
+	if (hash >= 0) return extCompletions(ld, typed.slice(0, hash).trim(), m.from + 2 + hash + 1)
 	const options: Completion[] = []
+	const lint = i18n().editor.lint
+	for (const alias of Object.keys(ld.links ?? {})) {
+		const target = ld.ext?.[alias]
+		const title = extTitle(alias, isExtDoc(target) ? target : undefined)
+		options.push({
+			label: alias,
+			detail: lint.aliasDoc(title),
+			boost: -1,
+			apply: (view, _c, from, to) => {
+				from -= 2
+				if (view.state.sliceDoc(to, to + 2) === ']]') to += 2
+				const insert = `[[${alias}]]`
+				view.dispatch(view.state.update({ changes: { from, to, insert }, selection: EditorSelection.cursor(from + insert.length) }))
+			},
+		})
+		options.push({
+			label: `${alias}#`,
+			detail: lint.aliasArticles(title),
+			boost: -1,
+			apply: (view, _c, from, to) => {
+				from -= 2
+				if (view.state.sliceDoc(to, to + 2) === ']]') to += 2
+				const insert = `[[${alias}#]]`
+				view.dispatch(view.state.update({ changes: { from, to, insert }, selection: EditorSelection.cursor(from + insert.length - 2) }))
+				startCompletion(view)
+			},
+		})
+	}
 	for (const ch of ld.chapters) {
 		for (const a of ch.articles) {
 			if (a.deleted) continue
@@ -330,7 +364,30 @@ function refCompletions(ctx: CompletionContext) {
 			})
 		}
 	}
-	return { from: m.from + 2, options, filter: true, validFor: /^[^\]\n]*$/ }
+	return { from: m.from + 2, options, filter: true, validFor: /^[^\]\n#]*$/ }
+}
+
+function extCompletions(ld: LegalDoc, alias: string, from: number) {
+	const target = ld.ext?.[alias]
+	if (!isExtDoc(target)) return null
+	const options: Completion[] = []
+	for (const ch of target.chapters) {
+		for (const a of ch.articles) {
+			if (a.deleted || !a.id) continue
+			const id = a.id
+			const title = articleTitle(a, target)
+			options.push({
+				label: `${a.refLabel}${title ? (isLatinDoc(target) ? ` (${title})` : `（${title}）`) : ''}`,
+				detail: `[[${alias}#${id}]]`,
+				apply: (view, _c, f, to) => {
+					if (view.state.sliceDoc(to, to + 2) === ']]') to += 2
+					const insert = `${id}]]`
+					view.dispatch(view.state.update({ changes: { from: f, to, insert }, selection: EditorSelection.cursor(f + insert.length) }))
+				},
+			})
+		}
+	}
+	return { from, options, filter: true, validFor: /^[^\]\n#]*$/ }
 }
 
 const mermaidErrors = new Map<string, string | undefined>()
@@ -343,6 +400,8 @@ function mermaidError(body: string): string | undefined {
 	return error
 }
 
+export const REGISTER_LINK_EVENT = 'cd-register-link'
+
 const legalLinter = linter(
 	(view) => {
 		const ld = view.state.field(legalDocField)?.ld
@@ -350,11 +409,25 @@ const legalLinter = linter(
 		const out: Diagnostic[] = []
 		const text = view.state.doc.toString()
 		const msg = i18n().editor.lint
-		for (const r of text.matchAll(REF_RE)) {
-			if (ld.toc && view.state.doc.lineAt(r.index).number - 1 === ld.toc.line) continue
-			if (!ld.refs[r[1].trim()]) {
-				out.push({ from: r.index, to: r.index + r[0].length, severity: 'error', message: msg.noArticle(r[1]) })
-			}
+		for (const r of collectRefs(text, ld)) {
+			const issue = r.status === 'missingArticle' && !r.alias ? { severity: 'error' as const, message: msg.noArticle(r.name) } : refIssue(r)
+			if (!issue) continue
+			const alias = r.status === 'missingDoc' && r.alias && !LINK_ALIAS_BAD_RE.test(r.alias) ? r.alias : null
+			out.push({
+				from: r.index,
+				to: r.index + r.length,
+				...issue,
+				...(alias
+					? {
+							actions: [
+								{
+									name: i18n().editor.links.register(alias),
+									apply: (v: EditorView) => void v.dom.dispatchEvent(new CustomEvent(REGISTER_LINK_EVENT, { bubbles: true, detail: alias })),
+								},
+							],
+						}
+					: {}),
+			})
 		}
 		for (const f of findFences(text, { indent: true, lang: 'mermaid' })) {
 			const fence = parseFence(f.text.replace(/^[ \t]+/gm, ''))

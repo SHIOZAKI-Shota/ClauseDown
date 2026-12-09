@@ -673,6 +673,26 @@ shot('editor-config.png', async () => {
 	await win.getByRole('button', { name: L.editor.toolbar.formatting }).first().click()
 })
 
+shot(['editor-links.png', 'link-edit.png', 'editor-ref-graph.png'], async () => {
+	const done = await tempDoc(dirs.city, S.links.file, S.links.text)
+	await wait(2000)
+	const toggle = () => win.getByRole('button', { name: L.editor.toolbar.links }).first().click()
+	await toggle()
+	await wait(1500)
+	await save('editor-links.png')
+	await win.getByRole('button', { name: L.editor.links.edit(S.links.alias) }).first().click()
+	await wait(1500)
+	await save('link-edit.png')
+	await win.keyboard.press('Escape')
+	await wait(400)
+	await win.getByRole('radio', { name: L.editor.links.graph.view }).click()
+	await wait(1500)
+	await save('editor-ref-graph.png')
+	await win.getByRole('radio', { name: L.editor.links.graph.list }).click()
+	await toggle()
+	await done()
+})
+
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
 
 shot('editor-search.png', async () => {

@@ -120,7 +120,7 @@ async function onEffectiveAdded() {
 				:sigs="sigs"
 				@select="selected = $event"
 			/>
-			<div v-if="commits.length" class="legend">
+			<div v-if="commits.length" class="cd-legend">
 				<span><i class="ln main" />{{ t.history.legend.main }}</span>
 				<span><i class="ln draft" />{{ t.history.legend.draft }}</span>
 				<span><i class="ln faint" />{{ t.history.legend.faint }}</span>
@@ -185,7 +185,7 @@ async function onEffectiveAdded() {
 						/>
 					</template>
 				</div>
-				<DocPaper :text="content" :doc-path="path" />
+				<DocPaper :text="content" :doc-path="path" :at="selected" />
 			</template>
 		</div>
 		<IssueLinkModal v-if="showLink && selectedCommit" :oid="selectedCommit.oid" @close="showLink = false" />
@@ -203,20 +203,6 @@ async function onEffectiveAdded() {
 .history {
 	display: flex;
 	height: 100%;
-}
-
-.legend {
-	display: flex;
-	gap: 14px;
-	padding: 10px 14px;
-	font-size: 11px;
-	color: var(--ui-text-muted);
-
-	span {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-	}
 }
 
 .ln {

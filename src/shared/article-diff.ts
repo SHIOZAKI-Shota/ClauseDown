@@ -1,5 +1,6 @@
 import { diffArrays, diffChars, diffWordsWithSpace } from 'diff'
 import { articleLines, chapterHeading, introLines, parseLegal, type LegalDoc } from './legal-parser'
+import { withLinks, type ExtDocs } from './legal-doc'
 import { appendixLines } from './blocks'
 import { isLatinDoc } from './legal-styles'
 
@@ -212,8 +213,8 @@ function added(u: Unit): CompareRow {
 	return { status: 'added', kind: u.kind, oldParts: [], newParts: [{ text: u.text, changed: true }], inline: [{ text: u.text, op: 'add' }] }
 }
 
-export function compareSources(oldSrc: string, newSrc: string): CompareRow[] {
-	return compareDocs(parseLegal(oldSrc), parseLegal(newSrc))
+export function compareSources(oldSrc: string, newSrc: string, ext?: { old?: ExtDocs; new?: ExtDocs }): CompareRow[] {
+	return compareDocs(withLinks(parseLegal(oldSrc), ext?.old), withLinks(parseLegal(newSrc), ext?.new))
 }
 
 export function collapseUnchanged(rows: CompareRow[]): (CompareRow | { status: 'omitted' })[] {
