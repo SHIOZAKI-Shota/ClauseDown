@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseLegal } from '../src/shared/legal-parser'
 import { withLinks, type ExtDocs } from '../src/shared/legal-doc'
 import { refGraph } from '../src/shared/ref-graph'
-import { bounds, seedPositions, settle, type ForceNode } from '../src/renderer/utils/force-layout'
+import { bounds, refGraphLinks, seedPositions, settle, type ForceNode } from '../src/renderer/utils/force-layout'
 
 const JOREI = `# 空き家等適正管理条例
 ### 目的 {#目的}
@@ -132,5 +132,32 @@ describe('force-layout', () => {
 				5,
 			),
 		).toEqual({ x: -5, y: -5, w: 20, h: 30 })
+	})
+
+	it('本文で使っていない文書も この文書の近くに置く', () => {
+		const g = graph()
+		const groups = [...new Set(g.nodes.map((n) => n.group))]
+		const nodes = seedPositions(g.nodes.map((n) => groups.indexOf(n.group))).map((p, i) => ({
+			...p,
+			vx: 0,
+			vy: 0,
+			charge: g.nodes[i].kind === 'doc' || g.nodes[i].kind === 'self' ? 2200 : 700,
+			radius: 32,
+		}))
+		settle(nodes, refGraphLinks(g))
+		const at = (id: string) => nodes[g.nodes.findIndex((n) => n.id === id)]
+		const self = at('self')
+		const unused = at('doc:未使用')
+		expect(Math.hypot(unused.x - self.x, unused.y - self.y)).toBeLessThan(380)
+	})
+
+	it('横長の場所では横に広げて配置する', () => {
+		const spread = (aspect: number) => {
+			const nodes = make(Array.from({ length: 12 }, (_, i) => i % 3))
+			settle(nodes, [], 1, aspect)
+			const b = bounds(nodes, 0)
+			return b.w / b.h
+		}
+		expect(spread(4)).toBeGreaterThan(spread(1) * 1.5)
 	})
 })

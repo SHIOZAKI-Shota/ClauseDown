@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, triggerRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue'
 import type { RefEdge, RefGraph, RefNode } from '@shared/ref-graph'
-import { ALPHA_MIN, bounds, cool, forceTick, seedPositions, settle, type ForceLink, type ForceNode } from '~/utils/force-layout'
+import { ALPHA_MIN, bounds, cool, forceTick, refGraphLinks, seedPositions, settle, type ForceLink, type ForceNode } from '~/utils/force-layout'
 import { useT } from '~/composables/useT'
 
 const props = defineProps<{ graph: RefGraph }>()
@@ -15,6 +15,7 @@ const MIN_W = 520
 const MIN_H = 280
 const PAD = 70
 
+let aspect = 3
 const sim = shallowRef<ForceNode[]>([])
 let links: ForceLink[] = []
 const index = computed(() => new Map(props.graph.nodes.map((n, i) => [n.id, i])))
@@ -29,14 +30,10 @@ function build(prev: Map<string, { x: number; y: number }>) {
 		const was = prev.get(n.id)
 		if (was) kept++
 		const p = was ?? seeds[i]
-		return { x: p.x, y: p.y, vx: 0, vy: 0, charge: isHub(n) ? 2200 : 700, radius: isHub(n) ? 60 : 32 }
+		return { x: p.x, y: p.y, vx: 0, vy: 0, charge: isHub(n) ? 2200 : 700, radius: isHub(n) ? 60 : 16 + items.value[i].text.length * 5 }
 	})
-	const at = index.value
-	links = props.graph.edges.map((e) => {
-		const part = e.kind === 'part'
-		return { source: at.get(e.from)!, target: at.get(e.to)!, length: part ? 80 : 140, strength: part ? 0.5 : 0.12 }
-	})
-	settle(next, links, kept === nodes.length && kept ? 0.05 : kept ? 0.4 : 1)
+	links = refGraphLinks(props.graph)
+	settle(next, links, kept === nodes.length && kept ? 0.05 : kept ? 0.4 : 1, aspect)
 	sim.value = next
 }
 
@@ -48,26 +45,10 @@ function target() {
 	return { x: b.x - (w - b.w) / 2, y: b.y - (h - b.h) / 2, w, h }
 }
 
-const shapeOf = (gr: RefGraph) => `${gr.nodes.map((n) => n.id).join('\n')}\n\n${gr.edges.map((e) => `${e.from}>${e.to}`).join('\n')}`
-let shape = ''
-let ids: string[] = []
-watch(
-	() => props.graph,
-	(gr) => {
-		const next = shapeOf(gr)
-		if (next === shape) return
-		shape = next
-		const prev = new Map(ids.flatMap((id, i) => (sim.value[i] ? [[id, sim.value[i]] as const] : [])))
-		build(prev)
-		ids = gr.nodes.map((n) => n.id)
-		view.value = target()
-	},
-	{ immediate: true },
-)
 let alpha = 0
 let raf = 0
 function run() {
-	forceTick(sim.value, links, alpha)
+	forceTick(sim.value, links, alpha, aspect)
 	alpha = cool(alpha)
 	triggerRef(sim)
 	if (!drag) {
@@ -81,9 +62,28 @@ function heat(a: number) {
 	alpha = Math.max(alpha, a)
 	if (!raf) raf = requestAnimationFrame(run)
 }
-onBeforeUnmount(() => cancelAnimationFrame(raf))
-
 const svg = ref<SVGSVGElement>()
+let sizer: ResizeObserver | undefined
+let sized = false
+onMounted(() => {
+	sizer = new ResizeObserver(([e]) => {
+		const { width, height } = e.contentRect
+		if (!width || !height) return
+		if (sized && Math.abs(width / height - aspect) < 0.25) return
+		aspect = width / height
+		if (sized) return heat(0.5)
+		sized = true
+		settle(sim.value, links, 0.5, aspect)
+		triggerRef(sim)
+		view.value = target()
+	})
+	if (svg.value) sizer.observe(svg.value)
+})
+onBeforeUnmount(() => {
+	cancelAnimationFrame(raf)
+	sizer?.disconnect()
+})
+
 let drag: { i: number; x: number; y: number; moved: boolean } | null = null
 function point(e: PointerEvent) {
 	const m = svg.value?.getScreenCTM()?.inverse()
@@ -169,6 +169,22 @@ const segs = computed(() => {
 		return [{ e, key: `${e.kind}:${e.from}>${e.to}`, d: e.kind === 'ref' ? `M${s.x} ${s.y} L${mid} L${d.x} ${d.y}` : `M${s.x} ${s.y} L${d.x} ${d.y}` }]
 	})
 })
+const shapeOf = (gr: RefGraph) => `${gr.nodes.map((n) => n.id).join('\n')}\n\n${gr.edges.map((e) => `${e.from}>${e.to}`).join('\n')}`
+let shape = ''
+let ids: string[] = []
+watch(
+	() => props.graph,
+	(gr) => {
+		const next = shapeOf(gr)
+		if (next === shape) return
+		shape = next
+		const prev = new Map(ids.flatMap((id, i) => (sim.value[i] ? [[id, sim.value[i]] as const] : [])))
+		build(prev)
+		ids = gr.nodes.map((n) => n.id)
+		view.value = target()
+	},
+	{ immediate: true },
+)
 const viewBox = computed(() => `${view.value.x} ${view.value.y} ${view.value.w} ${view.value.h}`)
 </script>
 

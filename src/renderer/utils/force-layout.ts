@@ -1,3 +1,5 @@
+import type { RefGraph } from '@shared/ref-graph'
+
 export interface ForceNode {
 	x: number
 	y: number
@@ -33,7 +35,7 @@ export function seedPositions(groups: number[]): { x: number; y: number }[] {
 	})
 }
 
-export function forceTick(nodes: ForceNode[], links: ForceLink[], alpha: number): void {
+export function forceTick(nodes: ForceNode[], links: ForceLink[], alpha: number, aspect = 1): void {
 	for (let i = 0; i < nodes.length; i++) {
 		const a = nodes[i]
 		for (let j = i + 1; j < nodes.length; j++) {
@@ -73,13 +75,15 @@ export function forceTick(nodes: ForceNode[], links: ForceLink[], alpha: number)
 		t.vx -= dx * k
 		t.vy -= dy * k
 	}
+	const gx = GRAVITY * alpha
+	const gy = gx * Math.min(Math.max(aspect, 1), 4)
 	for (const n of nodes) {
 		if (n.pinned) {
 			n.vx = n.vy = 0
 			continue
 		}
-		n.vx = (n.vx - n.x * GRAVITY * alpha) * DECAY
-		n.vy = (n.vy - n.y * GRAVITY * alpha) * DECAY
+		n.vx = (n.vx - n.x * gx) * DECAY
+		n.vy = (n.vy - n.y * gy) * DECAY
 		n.x += n.vx
 		n.y += n.vy
 	}
@@ -87,9 +91,9 @@ export function forceTick(nodes: ForceNode[], links: ForceLink[], alpha: number)
 
 export const cool = (alpha: number): number => alpha - alpha * COOL
 
-export function settle(nodes: ForceNode[], links: ForceLink[], alpha = 1): number {
+export function settle(nodes: ForceNode[], links: ForceLink[], alpha = 1, aspect = 1): number {
 	while (alpha >= ALPHA_MIN) {
-		forceTick(nodes, links, alpha)
+		forceTick(nodes, links, alpha, aspect)
 		alpha = cool(alpha)
 	}
 	return alpha
@@ -108,4 +112,16 @@ export function bounds(nodes: { x: number; y: number }[], pad: number): { x: num
 		y1 = Math.max(y1, n.y)
 	}
 	return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 }
+}
+
+export function refGraphLinks(graph: RefGraph): ForceLink[] {
+	const at = new Map(graph.nodes.map((n, i) => [n.id, i]))
+	const self = at.get('self')
+	const links: ForceLink[] = graph.edges.map((e) => {
+		const part = e.kind === 'part'
+		return { source: at.get(e.from)!, target: at.get(e.to)!, length: part ? 80 : 140, strength: part ? 0.5 : 0.12 }
+	})
+	if (self === undefined) return links
+	graph.nodes.forEach((n, i) => n.kind === 'doc' && links.push({ source: self, target: i, length: 220, strength: 0.2 }))
+	return links
 }

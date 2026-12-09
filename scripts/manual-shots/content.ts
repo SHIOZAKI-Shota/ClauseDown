@@ -130,6 +130,11 @@ const en = {
 			after: 'may take up to 5 days of leave per year upon request.',
 			typed: ' The Company shall approve the leave prior to the start date and/or as set out in [[Leave Procedure]].',
 		},
+		links: {
+			file: 'vacant-home-reuse.md',
+			alias: 'repair',
+			text: '# Riverside City Vacant Home Reuse Program Rules\n<!-- clausedown\nover_links:\n  repair: home-repair-grants.md\n  energy: energy-efficiency-grants.md\n-->\n\n### Purpose {#purpose}\n- These Rules set out the vacant home reuse program under [[repair]].\n\n### Eligible Homes {#eligible}\n- A home is eligible if it qualifies for a grant under [[repair#purpose]].\n\n### Grant Amount\n- The grant amount is determined under [[repair#amount]]. [[eligible]] applies to the home.\n\n### Reporting\n- The recipient reports the work under [[repair#reporting]].\n',
+		},
 		definitions: {
 			file: 'consulting-agreement.md',
 			text: '# Consulting Agreement\n\n### Engagement\n- The Client engages the Consultant to provide advisory services.\n- Acme Corp. (the "Client") engages Riverside Consulting LLC (the "Consultant") under this Agreement.\n- The consulting fee (the "Fee") will be agreed separately.\n',
@@ -347,6 +352,11 @@ const ja: typeof en = {
 		issues: {
 			after: '年５日を限度に休暇を与える。',
 			typed: 'ただし、開始日までに来れる者に限り、会社が承認し、または[[休暇の手続]]に定めるところによる。',
+		},
+		links: {
+			file: '見本市空き家活用促進事業実施要綱.md',
+			alias: '条例',
+			text: '# 見本市空き家活用促進事業実施要綱\n<!-- clausedown\narticle: { numeral: kanji }\nparagraph: { indent: flush }\nover_links:\n  条例: 見本市空き家等の適正管理に関する条例.md\n  改修要綱: 見本市空き家改修費補助金交付要綱.md\n  省エネ要綱: 見本市省エネ設備導入補助金交付要綱.md\n-->\n\n### 趣旨\n- この要綱は、[[条例]]に基づき、空き家の活用を促進する事業の実施について必要な事項を定める。\n\n### 定義\n- この要綱で使用する用語の意義は、[[条例#定義]]の定めるところによる。\n\n### 事業の対象 {#対象}\n- 事業の対象は、[[条例#定義:1:1]]に規定する空き家等のうち、[[改修要綱#対象者]]に規定する者が所有するものとする。\n\n### 指導との関係\n- 市長は、[[条例#指導]]の規定による指導を受けた所有者等に対し、[[対象]]の事業の活用を勧めることができる。\n- [[条例#勧告]]の規定による勧告を受けた者は、この事業の対象としない。\n',
 		},
 		definitions: {
 			file: '委託契約の例.md',

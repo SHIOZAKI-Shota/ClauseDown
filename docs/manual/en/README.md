@@ -33,6 +33,7 @@ This manual is also available in Japanese: [日本語版](../README.md)
     - [Writing articles, paragraphs and items](#writing-articles-paragraphs-and-items)
     - [Adding articles, paragraphs and items with buttons](#adding-articles-paragraphs-and-items-with-buttons)
     - [Cross-references: referring to other articles](#cross-references-referring-to-other-articles)
+    - [Referring to articles in other documents](#referring-to-articles-in-other-documents)
     - [Amendment history of an article](#amendment-history-of-an-article)
     - [Defined-term checks](#defined-term-checks)
     - [Proofreading](#proofreading)
@@ -426,6 +427,56 @@ Cross-references also work in article headings. For example, `### [[目的]]の�
 **Referenced by**: When an article is referenced from other articles, the heading line in the editor shows "← Referenced by Article 2, Article 3" on the right. Click an article number to jump to the line that references it. Right-click an article and choose **Referenced by** to see a list of the paragraphs and items that refer to it, and jump to the one you choose. If you delete an article that is referenced elsewhere, the app tells you the reference no longer has a target. Only references written with `[[…]]` are counted; numbers typed directly, such as "第5条", are not.
 
 ![Back-references and "Referenced by" in the right-click menu](images/editor-backref.png)
+
+### Referring to articles in other documents
+
+You can refer to articles in other rules or ordinances by number, just like cross-references. Register the other document under an alias, then write `[[alias#article name]]` in the text. In the preview and printout it is replaced by the article number and the title of that document, such as "Section 4 of the Riverside City Home Repair Grant Guidelines". If articles are added to that document and numbers shift, the reference keeps pointing to the right number.
+
+**Registering**: Click **Linked documents** in the toolbar to open the list of linked documents below the editor. Click **Add**, choose the alias, location, document and version, and save. This sheet and the Formatting sheet do not open at the same time.
+
+![The list of linked documents](images/editor-links.png)
+
+![Editing a linked document](images/link-edit.png)
+
+- **Alias**: a short name used in the text (for example, `ordinance` or `handbook`). `:`, `#`, `[` and `]` cannot be used.
+- **Location**: **This repository** or **Another repository**. For another repository, choose one registered in the app, or enter the URL (https) of a GitHub or GitLab repository.
+- **Document**: the document to refer to. For another repository, it becomes available after you choose the repository.
+- **Version**: for a document in this repository, the default is **Same point**, which reads the version at the same point as the referring document. When you view a past version, the linked document shows its content at that point too. For a document in another repository, the default is **Latest**, the latest version on the default branch. Choose **Pinned** to fix the version to a tag, branch or commit. A commit can also be given as a short hash, such as 7 characters. If you pin it to the tag of an effective version, the numbers in your text do not change even when articles are added in a draft of the linked document.
+
+Each row in the list shows the alias and where it is used in the text, the title and location of the linked document, the version and the status. Click **Used 4 times** to list the places and jump to the one you choose. The buttons at the right do the following:
+
+- **Insert**: inserts `[[alias#` at the cursor in the text and shows the articles of the linked document. Available only while the cursor is in the text.
+- **Edit**: if you change the alias, the alias in the references in the text is rewritten too.
+- **Remove**: asks for confirmation, showing how many places in the text use the alias.
+
+If a linked document cannot be read, or fetching it needs your permission, the **Linked documents** button in the toolbar shows the count.
+
+**Writing in the text**: type `[[alias#` to see the articles of the linked document. Add paragraphs and items as with cross-references, such as `[[ordinance#definitions:1:1]]` (paragraph 1, item 1 of that article). `[[alias]]` is replaced by the title of the linked document. An alias that is not registered, or an article that cannot be found, is underlined. Hover over the underline of an unregistered alias and click **Register the alias "…"** to open the registration dialog with that alias filled in.
+
+You can also write the links in the settings comment. Paths are relative to the folder of the referring document.
+
+```
+<!-- clausedown
+over_links:
+  repair: home-repair-grants.md
+  rules:
+    path: grant-rules.md
+    ref: effective/2026-04-01
+  handbook:
+    repo: https://github.com/example/rules
+    path: employee-handbook.md
+-->
+```
+
+Without `ref`, a document in this repository is read at the same point, and a document in another repository at its latest version. Up to 50 documents can be linked from one document.
+
+**Other repositories**: a repository registered in the app is read from its local clone. For a repository that is not registered, the app asks before fetching it for the first time, so that opening a document does not by itself contact an outside server. Your permission is remembered for each repository. Fetched content is saved on your PC, and when the server cannot be reached, the last fetched copy is shown. Public GitHub repositories can be read without signing in.
+
+**Graph**: switch **List | Graph** above the list to **Graph** to see how the articles refer to each other. Large dots are documents and small dots are articles; articles of this document are blue, and articles of other documents are gray. References are lines with arrows, and those whose target cannot be found are red dashed lines. A linked document that is not used in the text is shown faded.
+
+![The reference graph](images/editor-ref-graph.png)
+
+You can drag the dots. Hover over a dot to highlight only the dots connected to it and see the article heading and the lines that refer to it. Click an article of this document to jump to its line.
 
 ### Amendment history of an article
 
@@ -847,7 +898,7 @@ Choose an effective version and click **Deliver**.
 3. Under **Items to deliver**, choose whether to include the document itself and the comparison table as PDF or Word.
 4. Click **Choose folder and create** and choose a folder. Inside it, the app creates a folder named with the date, folder name and document title (for example "20261107_就業規則_納品") and places the chosen files in it.
 
-The delivery is recorded in **Delivery records**. If the remote is on GitHub or GitLab, you can also attach the deliverables to a release on the remote.
+The delivery is recorded in **Delivery records**. If the document [refers to articles in other documents](#referring-to-articles-in-other-documents), the versions (commits) of the linked documents that were read are recorded too. If the remote is on GitHub or GitLab, you can also attach the deliverables to a release on the remote.
 
 If a PDF signing certificate is registered under **Digital signatures** in Settings, **Sign digitally** in the delivery dialog adds a digital signature to the delivered PDFs. With two or more certificates, choose which one next to it ([chapter 19](#adding-a-digital-signature-to-pdfs)). When the other party signs and returns a PDF, **Save the signed PDF you received** in the delivery record saves it to the delivery folder and adds it to the record ([chapter 19](#saving-a-returned-signed-pdf)). To get signatures on the Markdown itself, export a signature request from the delivery record and import the returned file ([![Experimental](images/flask.svg) Getting signatures on Markdown](#getting-signatures-on-markdown-cdsign)).
 
