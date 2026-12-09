@@ -1,4 +1,7 @@
-import type { LinkTargets } from './dto/links'
+import type { LinkTargets, ResolvedLink } from './dto/links'
+
+export const linkFailed = (r: ResolvedLink) => !!r.error && !r.source
+export const linkNeedsAction = (r: ResolvedLink) => !!r.approve || linkFailed(r)
 
 export const LINK_ALIAS_BAD_RE = /[:#[\]\n\r]/
 export const isLinkRepoUrl = (url: string) => /^https:\/\/[^\s/]+\/\S+$/i.test(url)

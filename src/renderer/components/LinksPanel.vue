@@ -8,7 +8,7 @@ import { useApp } from '~/stores/app'
 import { useConfirm } from '~/composables/useConfirm'
 import { useT } from '~/composables/useT'
 import { shortOid } from '~/utils/format'
-import { repoLabel } from '@shared/link-spec'
+import { linkFailed, repoLabel } from '@shared/link-spec'
 import type { LinkEdit } from './LinkEditModal.vue'
 
 const props = defineProps<{
@@ -70,7 +70,7 @@ const rows = computed(() =>
 			pinned: !!spec?.ref,
 			title: r?.title || extTitleOf(alias),
 			uses: aliasUses(props.source, alias, props.doc).map((u) => lines.value(u.index)),
-			state: (!spec ? 'invalid' : !r ? 'loading' : r.error && !r.source ? 'error' : r.from === 'cache' ? 'cache' : 'ok') as RowState,
+			state: (!spec ? 'invalid' : !r ? 'loading' : linkFailed(r) ? 'error' : r.from === 'cache' ? 'cache' : 'ok') as RowState,
 		}
 	}),
 )

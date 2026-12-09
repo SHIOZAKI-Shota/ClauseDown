@@ -12,6 +12,7 @@ defineProps<{
 	exportMenu: DropdownMenuItem[]
 	locked: boolean
 	warnings: number
+	linkIssues: number
 	changed: boolean
 }>()
 const emit = defineEmits<{
@@ -25,6 +26,7 @@ const emit = defineEmits<{
 const mode = defineModel<EditorMode>('mode', { required: true })
 const ai = defineModel<boolean>('ai', { required: true })
 const config = defineModel<boolean>('config', { required: true })
+const links = defineModel<boolean>('links', { required: true })
 const halfwidth = defineModel<boolean>('halfwidth', { required: true })
 
 const t = useT()
@@ -126,6 +128,23 @@ function backToEditor(e: Event) {
 				>
 					<template v-if="warnings" #trailing>
 						<UBadge :label="String(warnings)" color="error" size="sm" />
+					</template>
+				</UButton>
+			</UTooltip>
+			<UTooltip :text="compact ? t.editor.toolbar.links : ''">
+				<UButton
+					:label="compact ? undefined : t.editor.toolbar.links"
+					:aria-label="t.editor.toolbar.links"
+					:aria-pressed="links"
+					icon="i-lucide-waypoints"
+					size="sm"
+					:color="links ? 'primary' : 'neutral'"
+					:variant="links ? 'soft' : 'outline'"
+					:disabled="locked"
+					@click="links = !links"
+				>
+					<template v-if="linkIssues" #trailing>
+						<UBadge :label="String(linkIssues)" color="warning" size="sm" />
 					</template>
 				</UButton>
 			</UTooltip>

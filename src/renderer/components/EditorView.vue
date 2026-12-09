@@ -8,6 +8,7 @@ import { renderDoc } from '@shared/legal-renderer'
 import { fillSignatureTable, signatureTableHtml } from '@shared/mdsig-table'
 import { messagesOf } from '@shared/i18n'
 import { CONTRACT_PRESET, DEFAULT_CONFIG, readConfig, writeConfig, type DocConfig } from '@shared/config'
+import { linkNeedsAction } from '@shared/link-spec'
 import { backRefs } from '@shared/doc-view'
 import { spellLang } from '@shared/legal-styles'
 import { useApp } from '~/stores/app'
@@ -43,6 +44,9 @@ const loaded = ref(false)
 const editor = ref<InstanceType<typeof CodeEditor>>()
 const preview = ref<HTMLDivElement>()
 const showConfig = ref(false)
+const showLinks = ref(false)
+watch(showConfig, (v) => v && (showLinks.value = false))
+watch(showLinks, (v) => v && (showConfig.value = false))
 const showSave = ref(false)
 const newDoc = ref(false)
 const cursorLine = ref(0)
@@ -137,7 +141,7 @@ function noteBlocked() {
 	setTimeout(() => (blockedNoted = false), 5000)
 }
 watch(sigFull, (full) => {
-	if (full) showConfig.value = false
+	if (full) showConfig.value = showLinks.value = false
 })
 
 const ins = useEditorInserts({ editor, text, doc, path, cdsign, cursorLine })
@@ -159,7 +163,8 @@ function changeConfig(c: DocConfig) {
 	editor.value?.flush()
 	text.value = writeConfig(text.value, c)
 }
-const configTab = ref<'format' | 'links'>('format')
+const linksView = ref<'list' | 'graph'>('list')
+const linkIssues = computed(() => Object.values(linkResults.value ?? {}).filter(linkNeedsAction).length)
 const bodyStartLine = computed(() => {
 	const src = settled.value
 	const block = CONFIG_BLOCK_RE.exec(src)
@@ -169,17 +174,17 @@ const bodyStartLine = computed(() => {
 })
 const canInsertRef = computed(() => cursorLine.value >= bodyStartLine.value)
 function gotoLine(n: number) {
-	showConfig.value = false
+	showLinks.value = false
 	nextTick(() => editor.value?.goToLine(n))
 }
 function insertLinkRef(alias: string) {
-	showConfig.value = false
+	showLinks.value = false
 	nextTick(() => editor.value?.insertRef(`${alias}#`))
 }
 const linkRequest = ref<{ alias: string; n: number } | null>(null)
 function registerLink(alias: string) {
-	configTab.value = 'links'
-	showConfig.value = true
+	linksView.value = 'list'
+	showLinks.value = true
 	linkRequest.value = { alias, n: (linkRequest.value?.n ?? 0) + 1 }
 }
 function changeSource(edit: (md: string) => string) {
@@ -255,6 +260,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			v-model:mode="layout.mode"
 			v-model:ai="layout.ai"
 			v-model:config="showConfig"
+			v-model:links="showLinks"
 			v-model:halfwidth="halfwidth"
 			:outline="outlinePane"
 			:history="history"
@@ -262,6 +268,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 			:export-menu="exportMenu"
 			:locked="sigFull"
 			:warnings="doc.warnings.length"
+			:link-issues="linkIssues"
 			:changed="!!changed"
 			@undo="editor?.undo()"
 			@redo="editor?.redo()"
@@ -408,20 +415,24 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 					:config="doc.config"
 					:warnings="doc.warnings"
 					:style-id="doc.styleId"
+					@change="changeConfig"
+					@preset="preset"
+					@close="showConfig = false"
+				/>
+				<DocLinksSheet
+					v-else-if="showLinks"
+					v-model:view="linksView"
 					:source="settled"
 					:doc-path="path"
 					:doc="doc"
 					:resolved="linkResults"
-					v-model:tab="configTab"
-					:link-request="linkRequest"
+					:request="linkRequest"
 					:can-insert="canInsertRef"
 					@source="changeSource"
 					@goto="gotoLine"
-					@insert-ref="insertLinkRef"
-					@refresh-links="refreshLinks"
-					@change="changeConfig"
-					@preset="preset"
-					@close="showConfig = false"
+					@insert="insertLinkRef"
+					@refresh="refreshLinks"
+					@close="showLinks = false"
 				/>
 			</Transition>
 		</div>
