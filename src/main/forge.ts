@@ -1,8 +1,8 @@
-import { GITHUB_BASE, type ForgeKind } from '../shared/forge'
+import { GITHUB_BASE, type ForgeKind, type RemoteMatch } from '../shared/forge'
 import { ForgeHttpError } from './forge-http'
 import { t } from '../shared/i18n'
 import type { ReviewAction, ReviewEvent } from '../shared/review'
-import type { Issue, IssuePatch } from '../shared/api'
+import type { Issue, IssuePatch, RemoteLinkTargets } from '../shared/api'
 import { remoteForge } from './git-base'
 import * as gh from './github'
 import * as gl from './gitlab'
@@ -28,6 +28,8 @@ export interface Forge {
 	updateIssue(n: number, patch: IssuePatch): Promise<Issue>
 	comment(n: number, body: string): Promise<void>
 	comments(n: number): Promise<{ id: string; body: string; by?: string; at: string }[]>
+	readFile(path: string, ref?: string): Promise<{ text: string; oid: string }>
+	linkTargets(): Promise<RemoteLinkTargets>
 }
 
 const fromGitHub = (i: gh.GitHubIssue): Issue => ({
@@ -63,7 +65,10 @@ export async function forgeOf(dir: string): Promise<Forge | null> {
 		return gitlabForge({ base, path })
 	}
 	const m = await remoteForge(dir)
-	if (!m) return null
+	return m ? forgeFor(m) : null
+}
+
+export function forgeFor(m: RemoteMatch): Forge {
 	return m.kind === 'github' ? githubForge(m.path) : gitlabForge({ base: m.base, path: m.path })
 }
 
@@ -126,6 +131,8 @@ function githubForge(path: string): Forge {
 			await gh.commentIssue(r, n, body)
 		},
 		comments: async (n) => (await gh.issueComments(r, n)).map((c) => ({ id: String(c.id), body: c.body, by: c.user?.login, at: c.created_at })),
+		readFile: (path, ref) => gh.fetchFile(r, path, ref),
+		linkTargets: () => gh.listLinkTargets(r),
 	}
 }
 
@@ -215,5 +222,7 @@ function gitlabForge(r: gl.GitLabRepo): Forge {
 		},
 		comments: async (n) =>
 			(await gl.issueComments(r, n)).filter((c) => !c.system).map((c) => ({ id: String(c.id), body: c.body, by: c.author?.username, at: c.created_at })),
+		readFile: (path, ref) => gl.fetchFile(r, path, ref),
+		linkTargets: () => gl.listLinkTargets(r),
 	}
 }

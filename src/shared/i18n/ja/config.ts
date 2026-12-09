@@ -31,4 +31,11 @@ export const config = {
 	invalidYaml: (message: string) => `設定の書き方に誤りがあります: ${message}`,
 	unknownKey: (key: string) => `不明な設定項目です: ${key}`,
 	invalidValue: (label: string, key: string, value: string) => `${label}（${key}）の値「${value}」は使えません`,
+	linkInvalid: (key: string) => `${key} は「別名: パス」の形で書いてください`,
+	linkBadAlias: (name: string) => `別名「${name}」は使えません（: # [ ] を含めない）`,
+	linkBadRepo: (name: string) => `別名「${name}」の repo は https で始まるリポジトリの URL を書いてください`,
+	linkBadPath: (name: string) => `別名「${name}」の path は .md の相対パスを書いてください（別のリポジトリでは .. を使えません）`,
+	linkBadRef: (name: string) => `別名「${name}」の ref はタグ名・ブランチ名・コミットハッシュを書いてください`,
+	linkTooMany: (max: number) => `参照する文書は${max}件までです。それより後の別名は使いません`,
+	linkRefNumber: (name: string) => `別名「${name}」の ref が数として読まれました。数字だけのコミットハッシュなどは "0123456" のように引用符で囲んでください`,
 }

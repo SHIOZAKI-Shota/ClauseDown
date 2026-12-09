@@ -185,7 +185,7 @@ async function onEffectiveAdded() {
 						/>
 					</template>
 				</div>
-				<DocPaper :text="content" :doc-path="path" />
+				<DocPaper :text="content" :doc-path="path" :at="selected" />
 			</template>
 		</div>
 		<IssueLinkModal v-if="showLink && selectedCommit" :oid="selectedCommit.oid" @close="showLink = false" />

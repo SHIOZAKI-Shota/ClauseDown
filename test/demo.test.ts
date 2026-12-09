@@ -96,3 +96,23 @@ describe('公式サイトのデモの API', () => {
 		await expect(api.sync(dir).then(() => api.cloneRepo('x', 'y'))).rejects.toThrow('デモでは使えません')
 	})
 })
+
+describe('デモの文書間の条参照', () => {
+	it('要綱から、別のリポジトリにある条例の条を参照する。ない ref・見本にないリポジトリは読めない', async () => {
+		const { parseLegal, resolveRefs } = await import('../src/shared/legal-parser')
+		const { withLinks } = await import('../src/shared/legal-doc')
+		const { extDocsOf } = await import('../src/shared/link-docs')
+		const api = createDemoApi()
+		const PATH = '見本市空き家改修費補助金交付要綱.md'
+		const src = await api.readDoc('/demo/mihon-yoko', PATH)
+		const links = await api.resolveLinks('/demo/mihon-yoko', PATH, src)
+		expect(links.条例).toMatchObject({ from: 'local' })
+		const doc = withLinks(parseLegal(src), extDocsOf(links))
+		const text = resolveRefs(doc.chapters[0].articles[0].paragraphs[0].text, doc)
+		expect(text).toContain('見本市空き家等の適正管理に関する条例第十条の規定に基づき')
+		const pinned = src.replace('    path: 見本市空き家等の適正管理に関する条例.md\n', '    path: 見本市空き家等の適正管理に関する条例.md\n    ref: ない\n')
+		expect((await api.resolveLinks('/demo/mihon-yoko', PATH, pinned)).条例.error).toBeTruthy()
+		const far = src.replace('mihon-city/mihon-jorei', 'someone/elsewhere')
+		expect((await api.resolveLinks('/demo/mihon-yoko', PATH, far)).条例.error).toBeTruthy()
+	})
+})

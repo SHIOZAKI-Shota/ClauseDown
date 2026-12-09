@@ -8,6 +8,7 @@ import { useApp } from '~/stores/app'
 import { toPlain } from '~/utils/ipc'
 import { usePane } from '~/composables/usePane'
 import { useT } from '~/composables/useT'
+import { useDocLinks } from '~/composables/useDocLinks'
 import { usePdfSign } from '~/composables/usePdfSign'
 
 const app = useApp()
@@ -62,7 +63,10 @@ onMounted(async () => {
 })
 watch([oldOid, newOid], loadTexts)
 
-const rows = computed(() => compareSources(oldText.value, newText.value))
+const atOf = (oid: string) => (oid === 'work' || oid === 'empty' || !oid ? undefined : oid)
+const oldLinks = useDocLinks({ source: oldText, path, at: computed(() => atOf(oldOid.value)) })
+const newLinks = useDocLinks({ source: newText, path, at: computed(() => atOf(newOid.value)) })
+const rows = computed(() => compareSources(oldText.value, newText.value, { old: oldLinks.ext.value, new: newLinks.ext.value }))
 const changes = computed(() => rows.value.filter((r) => r.status !== 'same').length)
 const STYLES = computed(() => [
 	{ value: 'table', label: t.value.compare.styleTable, icon: 'i-lucide-columns-2' },
@@ -97,6 +101,8 @@ async function exportAs(format: 'pdf' | 'docx') {
 			format,
 			oldSource: oldText.value,
 			newSource: newText.value,
+			oldOid: atOf(oldOid.value),
+			newOid: atOf(newOid.value),
 			title: title.value,
 			name: title.value.replace(/\s+/g, '_'),
 			omitUnchanged: omit.value,

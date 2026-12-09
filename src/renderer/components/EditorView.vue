@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useConfirm } from '~/composables/useConfirm'
 import { parseLegal } from '@shared/legal-parser'
+import { withLinks } from '@shared/legal-doc'
+import { useDocLinks } from '~/composables/useDocLinks'
+import { CONFIG_BLOCK_RE } from '@shared/md-patterns'
 import { renderDoc } from '@shared/legal-renderer'
 import { fillSignatureTable, signatureTableHtml } from '@shared/mdsig-table'
 import { messagesOf } from '@shared/i18n'
@@ -55,7 +58,8 @@ watch(text, (v) => {
 	parseTimer = setTimeout(() => (settled.value = v), v.length > 200_000 ? 500 : 120)
 })
 onBeforeUnmount(() => clearTimeout(parseTimer))
-const doc = computed(() => parseLegal(settled.value))
+const { ext, resolved: linkResults, refresh: refreshLinks } = useDocLinks({ source: settled, path })
+const doc = computed(() => withLinks(parseLegal(settled.value), ext.value))
 const backs = computed(() => backRefs(settled.value, doc.value))
 const countArticles = (d: typeof doc.value) => d.chapters.reduce((n, ch) => n + ch.articles.length, 0)
 let referenced = new Map<string, string>()
@@ -154,6 +158,33 @@ watch(issuesOpen, (v) => {
 function changeConfig(c: DocConfig) {
 	editor.value?.flush()
 	text.value = writeConfig(text.value, c)
+}
+const configTab = ref<'format' | 'links'>('format')
+const bodyStartLine = computed(() => {
+	const src = settled.value
+	const block = CONFIG_BLOCK_RE.exec(src)
+	const title = /^# .*$/m.exec(src)
+	const end = Math.max(block ? block.index + block[0].length : -1, title ? title.index + title[0].length : -1)
+	return end < 0 ? 0 : src.slice(0, end).split('\n').length
+})
+const canInsertRef = computed(() => cursorLine.value >= bodyStartLine.value)
+function gotoLine(n: number) {
+	showConfig.value = false
+	nextTick(() => editor.value?.goToLine(n))
+}
+function insertLinkRef(alias: string) {
+	showConfig.value = false
+	nextTick(() => editor.value?.insertRef(`${alias}#`))
+}
+const linkRequest = ref<{ alias: string; n: number } | null>(null)
+function registerLink(alias: string) {
+	configTab.value = 'links'
+	showConfig.value = true
+	linkRequest.value = { alias, n: (linkRequest.value?.n ?? 0) + 1 }
+}
+function changeSource(edit: (md: string) => string) {
+	editor.value?.flush()
+	text.value = edit(text.value)
 }
 function preset(kind: DocPreset) {
 	const doc = { ...readConfig(text.value).config.doc }
@@ -285,6 +316,7 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 							@images="addImages"
 							@blocked="noteBlocked"
 							@issues="(l) => (issueList = l)"
+							@register-link="registerLink"
 							@open-issues="issuesOpen ? (issuesOpen = false) : toggleIssues('all')"
 						/>
 					</div>
@@ -376,6 +408,17 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 					:config="doc.config"
 					:warnings="doc.warnings"
 					:style-id="doc.styleId"
+					:source="settled"
+					:doc-path="path"
+					:doc="doc"
+					:resolved="linkResults"
+					v-model:tab="configTab"
+					:link-request="linkRequest"
+					:can-insert="canInsertRef"
+					@source="changeSource"
+					@goto="gotoLine"
+					@insert-ref="insertLinkRef"
+					@refresh-links="refreshLinks"
 					@change="changeConfig"
 					@preset="preset"
 					@close="showConfig = false"

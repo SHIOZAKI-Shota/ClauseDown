@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it'
+import { lookupRef } from './legal-refs'
 import {
 	chapterHeading,
 	docStyle,
@@ -28,7 +29,11 @@ function inline(text: string, doc: LegalDoc): string {
 	return inlinePropsHtml(
 		md
 			.renderInline(resolved)
-			.replace(/\[\[([^\]]+)\]\]/g, (_, id) => `<span class="cd-missing" title="${escHtml(t().checks.missingTarget)}">[[${id}]]</span>`),
+			.replace(/\[\[([^\]]+)\]\]/g, (_, id) =>
+				lookupRef(id.replace(/&amp;/g, '&'), doc).status === 'pending'
+					? `<span class="cd-pending">[[${id}]]</span>`
+					: `<span class="cd-missing" title="${escHtml(t().checks.missingTarget)}">[[${id}]]</span>`,
+			),
 	)
 }
 

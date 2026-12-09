@@ -21,3 +21,16 @@ export function recent<K, V>(map: Map<K, V>, key: K, make: () => V, max: number)
 	while (map.size > max) map.delete(map.keys().next().value!)
 	return v
 }
+
+export function fresh<T>(
+	map: Map<string, { at: number; value: T }>,
+	inflight: Map<string, Promise<T>>,
+	key: string,
+	ttl: number,
+	max: number,
+	run: () => Promise<T>,
+): Promise<T> {
+	const hit = map.get(key)
+	if (hit && Date.now() - hit.at < ttl) return Promise.resolve(hit.value)
+	return shared(inflight, key, async () => remember(map, key, { at: Date.now(), value: await run() }, max).value)
+}

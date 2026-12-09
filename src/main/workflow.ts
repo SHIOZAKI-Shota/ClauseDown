@@ -1,4 +1,5 @@
 import { tagPath } from '../shared/tag-path'
+import { linkedExt } from './link-resolver'
 import { localYmd } from '../shared/date'
 import { promises as fsp } from 'node:fs'
 import { readJsonOr, writeAtomic } from './atomic'
@@ -354,6 +355,8 @@ export async function deliver(dir: string, input: DeliverInput, outDir: string, 
 		at: now.toISOString(),
 		by: (await author(dir)).name,
 	}
+	const { used } = await linkedExt({ dir, docPath: input.docPath }, source, input.oid)
+	if (used.length) record.links = used
 
 	const forge = await forgeOf(dir)
 	if (input.publishRelease && forge) {

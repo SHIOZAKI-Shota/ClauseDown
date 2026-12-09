@@ -469,7 +469,7 @@ const versionLabel = (oid: string, date?: string) => (date ? t.value.releases.ef
 					</dl>
 				</template>
 
-				<DocPaper v-if="selOid" :text="content" :doc-path="path" />
+				<DocPaper v-if="selOid" :text="content" :doc-path="path" :at="selOid" />
 				<div v-else-if="loaded && !selDue" class="none">
 					<UIcon name="i-lucide-calendar-check" class="big" />
 					<p>{{ t.releases.emptyDetail }}</p>

@@ -1,5 +1,6 @@
 import { parseLegal, type Article, type LegalDoc } from './legal-parser'
 import { escRegExp } from './escape'
+import { REF_RE } from './legal-refs'
 
 export interface ClauseRef {
 	id: string
@@ -24,7 +25,6 @@ export interface ClauseInsert {
 	lineEdits: { line: number; text: string }[]
 }
 
-const REF_RE = /\[\[([^\]:]+)((?::\d+)*)\]\]/g
 const ATTR_RE = /\s\{([^{}]*)\}\s*$/
 
 export const targetArticles = (doc: LegalDoc): Article[] => doc.chapters.flatMap((c) => c.articles).filter((a) => !a.deleted)
@@ -52,7 +52,8 @@ export function extractClauses(source: string, docPath: string, docTitle: string
 	return targetArticles(doc).map((a, i) => {
 		const body = lines.slice(a.line, articleEnd(lines, bounds, a.line) + 1).join('\n')
 		const ids = new Set<string>()
-		for (const m of body.matchAll(REF_RE)) ids.add(m[1].trim())
+		for (const m of body.matchAll(REF_RE))
+			if (!m[1].includes('#') && (doc.refs[m[1].trim()] || !Object.hasOwn(doc.links, m[1].trim()))) ids.add(m[1].trim())
 		if (a.id) ids.delete(a.id)
 		return {
 			key: `${docPath}#${i}`,
@@ -123,7 +124,7 @@ export function applyClause(clause: Clause, target: LegalDoc, targetLines: strin
 	}
 
 	block = block.replace(REF_RE, (whole, id: string, rest: string) => {
-		const next = renames.get(id.trim())
+		const next = id.includes('#') ? undefined : renames.get(id.trim())
 		return next ? `[[${next}${rest}]]` : whole
 	})
 	return { block, lineEdits }

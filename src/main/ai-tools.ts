@@ -6,6 +6,7 @@ import * as g from './git'
 import { ORIGIN, RECORDS_BRANCH, tryResolve } from './git-base'
 import { loadSettings } from './settings'
 import { checkDoc, numberedText } from '../shared/doc-view'
+import { linkedExt } from './link-resolver'
 import { compareSources, type Part } from '../shared/article-diff'
 import type { RepoEntry } from '../shared/api'
 
@@ -120,7 +121,8 @@ export const TOOLS: AiTool[] = [
 		label: (i) => t().notify.aiTools.labels.checkDoc(i.path),
 		async run({ repo, path }) {
 			const r = await findRepo(repo)
-			const issues = checkDoc(await g.readDoc(r.dir, path))
+			const source = await g.readDoc(r.dir, path)
+			const issues = checkDoc(source, (await linkedExt({ dir: r.dir, docPath: path }, source)).ext)
 			const m = t().notify.aiTools
 			if (!issues.length) return m.noIssues
 			return issues.map((i) => m.issueLine(i.line ?? 0, i.severity === 'error', i.message)).join('\n')

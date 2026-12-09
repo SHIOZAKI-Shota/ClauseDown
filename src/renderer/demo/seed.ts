@@ -174,7 +174,11 @@ function chosaku(): DemoRepo {
 
 function jorei(): DemoRepo {
 	const PATH = '見本市空き家等の適正管理に関する条例.md'
-	const latest = source('条例・要綱/見本市空き家等の適正管理に関する条例.md')
+	const latest = edit(
+		edit(source('条例・要綱/見本市空き家等の適正管理に関する条例.md'), '### 空き家バンク\n', '### 空き家バンク {#空き家バンク}\n'),
+		'### 改修の支援\n',
+		'### 改修の支援 {#改修の支援}\n',
+	)
 	const v2 = removeArticle(latest, '空き家バンク')
 	const v1 = removeArticle(v2, '市民の協力')
 
@@ -224,7 +228,19 @@ function jorei(): DemoRepo {
 
 function yoko(): DemoRepo {
 	const PATH = '見本市空き家改修費補助金交付要綱.md'
-	const latest = source('条例・要綱/見本市空き家改修費補助金交付要綱.md')
+	const latest = edit(
+		edit(
+			edit(
+				source('条例・要綱/見本市空き家改修費補助金交付要綱.md'),
+				'paragraph: { indent: flush }\n',
+				'paragraph: { indent: flush }\nover_links:\n  条例:\n    repo: https://github.com/mihon-city/mihon-jorei\n    path: 見本市空き家等の適正管理に関する条例.md\n',
+			),
+			'見本市空き家等の適正管理に関する条例に基づき',
+			'[[条例#改修の支援]]の規定に基づき',
+		),
+		'市の空き家バンクに登録された',
+		'[[条例#空き家バンク]]に規定する空き家バンクに登録された',
+	)
 	const v1 = edit(edit(latest, '500,000円を限度とする', '300,000円を限度とする'), '- この要綱の改正は、2026年10月1日から施行する。\n', '')
 
 	const r = new Repo('/demo/mihon-yoko', '見本市_空き家改修費補助金交付要綱', '予算：年間 20 件程度。申請は都市計画課の窓口で受け付ける。')

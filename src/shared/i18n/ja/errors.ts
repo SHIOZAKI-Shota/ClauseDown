@@ -199,6 +199,21 @@ export const errors = {
 		badPort: 'ポート番号は 1024〜65535 で指定してください',
 		badCaller: '不正な呼び出しです',
 	},
+	links: {
+		badResponse: '参照先のリポジトリから想定外の応答が返りました',
+		notFile: (path: string) => `参照先に ${path} というファイルがありません`,
+		tooLarge: (path: string) => `参照先の ${path} が大きすぎます（1 MB まで）`,
+		notFound: (path: string) => `${path} が見つかりません`,
+		refNotFound: (ref: string) => `ref「${ref}」（タグ・ブランチ・コミット）が見つかりません`,
+		notOnDefault: (ref: string) =>
+			`コミット「${ref}」は既定ブランチにないため読みません。フォークのコミットの恐れがあります。タグかブランチで指定してください`,
+		refAmbiguous: (ref: string) => `コミット「${ref}」に当たるものが複数あります。桁を増やしてください`,
+		outside: (path: string) => `${path} はリポジトリの外を指しています`,
+		unknownHost: (url: string) => `${url} は GitHub・GitLab のリポジトリとして読めません。GitLab のサーバーは設定で登録してください`,
+		notApproved: '参照先のリポジトリからの取得をまだ許可していません',
+		offline: 'リモートのリポジトリは見本では読めません',
+		self: '自分自身は参照できません',
+	},
 	aiTools: {
 		repoNotRegistered: (name: string, list: string) => `リポジトリ「${name}」は登録されていません。登録済み：${list}`,
 		none: 'なし',

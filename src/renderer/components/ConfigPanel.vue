@@ -4,10 +4,37 @@ import { CONFIG_CHOICES, getConfigValue, presetOf, setConfigValue, type ConfigKe
 import { STYLE_NAMES, type StyleId } from '@shared/legal-styles'
 import { useT } from '~/composables/useT'
 import type { DocPreset } from '@shared/doc-preset'
+import type { LegalDoc } from '@shared/legal-doc'
+import type { ResolvedLinks } from '@shared/api'
+import { readRawLinks } from '@shared/config'
 
 const t = useT()
-const props = defineProps<{ config: DocConfig; warnings: string[]; styleId?: StyleId }>()
-const emit = defineEmits<{ change: [DocConfig]; preset: [DocPreset]; close: [] }>()
+const props = defineProps<{
+	config: DocConfig
+	warnings: string[]
+	styleId?: StyleId
+	source: string
+	docPath: string
+	doc: LegalDoc
+	resolved: ResolvedLinks | null
+	linkRequest?: { alias: string; n: number } | null
+	canInsert?: boolean
+}>()
+const emit = defineEmits<{
+	change: [DocConfig]
+	preset: [DocPreset]
+	close: []
+	source: [(md: string) => string]
+	refreshLinks: []
+	goto: [number]
+	insertRef: [string]
+}>()
+const tab = defineModel<'format' | 'links'>('tab', { default: 'format' })
+const linkCount = computed(() => Object.keys(readRawLinks(props.source)).length)
+const tabs = computed(() => [
+	{ value: 'format' as const, label: t.value.editor.links.tabFormat },
+	{ value: 'links' as const, label: linkCount.value ? t.value.editor.links.tabCount(linkCount.value) : t.value.editor.links.tab },
+])
 
 type Group = 'chapter' | 'article' | 'paragraph' | 'item'
 const COLUMNS: { id: Group; keys: ConfigKey[] }[][] = [
@@ -38,10 +65,27 @@ function update(key: ConfigKey, value: string | undefined) {
 <template>
 	<aside class="cfg" :aria-label="t.editor.config.title">
 		<div class="head">
-			<span class="title">{{ t.editor.config.title }}</span>
+			<div class="tabs">
+				<span class="title">{{ t.editor.config.title }}</span>
+				<SegmentSwitch v-model="tab" :items="tabs" size="xs" :aria-label="t.editor.config.title" />
+			</div>
 			<UButton icon="i-lucide-x" size="xs" square color="neutral" variant="ghost" :aria-label="t.editor.config.close" @click="emit('close')" />
 		</div>
-		<div class="scroll">
+		<div v-if="tab === 'links'" class="scroll-links">
+			<LinksPanel
+				:source="source"
+				:doc-path="docPath"
+				:doc="doc"
+				:resolved="resolved"
+				@update="(s) => emit('source', s)"
+				:request="linkRequest"
+				:can-insert="canInsert"
+				@refresh="emit('refreshLinks')"
+				@goto="(n) => emit('goto', n)"
+				@insert="(a) => emit('insertRef', a)"
+			/>
+		</div>
+		<div v-else class="scroll">
 			<div class="col">
 				<section class="group">
 					<h3>{{ t.editor.config.groups.style }}</h3>
@@ -144,6 +188,18 @@ function update(key: ConfigKey, value: string | undefined) {
 .title {
 	font-size: 13px;
 	font-weight: 600;
+}
+
+.tabs {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.scroll-links {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
 }
 
 .scroll {

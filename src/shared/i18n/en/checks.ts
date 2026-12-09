@@ -5,6 +5,13 @@ export const checks: Messages['checks'] = {
 	headingTooDeep: 'Headings can only go down to ### (article)',
 	duplicateId: (id) => `Article ID "${id}" is used more than once`,
 	missingRef: (ref, id) => `The target of reference "${ref}" ({#${id}}) does not exist`,
+	idHash: (id) => `Article ID "${id}" cannot contain # (# separates a document alias from an article name)`,
+	aliasClash: (id) =>
+		`Article ID "${id}" is also a document alias. [[${id}]] refers to the article; write [[${id}#]] for the document, or rename one of them`,
+	missingDoc: (ref, alias) => `Alias "${alias}" in reference "${ref}" is not defined in the settings (over_links)`,
+	extUnavailable: (ref, alias, reason) => `Cannot read the document "${alias}" for reference "${ref}": ${reason}`,
+	extMissingArticle: (ref, title, id) => `Reference "${ref}": ${title} has no article named "${id}"`,
+	deletedRef: (ref, label) => `Reference "${ref}" points to a deleted article (${label})`,
 	figureError: (error) => `Cannot draw diagram: ${error}`,
 	mathError: (error) => `Cannot render formula: ${error}`,
 	definition: (message) => `Defined terms: ${message}`,

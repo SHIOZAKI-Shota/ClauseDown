@@ -147,18 +147,18 @@ export function richParts(source: string): RawPart[] {
 	return parts
 }
 
-function parseUncached(input: string): LegalDoc {
+export function parseUncached(input: string): LegalDoc {
 	const signed = blankChain(input)
 	const front = takeFrontParts(blankFrontmatter(signed.text))
 	const { source, at } = extractProps(front.source)
-	const { config, warnings } = readConfig(source)
+	const { config, warnings, links } = readConfig(source)
 	warnings.push(...front.warnings)
 	const lines = source.split(/\r?\n/)
 	const tokens = md.parse(source, {})
 
 	const refs: Record<string, Article> = Object.create(null)
 	const { id: styleId, lang } = resolveLegalStyle(config, source)
-	const doc: LegalDoc = { title: '', config, warnings, preamble: '', chapters: [], refs, styleId, lang }
+	const doc: LegalDoc = { title: '', config, warnings, preamble: '', chapters: [], refs, styleId, lang, links }
 	if (signed.chain) doc.signatures = signed.chain
 	const preambleRanges: [number, number, true?][] = []
 	const markerLine = signaturesMarkerLine(source)

@@ -8,7 +8,7 @@ import { MAIN, newId, newOid, type DemoIssue, type DemoRepo, type DemoState } fr
 import { effectiveTag } from '@shared/tag-path'
 import { DAY_MS } from '@shared/date'
 
-export const STATE_VERSION = 3
+export const STATE_VERSION = 4
 
 export function edit(text: string, from: string, to: string): string {
 	if (!text.includes(from)) throw new Error(`見本の文書に「${from.slice(0, 30)}」がありません`)

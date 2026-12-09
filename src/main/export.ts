@@ -17,6 +17,8 @@ import { LEGAL_CSS } from '../shared/legal-css'
 import { MARK_RE, withLineMarks } from '../shared/line-marks'
 import { displayLine, MATH_CSS, mathKey, renderMath } from '../shared/math'
 import { chapterNodes, docLang, parseLegal, type LegalDoc } from '../shared/legal-parser'
+import { withLinks } from '../shared/legal-doc'
+import { linkedExt } from './link-resolver'
 import { renderCompareTable, renderDoc, renderInlineDiff, type RenderOptions } from '../shared/legal-renderer'
 import { tocEntries, tocPagesFrom, type TocSpot } from '../shared/toc'
 import { cleanStyle, DEFAULT_STYLE, styleVars, type DocStyle } from '../shared/prefs'
@@ -289,16 +291,21 @@ async function loadImages(source: string, base: DocBase | undefined): Promise<Im
 	return images
 }
 
-export function makeBuilders(style: DocStyle, css = '', base?: DocBase, signer?: SignSession): Builders {
+export function makeBuilders(style: DocStyle, css = '', base?: DocBase, signer?: SignSession, at?: { new?: string; old?: string }): Builders {
 	const sign = (bytes: Uint8Array) => (signer ? signer.sign(bytes) : bytes)
 	const parsed = new Map<string, LegalDoc>()
-	const parse = (src: string) => parsed.get(src) ?? remember(parsed, src, parseLegal(src), 4)
+	const extOf = async (src: string, when?: string) => (await linkedExt(base, src, when)).ext
+	const parse = async (src: string) => parsed.get(src) ?? remember(parsed, src, withLinks(parseLegal(src), await extOf(src, at?.new)), 4)
 	const compared = new Map<string, ReturnType<typeof compareSources>>()
-	const compare = (o: string, n: string) => compared.get(`${o}\0${n}`) ?? remember(compared, `${o}\0${n}`, compareSources(o, n), 4)
+	const compare = async (o: string, n: string) =>
+		compared.get(`${o}\0${n}`) ?? remember(compared, `${o}\0${n}`, compareSources(o, n, { old: await extOf(o, at?.old), new: await extOf(n, at?.new) }), 4)
 	return {
-		docPdf: async (src) => sign(await docToPdf(parse(src), style, css, base, false, await tableFor(src, parse(src), base))),
+		docPdf: async (src) => {
+			const doc = await parse(src)
+			return sign(await docToPdf(doc, style, css, base, false, await tableFor(src, doc, base)))
+		},
 		docDocx: async (src) => {
-			const doc = parse(src)
+			const doc = await parse(src)
 			const table = await tableFor(src, doc, base)
 			return docToDocx(doc, await rasterizeFigures(doc), style, await loadImages(src, base), table === undefined ? undefined : signatureTableCells(table))
 		},
@@ -307,7 +314,7 @@ export function makeBuilders(style: DocStyle, css = '', base?: DocBase, signer?:
 				await toPdf(
 					await inlineImages(
 						page(
-							renderCompareTable(compare(o, n), { title, omitUnchanged: true, lang: docLang(n || o) }),
+							renderCompareTable(await compare(o, n), { title, omitUnchanged: true, lang: docLang(n || o) }),
 							title,
 							style,
 							true,
@@ -320,7 +327,7 @@ export function makeBuilders(style: DocStyle, css = '', base?: DocBase, signer?:
 					style,
 				),
 			),
-		cmpDocx: (o, n, title) => compareToDocx(compare(o, n), { title, omitUnchanged: true, style, lang: docLang(n || o) }),
+		cmpDocx: async (o, n, title) => compareToDocx(await compare(o, n), { title, omitUnchanged: true, style, lang: docLang(n || o) }),
 	}
 }
 
@@ -328,7 +335,7 @@ const screenCss = (margin: number) =>
 	`<style>@media screen { html { background: #f4f4f5; } body { box-sizing: border-box; max-width: 210mm; margin: 24px auto; padding: ${margin}mm; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); } }</style>`
 
 async function docHtml(source: string, style: DocStyle, css: string, base?: DocBase): Promise<string> {
-	const doc = parseLegal(source)
+	const doc = withLinks(parseLegal(source), (await linkedExt(base, source)).ext)
 	const body = fillSignatureTable(renderDoc(doc), await tableFor(source, doc, base))
 	return inlineImages(page(screenCss(style.margin) + body, doc.title, style, false, css, doc.lang), base)
 }
@@ -340,8 +347,8 @@ export async function previewPdf(source: string, style: DocStyle, base?: DocBase
 	const gen = ++previewGen
 	const { prefs } = await loadSettings()
 	const s = cleanStyle(style ?? DEFAULT_STYLE)
-	const doc = parseLegal(String(source))
 	const b = baseOf(base ?? {})
+	const doc = withLinks(parseLegal(String(source)), (await linkedExt(b, String(source))).ext)
 	return docToPdf(doc, s, prefs.typesetCss, b, true, await tableFor(String(source), doc, b), () => gen === previewGen)
 }
 
@@ -350,10 +357,15 @@ async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Arr
 	const { prefs } = await loadSettings()
 	const b = makeBuilders(style, prefs.typesetCss, baseOf(req), signer)
 	const sign = (bytes: Uint8Array) => (signer ? signer.sign(bytes) : bytes)
-	if (req.kind === 'doc' && req.format === 'md') return new TextEncoder().encode(toHouritsu(req.source))
+	if (req.kind === 'doc' && req.format === 'md') return new TextEncoder().encode(toHouritsu(req.source, (await linkedExt(baseOf(req), req.source)).ext))
 	if (req.kind === 'doc' && req.format === 'html') return new TextEncoder().encode(await docHtml(req.source, style, prefs.typesetCss, baseOf(req)))
 	if (req.kind === 'doc') return req.format === 'docx' ? b.docDocx(req.source) : b.docPdf(req.source)
-	const rows = compareSources(req.oldSource, req.newSource)
+	const oidOf = (v: unknown) => (typeof v === 'string' && /^[0-9a-f]{40}$/i.test(v) ? v : undefined)
+	const ext = async (src: string, at?: string) => (await linkedExt(baseOf(req), src, at)).ext
+	const rows = compareSources(req.oldSource, req.newSource, {
+		old: await ext(req.oldSource, oidOf(req.oldOid)),
+		new: await ext(req.newSource, oidOf(req.newOid)),
+	})
 	const lang = docLang(req.newSource || req.oldSource)
 	const words = docWords(lang)
 	const opts = { title: req.title, omitUnchanged: req.omitUnchanged, lang }
@@ -404,7 +416,12 @@ export async function deliverWithDialog(parent: BrowserWindow | null, dir: strin
 	const pdfs = input.items.some((i) => i === 'docPdf' || i === 'cmpPdf')
 	const signer = input.sign && pdfs ? await openSignSession(parent, { certId: input.certId, pin: input.pin, dir }) : undefined
 	try {
-		return await deliver(dir, { ...input, pin: undefined }, folder, makeBuilders(style, prefs.typesetCss, { dir, docPath: input.docPath }, signer))
+		return await deliver(
+			dir,
+			{ ...input, pin: undefined },
+			folder,
+			makeBuilders(style, prefs.typesetCss, { dir, docPath: input.docPath }, signer, { new: input.oid, old: input.baseOid }),
+		)
 	} finally {
 		await signer?.close()
 	}

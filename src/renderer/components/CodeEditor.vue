@@ -8,7 +8,7 @@ import { startCompletion } from '@codemirror/autocomplete'
 import { redo as cmRedo, redoDepth, undo as cmUndo, undoDepth } from '@codemirror/commands'
 import type { LegalDoc } from '@shared/legal-parser'
 import type { BackRef } from '@shared/doc-view'
-import { legalExtensions, legalScopeGuides, proofreadLinter, setLegalDoc, type EditorIssue } from '~/utils/legal-editor'
+import { legalExtensions, legalScopeGuides, proofreadLinter, REGISTER_LINK_EVENT, setLegalDoc, type EditorIssue } from '~/utils/legal-editor'
 import { ALL_GUIDES, type GuideOptions } from '~/utils/scope-guides'
 import { diffHighlight, setDiffBase } from '~/utils/diff-highlight'
 import { searchPanel } from '~/utils/search-panel'
@@ -63,12 +63,19 @@ const emit = defineEmits<{
 	issues: [EditorIssue[]]
 	openIssues: []
 	blocked: []
+	registerLink: [string]
 }>()
 const t = useT()
 const host = ref<HTMLDivElement>()
 let view: EditorView | null = null
 
+const onRegisterLink = (e: Event) => {
+	const alias = (e as CustomEvent<unknown>).detail
+	if (typeof alias === 'string') emit('registerLink', alias)
+}
+
 onMounted(() => {
+	host.value!.addEventListener(REGISTER_LINK_EVENT, onRegisterLink)
 	view = new EditorView({
 		parent: host.value!,
 		state: EditorState.create({
@@ -418,8 +425,8 @@ function insertBeforeLines(text: string) {
 	view.focus()
 }
 
-function insertRef() {
-	insertAtCursor('[[')
+function insertRef(prefix = '') {
+	insertAtCursor(`[[${prefix}`)
 	if (view) startCompletion(view)
 }
 

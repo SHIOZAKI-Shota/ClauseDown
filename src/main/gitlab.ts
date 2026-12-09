@@ -2,20 +2,21 @@ import { ForgeHttpError, gitlabApi, paginate, prNumber } from './forge-http'
 import type { IssueState } from '../shared/forge'
 import { t } from '../shared/i18n'
 import { getToken } from './settings'
+import type { RemoteLinkTargets } from '../shared/dto/links'
 
 export interface GitLabRepo {
 	base: string
 	path: string
 }
 
-async function call<T>(r: GitLabRepo, method: string, path: string, body?: unknown, form?: FormData): Promise<T> {
+async function call<T>(r: GitLabRepo, method: string, path: string, body?: unknown, form?: FormData, anonymous = false): Promise<T> {
 	const token = await getToken(r.base)
-	if (!token) throw new Error(t().errors.gitlab.notLoggedIn)
+	if (!token && !(anonymous && method === 'GET')) throw new Error(t().errors.gitlab.notLoggedIn)
 	const res = await fetch(gitlabApi(r.base) + path, {
 		method,
 		headers: {
 			Accept: 'application/json',
-			Authorization: `Bearer ${token}`,
+			...(token ? { Authorization: `Bearer ${token}` } : {}),
 			...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
 		},
 		body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
@@ -234,4 +235,42 @@ export async function signingKeysOf(base: string, username: string): Promise<str
 	if (!users?.[0]) return []
 	const keys = await call<{ key: string; usage_type?: string }[]>({ base, path: '' }, 'GET', `/users/${users[0].id}/keys`)
 	return keys.filter((k) => k.usage_type !== 'auth').map((k) => k.key)
+}
+
+const FILE_MAX = 1024 * 1024
+
+export async function fetchFile(r: GitLabRepo, path: string, ref?: string): Promise<{ text: string; oid: string }> {
+	const at = ref ?? (await call<{ default_branch?: string }>(r, 'GET', proj(r), undefined, undefined, true))?.default_branch
+	if (!at) throw new Error(t().errors.links.badResponse)
+	const file = await call<{ size?: number; encoding?: string; content?: string; commit_id?: string }>(
+		r,
+		'GET',
+		`${proj(r)}/repository/files/${enc(path)}?ref=${enc(at)}`,
+		undefined,
+		undefined,
+		true,
+	)
+	if (file?.encoding !== 'base64' || typeof file.content !== 'string' || !/^[0-9a-f]{40}$/.test(file.commit_id ?? ''))
+		throw new Error(t().errors.links.notFile(path))
+	if ((file.size ?? 0) > FILE_MAX) throw new Error(t().errors.links.tooLarge(path))
+	return { text: Buffer.from(file.content, 'base64').toString('utf8'), oid: file.commit_id! }
+}
+
+export async function listLinkTargets(r: GitLabRepo): Promise<RemoteLinkTargets> {
+	const get = <T>(path: string) => call<T>(r, 'GET', `${proj(r)}${path}`, undefined, undefined, true)
+	const info = await get<{ default_branch?: string }>('')
+	const branch = info?.default_branch
+	if (!branch) throw new Error(t().errors.links.badResponse)
+	const [tree, tags, branches, commits] = await Promise.all([
+		paginate((page) => get<{ path?: string; type?: string }[]>(`/repository/tree?recursive=true&per_page=100&page=${page}&ref=${enc(branch)}`), 10),
+		get<{ name: string; commit?: { id?: string } }[]>('/repository/tags?per_page=100'),
+		get<{ name: string }[]>('/repository/branches?per_page=100'),
+		get<{ id: string; title?: string; authored_date?: string }[]>(`/repository/commits?per_page=30&ref_name=${enc(branch)}`),
+	])
+	return {
+		docs: tree.filter((e) => e.type === 'blob' && typeof e.path === 'string' && /\.md$/i.test(e.path)).map((e) => e.path!),
+		tags: (tags ?? []).map((x) => ({ name: x.name, oid: x.commit?.id ?? '' })),
+		branches: (branches ?? []).map((b) => b.name),
+		commits: (commits ?? []).map((c) => ({ oid: c.id, message: c.title ?? '', timestamp: Math.floor(Date.parse(c.authored_date ?? '') / 1000) || 0 })),
+	}
 }

@@ -30,6 +30,25 @@ export interface RefTarget {
 	articleRef: string
 	paragraph?: RefPart & { index: number; count: number }
 	items: (RefPart & { level: number })[]
+	doc?: { title: string }
+}
+
+const FR_ARTICLES: [RegExp, string][] = [
+	[/^le\s+/i, 'du '],
+	[/^les\s+/i, 'des '],
+	[/^la\s+/i, 'de la '],
+	[/^l['’]/i, "de l'"],
+]
+
+export function refInDoc(style: Pick<LegalStyle, 'id' | 'lang'>, ref: string, title: string): string {
+	if (!ref) return title
+	if (style.lang === 'ja') return style.id === 'decimal' ? `${title}の${ref}` : `${title}${ref}`
+	if (style.lang === 'de') return `${ref} ${title}`
+	if (style.lang === 'fr') {
+		for (const [re, to] of FR_ARTICLES) if (re.test(title)) return `${ref} ${to}${title.replace(re, '')}`
+		return `${ref} de ${title}`
+	}
+	return /^the\s/i.test(title) ? `${ref} of ${title}` : `${ref} of the ${title}`
 }
 
 export interface DocWords {
@@ -168,7 +187,7 @@ const ja: LegalStyle = {
 		t.items.forEach((it, i) => {
 			out += i === 0 ? `第${formatNumber(it.number, style)}号` : it.label
 		})
-		return out
+		return t.doc ? refInDoc({ id: 'ja', lang: 'ja' }, out, t.doc.title) : out
 	},
 	headKind: 'ja',
 	headLabel: (label) => label,
@@ -290,7 +309,7 @@ function latin(spec: LatinSpec): LegalStyle {
 			const f = spec.items[Math.min(level - 1, spec.items.length - 1)]
 			return withBranch(f(n), path)
 		},
-		ref: (t) => spec.ref(t),
+		ref: (t) => (t.doc ? refInDoc(spec, spec.ref(t), t.doc.title) : spec.ref(t)),
 		headKind: spec.headKind,
 		headLabel,
 		titleSuffix,

@@ -13,7 +13,8 @@ export interface ArticleTrail {
 
 export type TracedUnit = Unit & { events: HistEvent[] }
 
-const articleUnits = (src: string | LegalDoc) => units(typeof src === 'string' ? parseLegal(src) : src).filter((u) => u.kind === 'article')
+const articleUnits = (src: string | LegalDoc) =>
+	units(typeof src === 'string' ? parseLegal(src) : src.ext ? { ...src, ext: undefined } : src).filter((u) => u.kind === 'article')
 
 export function stepUnits(sources: string[]): TracedUnit[] {
 	let prev: TracedUnit[] = []

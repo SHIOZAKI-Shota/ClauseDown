@@ -1,5 +1,5 @@
 import type { SignatureChain } from './mdsig-chain'
-import type { DocConfig } from './config'
+import type { DocConfig, DocLinks } from './config'
 import { legalStyle, type DocLang, type LegalStyle, type StyleId } from './legal-styles'
 import type { CdProps } from './cd-prop'
 
@@ -79,6 +79,17 @@ export interface LegalDoc {
 	refs: Record<string, Article>
 	styleId: StyleId
 	lang: DocLang
+	links: DocLinks
+	ext?: ExtDocs
+}
+
+export type ExtDoc = LegalDoc | { missing: string; pending?: true }
+export type ExtDocs = Record<string, ExtDoc>
+
+export const isExtDoc = (d: ExtDoc | undefined): d is LegalDoc => !!d && !('missing' in d)
+
+export function withLinks(doc: LegalDoc, ext: ExtDocs | undefined): LegalDoc {
+	return ext ? { ...doc, ext } : doc
 }
 
 // 警告の先頭の行番号（1 始まり）。行番号がなければ 0。日本語の「3行目:」と英語の「Line 3:」のどちらも読む
