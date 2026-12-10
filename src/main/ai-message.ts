@@ -6,6 +6,9 @@ import { aiAsk } from './ai-agent'
 import { compareSources } from '../shared/article-diff'
 import { parseLegal } from '../shared/legal-parser'
 import { isMdPath } from '../shared/doc-path'
+import { findDefinitions } from '../shared/definitions'
+import { parseNormLine, type NormBody } from '../shared/norms'
+import { readNormsFile } from './norms'
 
 const MAX_DIFF = 12000
 
@@ -47,4 +50,24 @@ export async function suggestVersionMessage(dir: string): Promise<string> {
 	let diff = parts.join('\n\n')
 	if (diff.length > MAX_DIFF) diff = `${diff.slice(0, MAX_DIFF)}\n${aiPrompts().truncated}`
 	return firstLine(await aiAsk(aiPrompts().versionSystem, aiPrompts().versionPrompt(diff)))
+}
+
+export async function suggestNorms(dir: string, docPath: string, source: string, line: number): Promise<NormBody[]> {
+	const articles = parseLegal(source).chapters.flatMap((c) => c.articles)
+	const i = articles.findLastIndex((a) => a.line <= line)
+	if (i < 0) return []
+	const lines = source.split(/\r?\n/)
+	const article = lines
+		.slice(articles[i].line, articles[i + 1]?.line ?? lines.length)
+		.join('\n')
+		.trim()
+	const terms = [...new Set(findDefinitions(source).map((d) => d.term))].slice(0, 30)
+	const actions = [...new Set((await readNormsFile(dir, docPath)).norms.map((n) => n.action))].slice(0, 30)
+	const p = aiPrompts()
+	const text = await aiAsk(p.normsSystem, p.normsPrompt(article.slice(0, MAX_DIFF), terms, actions))
+	return text
+		.split('\n')
+		.map((l) => parseNormLine(l.replace(/^[-*・\d.)\s]+/, '')))
+		.filter((n): n is NormBody => !!n)
+		.slice(0, 5)
 }

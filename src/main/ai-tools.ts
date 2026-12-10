@@ -9,6 +9,11 @@ import { checkDoc, numberedText } from '../shared/doc-view'
 import { linkedExt } from './link-resolver'
 import { compareSources, type Part } from '../shared/article-diff'
 import type { RepoEntry } from '../shared/api'
+import { isEnabled, type ExperimentId } from '../shared/experiments'
+import { parseLegal } from '../shared/legal-parser'
+import { withLinks } from '../shared/legal-doc'
+import { cleanNorms, conflicts, MODALITIES, neverApplies, normTarget, type Norm } from '../shared/norms'
+import { readNormsFile, writeNormsFile } from './norms'
 
 export interface ToolContext {
 	by: 'ai' | 'mcp'
@@ -22,6 +27,7 @@ export interface AiTool<S extends z.ZodObject = z.ZodObject> {
 	description: string
 	schema: S
 	readOnly: boolean
+	experiment?: ExperimentId
 	label(input: z.infer<S>): string
 	run(input: z.infer<S>, ctx: ToolContext): Promise<string>
 }
@@ -57,6 +63,12 @@ async function resolveVersion(dir: string, version: string): Promise<string> {
 	const tag = (await tryResolve(dir, `refs/tags/${v}`)) ?? (await tryResolve(dir, v))
 	if (tag) return tag
 	throw new Error(t().errors.aiTools.versionNotFound(version))
+}
+
+async function normsView(dir: string, path: string) {
+	const source = await g.readDoc(dir, path)
+	const doc = withLinks(parseLegal(source), (await linkedExt({ dir, docPath: path }, source)).ext)
+	return { source, doc, norms: (await readNormsFile(dir, path)).norms }
 }
 
 const date = (sec: number) => new Date(sec * 1000).toLocaleDateString(locale() === 'en' ? 'en-US' : 'ja-JP')
@@ -239,10 +251,103 @@ export const TOOLS: AiTool[] = [
 				.join('\n\n')
 		},
 	}),
+	tool({
+		name: 'read_norms',
+		title: '規範を読む',
+		description:
+			'文書の規範（条ごとの義務・禁止・許可）と、両立しない規範の組・条件が矛盾して適用されない規範・条が見つからない規範を返す。規範は文書とは別のファイル（<文書名>.norms.yml）にある。',
+		schema: z.object({ repo: repoArg, path: pathArg }),
+		readOnly: true,
+		experiment: 'leanExport',
+		label: (i) => t().notify.aiTools.labels.readNorms(i.path),
+		async run({ repo, path }) {
+			const r = await findRepo(repo)
+			const { doc, norms } = await normsView(r.dir, path)
+			const m = t().notify.aiTools
+			if (!norms.length) return m.noNorms
+			const mod = t().editor.norms.modality
+			return [
+				...norms.map((n) => m.normLine(n.id, n.ref, mod[n.modality], n.actor, n.action, n.when.join(m.whenSep), n.status === 'draft')),
+				...conflicts(norms.map((norm) => ({ doc: '', norm }))).map(([a, b]) => m.conflictLine(a.norm.id, b.norm.id)),
+				...norms.filter(neverApplies).map((n) => m.neverLine(n.id)),
+				...norms.filter((n) => !normTarget(n, doc).ok).map((n) => m.badRefLine(n.id)),
+			].join('\n')
+		},
+	}),
+	tool({
+		name: 'write_norms',
+		title: '規範を書く',
+		description:
+			'文書の規範を丸ごと書き換える（文書の本文は変えない）。条ごとに義務（required）・禁止（prohibited）・許可（allowed）を1件ずつ書く。ref は [[条の名前]]（### 条 {#名前} の名前）。actor は定義語（甲・乙・受託者など）をそのまま、action は「第三者への開示」のような名詞句にそろえる。when は適用の条件で、否定は先頭に「!」。人が確認するまで案（draft）として保存する。中身が変わらない採用済みの規範は採用済みのまま残る。',
+		schema: z.object({
+			repo: repoArg,
+			path: pathArg,
+			norms: z
+				.array(
+					z.object({
+						id: z.string().describe('規範の ID（英数字・_・-。例：n1）'),
+						ref: z.string().describe('条の参照（例：[[秘密保持]]、[[秘密保持:2]] は第2項）'),
+						modality: z.enum(MODALITIES),
+						actor: z.string().describe('主体（定義語）'),
+						action: z.string().describe('行為（名詞句）'),
+						when: z.array(z.string()).optional().describe('条件。否定は先頭に「!」'),
+						note: z.string().optional(),
+					}),
+				)
+				.describe('規範の全件。空にすると規範ファイルを消す'),
+		}),
+		readOnly: false,
+		experiment: 'leanExport',
+		label: (i) => t().notify.aiTools.labels.writeNorms(i.path),
+		async run({ repo, path, norms: input }, ctx) {
+			const r = await findRepo(repo)
+			const e = t().errors.aiTools
+			const { norms, errors } = cleanNorms({ norms: input.map((n) => ({ ...n, status: 'draft' })) })
+			if (errors.length) throw new Error(e.badNorms(errors.join(e.listSep)))
+			const { doc, norms: before } = await normsView(r.dir, path)
+			const bad = norms.filter((n) => !normTarget(n, doc).ok).map((n) => `${n.id} ${n.ref}`)
+			if (bad.length) throw new Error(e.normRefMissing(bad.join(e.listSep)))
+			const same = (a: Norm, b: Norm) => JSON.stringify({ ...a, status: '' }) === JSON.stringify({ ...b, status: '' })
+			const next = norms.map((n) => {
+				const old = before.find((o) => o.id === n.id)
+				return old && same(old, n) ? old : n
+			})
+			await writeNormsFile(r.dir, path, next)
+			ctx.changed(r.dir, path)
+			return t().notify.aiTools.normsWritten(next.length, await currentBranchLabel(r.dir))
+		},
+	}),
+	tool({
+		name: 'lean_check',
+		title: 'Lean で検証する',
+		description:
+			'手元の Lean 4 で、条参照が解決するか・規範が両立するかを定理にして証明する（作業フォルダの今の内容）。Lean が入っていなければその旨を返す。時間がかかることがある。',
+		schema: z.object({ repo: repoArg, path: pathArg }),
+		readOnly: true,
+		experiment: 'leanExport',
+		label: (i) => t().notify.aiTools.labels.leanCheck(i.path),
+		async run({ repo, path }) {
+			const r = await findRepo(repo)
+			const { leanCheck } = await import('./lean')
+			const res = await leanCheck(r.dir, path, await g.readDoc(r.dir, path))
+			const m = t().editor.norms
+			const x = res.expect
+			if (res.error) return res.error === 'notInstalled' ? m.notInstalled : m.failed(res.error)
+			if (res.cancelled) return m.cancelled
+			if (res.ok) return m.proved(x.refs, x.unresolved, x.conflicts, x.never)
+			const line = t().notify.aiTools.issueLine
+			return [m.mismatch(res.issues.length), ...res.issues.map((i) => line(i.line + 1, true, `${i.doc ? `[${i.doc}] ` : ''}${i.message}`))].join('\n')
+		},
+	}),
 ]
 
+export async function activeTools(): Promise<AiTool[]> {
+	const s = await loadSettings()
+	return TOOLS.filter((x) => !x.experiment || isEnabled(s, x.experiment))
+}
+
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<string> {
-	const tl = TOOLS.find((x) => x.name === name)
+	const tl = (await activeTools()).find((x) => x.name === name)
 	const e = t().errors.aiTools
 	if (!tl) throw new Error(e.unknownTool(name))
 	const parsed = tl.schema.safeParse(input)

@@ -38,7 +38,8 @@ import {
 	type DemoRepo,
 	type DemoState,
 } from './state'
-import { docTitleOf, isMdPath } from '@shared/doc-path'
+import { docTitleOf, isMdPath, normsPath } from '@shared/doc-path'
+import { readNorms, writeNorms } from '@shared/norms'
 import { readConfig } from '@shared/config'
 import { isCommitHash, noLinkTargets, repoName } from '@shared/link-spec'
 
@@ -274,6 +275,7 @@ const mutate =
 type DemoUnsupported =
 	| 'resetAll'
 	| 'suggestVersionMessage'
+	| 'suggestNorms'
 	| 'duplicateRepo'
 	| 'forkRepo'
 	| 'createSamples'
@@ -492,6 +494,16 @@ const impl: Omit<Api, DemoUnsupported> = {
 		return out
 	},
 	approveLinkRepo: async () => {},
+	readNorms: async (dir, docPath, at) => {
+		const repo = repoOf(dir)
+		const text = at ? repo.commits[at === 'HEAD' ? repo.branches[repo.current] : at]?.files[normsPath(docPath)] : workOf(repo)[normsPath(docPath)]
+		return typeof text === 'string' ? readNorms(text) : { norms: [], errors: [] }
+	},
+	writeNorms: mutate((dir, docPath, norms) => setWork(repoOf(dir), normsPath(docPath), norms.length ? writeNorms(norms) : null)),
+	linkedNorms: async () => ({}),
+	leanStatus: async () => ({ installed: false }),
+	leanCheck: async () => ({ ok: false, expect: { refs: 0, unresolved: 0, nodup: 0, conflicts: 0, never: 0 }, issues: [], error: 'notInstalled' }),
+	leanCancel: async () => {},
 	linkRepos: async (dir) => state.repos.filter((r) => r.dir !== dir).map((r) => ({ name: r.name, url: `${DEMO_REMOTE}/${repoName(r.dir)}` })),
 	linkTargets: async (dir, url) => {
 		const repo = url ? demoRepoAt(url) : repoOf(dir)

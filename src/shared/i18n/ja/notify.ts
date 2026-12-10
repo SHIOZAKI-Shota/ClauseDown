@@ -62,6 +62,7 @@ export const notify = {
 	},
 	dialogs: {
 		wordDoc: 'Word 文書',
+		leanProject: 'Lean 4 のプロジェクト（zip）',
 		deliveryFolder: '納品一式の保存先を選ぶ',
 		exportIcs: '期日をカレンダーの形式で書き出す',
 	},
@@ -81,6 +82,9 @@ export const notify = {
 			listVersions: (path: string) => `${path} の版の一覧を見ています`,
 			readVersion: (path: string, version: string) => `${path} の版「${version}」を読んでいます`,
 			compare: (path: string) => `${path} の新旧を比べています`,
+			readNorms: (path: string) => `${path} の規範を読んでいます`,
+			writeNorms: (path: string) => `${path} の規範を書いています`,
+			leanCheck: (path: string) => `${path} を Lean で検証しています`,
 		},
 		noRepos: 'リポジトリが登録されていません',
 		noFolder: 'フォルダなし',
@@ -104,5 +108,13 @@ export const notify = {
 		before: '改正前：',
 		after: '改正後：',
 		empty: '（なし）',
+		noNorms: '規範はありません',
+		whenSep: '、',
+		normLine: (id: string, ref: string, modality: string, actor: string, action: string, when: string, draft: boolean) =>
+			`- ${id} ${ref} ${actor}・${action}：${modality}${when ? `（条件：${when}）` : ''}${draft ? ' ※案' : ''}`,
+		conflictLine: (a: string, b: string) => `- 規範 ${a} と ${b} が両立しません`,
+		neverLine: (id: string) => `- 規範 ${id} は条件が矛盾していて適用されません`,
+		badRefLine: (id: string) => `- 規範 ${id} の条が見つかりません`,
+		normsWritten: (n: number, branch: string) => `規範を ${n} 件書きました（${branch}の作業フォルダ。案として保存し、版は保存していません）`,
 	},
 }

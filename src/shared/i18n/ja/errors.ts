@@ -226,6 +226,8 @@ export const errors = {
 		unknownTool: (name: string) => `道具「${name}」はありません`,
 		badInput: (detail: string) => `入力が正しくありません：${detail}`,
 		openRepoOnly: 'この会話では、画面で開いているリポジトリの文書だけを扱えます',
+		badNorms: (detail: string) => `規範が正しくありません：${detail}`,
+		normRefMissing: (list: string) => `次の規範の条が文書に見つかりません。read_doc で条の名前（{#名前}）を確かめてください：${list}`,
 	},
 	ai: {
 		busy: 'AI が作業中です。作業が終わるのを待つか、止めてから指示してください',

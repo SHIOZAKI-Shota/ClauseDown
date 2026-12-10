@@ -68,6 +68,11 @@ export const labels = {
 			description:
 				'md-signature で文書に署名し、ClauseDown 署名依頼（.cdsign）を書き出します。相手は ClauseDown Sign で連署し、返されたファイルを取り込みます。署名検証のペインと、署名済みの文書の編集の制限も有効になります。',
 		},
+		leanExport: {
+			label: 'Lean 4 で検証する',
+			description:
+				'条参照と、条ごとに書き出した義務・禁止・許可（規範）を Lean 4 の定理にします。エディターの「規範」から規範を管理し、Lean が入っていればその場で検証します。書き出しのメニューに Lean 4 のプロジェクト（zip）を出します。',
+		},
 	},
 	aiProviders: {
 		anthropic: {

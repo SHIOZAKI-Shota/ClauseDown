@@ -31,6 +31,9 @@ import { useIssueNav } from '~/composables/useIssueNav'
 import { usePreviewSync } from '~/composables/usePreviewSync'
 import { useAiSession } from '~/composables/useAiSession'
 import { useDocExport } from '~/composables/useDocExport'
+import { useNorms } from '~/composables/useNorms'
+import { refAtLine, type NormBody } from '@shared/norms'
+import type { LineBox } from '~/utils/norm-marks'
 import type { DocPreset } from '@shared/doc-preset'
 import { docStem } from '@shared/doc-path'
 import { useZoom } from '~/composables/useZoom'
@@ -64,6 +67,30 @@ watch(text, (v) => {
 onBeforeUnmount(() => clearTimeout(parseTimer))
 const { ext, resolved: linkResults, refresh: refreshLinks } = useDocLinks({ source: settled, path })
 const doc = computed(() => withLinks(parseLegal(settled.value), ext.value))
+const normsOn = computed(() => app.experiment('leanExport'))
+const {
+	rows: normRows,
+	lean,
+	running: leanRunning,
+	result: leanResult,
+	issueCount: normIssues,
+	lineIssues,
+	save: saveNorms,
+	verify: verifyLean,
+	cancel: cancelLean,
+	checkLean,
+	isNormIssue,
+	marks: normMarks,
+	vocab: normVocab,
+	put: putNorm,
+	remove: removeNorm,
+	suggest: suggestNorms,
+} = useNorms({
+	path,
+	source: settled,
+	doc,
+	enabled: normsOn,
+})
 const backs = computed(() => backRefs(settled.value, doc.value))
 const countArticles = (d: typeof doc.value) => d.chapters.reduce((n, ch) => n + ch.articles.length, 0)
 let referenced = new Map<string, string>()
@@ -150,14 +177,58 @@ const { insertSeal } = useSealInsert({ editor, text, path, addClosing: ins.addCl
 const { editMenu, onEditorMenu } = useEditorContextMenu({ editor, doc, backs, cursorLine, path, addFormat: ins.addFormat, addPageBreak: ins.addPageBreak })
 const ADDERS = { article: ins.addArticle, paragraph: ins.addParagraph, item: ins.addItem, subitem: ins.addSubitem }
 
-const { issueList, issues, issuesOpen, issueFilter, activeIssue, issueNote, goIssue, pickIssue, toggleIssues } = useIssueNav({ editor, text })
-function toggleSignatures() {
-	sigOpen.value = !sigOpen.value
-	if (sigOpen.value) issuesOpen.value = false
-}
-watch(issuesOpen, (v) => {
-	if (v) sigOpen.value = false
+const { issueList, issues, issuesOpen, issueFilter, activeIssue, issueNote, goIssue, goMatch, pickIssue, toggleIssues } = useIssueNav({
+	editor,
+	text,
+	skip: isNormIssue,
 })
+const normsOpen = ref(false)
+const docks = [issuesOpen, sigOpen, normsOpen]
+for (const d of docks) watch(d, (v) => v && docks.forEach((o) => o !== d && (o.value = false)))
+watch(normsOpen, (v) => v && void checkLean())
+
+const normInput = ref<{ ref: string; line: number; label: string; box: LineBox; suggestions: NormBody[] | null } | null>(null)
+const normBox = (line: number) => editor.value?.lineBox(line + 1) ?? editor.value?.lineBox(line) ?? null
+async function openNormInput() {
+	if (!normsOn.value) return
+	const target = refAtLine(doc.value, cursorLine.value)
+	if (!target) return app.notify(t.value.editor.norms.noArticle, true)
+	const box = normBox(target.line)
+	if (!box) return
+	const label = target.paragraph ? t.value.editor.norms.articleParagraph(target.article, target.paragraph) : target.article
+	const fresh = !normRows.value.some((r) => r.line === target.line)
+	normInput.value = { ref: target.ref, line: target.line, label, box, suggestions: fresh ? null : [] }
+	if (!fresh) return
+	const list = await suggestNorms(target.line)
+	if (normInput.value?.line === target.line) normInput.value.suggestions = list
+}
+const normInputRows = computed(() => normRows.value.filter((r) => r.line === normInput.value?.line))
+function closeNormInput(refocus: boolean) {
+	normInput.value = null
+	if (refocus) editor.value?.focus()
+}
+let offNormScroll: (() => void) | null = null
+watch(
+	() => !!normInput.value,
+	(open) => {
+		offNormScroll?.()
+		offNormScroll = null
+		const el = editor.value?.scroller()
+		if (!open || !el) return
+		const move = () => {
+			const n = normInput.value
+			const b = n && normBox(n.line)
+			if (n && b) n.box = b
+		}
+		el.addEventListener('scroll', move, { passive: true })
+		const stop = watch(normMarks, () => nextTick(move), { flush: 'post' })
+		offNormScroll = () => {
+			el.removeEventListener('scroll', move)
+			stop()
+		}
+	},
+)
+onBeforeUnmount(() => offNormScroll?.())
 
 function changeConfig(c: DocConfig) {
 	editor.value?.flush()
@@ -315,16 +386,29 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 							:proofread="app.prefs.proofread"
 							:readonly="aiRunning"
 							:diff-base="savedText"
+							:line-issues="lineIssues"
+							:norm-marks="normMarks"
 							:spell-lang="app.prefs.spellcheck !== false ? spellLang(doc.styleId, doc.lang) : null"
 							@cursor="onCursor"
 							@scroll="onScroll"
-							@shortcut="onShortcut"
+							@shortcut="(k) => (k === 'norm' ? openNormInput() : onShortcut(k))"
 							@history="(h) => (history = h)"
 							@images="addImages"
 							@blocked="noteBlocked"
 							@issues="(l) => (issueList = l)"
 							@register-link="registerLink"
 							@open-issues="issuesOpen ? (issuesOpen = false) : toggleIssues('all')"
+						/>
+						<NormLineInput
+							v-if="normInput"
+							:label="normInput.label"
+							:existing="normInputRows"
+							:vocab="normVocab"
+							:suggestions="normInput.suggestions"
+							:box="normInput.box"
+							@put="(b, id) => putNorm(b, normInput!.ref, id)"
+							@remove="removeNorm"
+							@close="closeNormInput"
 						/>
 					</div>
 				</UContextMenu>
@@ -345,6 +429,20 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 					:active="activeIssue"
 					@pick="pickIssue"
 					@close="issuesOpen = false"
+				/>
+				<NormsPane
+					v-if="normsOpen && normsOn"
+					:doc="doc"
+					:rows="normRows"
+					:lean="lean"
+					:running="leanRunning"
+					:result="leanResult"
+					:cursor-line="cursorLine"
+					@save="saveNorms"
+					@verify="verifyLean"
+					@cancel="cancelLean"
+					@goto="(n) => editor?.goToLine(n)"
+					@close="normsOpen = false"
 				/>
 			</div>
 			<PaneResizer v-if="mode === 'split'" :pane="editBase" side="left" :label="t.editor.panes.edit" />
@@ -443,9 +541,12 @@ defineShortcuts({ meta_s: { handler: () => void saveShortcut(), usingInput: true
 				:filter="issueFilter"
 				:disabled="mode === 'preview'"
 				:sig="cdsign ? { state: sigState, count: sigCount, open: sigOpen } : null"
+				:norms="normsOn ? { count: normIssues, open: normsOpen } : null"
 				@toggle="toggleIssues"
 				@go="goIssue"
-				@toggle-sig="toggleSignatures"
+				@toggle-sig="sigOpen = !sigOpen"
+				@toggle-norms="normsOpen = !normsOpen"
+				@go-norms="(dir) => goMatch(isNormIssue, dir)"
 			/>
 		</EditorStatusBar>
 		<SealModal v-model:open="sealOpen" @insert="insertSeal" />

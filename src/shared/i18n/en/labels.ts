@@ -71,6 +71,11 @@ export const labels: Messages['labels'] = {
 			description:
 				'Signs documents with md-signature and exports a ClauseDown signature request (.cdsign). The other party co-signs it in ClauseDown Sign, and you import the returned file. Also turns on the signature verification pane and editing restrictions for signed documents.',
 		},
+		leanExport: {
+			label: 'Verify with Lean 4',
+			description:
+				'Turns article references and the duties, prohibitions and permissions written down for each article (norms) into Lean 4 theorems. Manage norms from Norms in the editor, and verify them on the spot when Lean is installed. Adds a Lean 4 project (zip) to the export menu.',
+		},
 	},
 	aiProviders: {
 		anthropic: {

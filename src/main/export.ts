@@ -13,6 +13,9 @@ import { docWords } from '../shared/legal-styles'
 import { imagePathOf, inlineImages as findImages, rewriteImages } from '../shared/images'
 import { dataUrl, readImage } from './images'
 import { toHouritsu } from '../shared/houritsu'
+import { leanProject } from '../shared/lean'
+import { projectNorms } from './norms'
+import { strToU8, zipSync } from 'fflate/browser'
 import { LEGAL_CSS } from '../shared/legal-css'
 import { MARK_RE, withLineMarks } from '../shared/line-marks'
 import { displayLine, MATH_CSS, mathKey, renderMath } from '../shared/math'
@@ -357,6 +360,7 @@ async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Arr
 	const { prefs } = await loadSettings()
 	const b = makeBuilders(style, prefs.typesetCss, baseOf(req), signer)
 	const sign = (bytes: Uint8Array) => (signer ? signer.sign(bytes) : bytes)
+	if (req.kind === 'doc' && req.format === 'lean') return leanZip(req.source, req.name, baseOf(req))
 	if (req.kind === 'doc' && req.format === 'md') return new TextEncoder().encode(toHouritsu(req.source, (await linkedExt(baseOf(req), req.source)).ext))
 	if (req.kind === 'doc' && req.format === 'html') return new TextEncoder().encode(await docHtml(req.source, style, prefs.typesetCss, baseOf(req)))
 	if (req.kind === 'doc') return req.format === 'docx' ? b.docDocx(req.source) : b.docPdf(req.source)
@@ -384,13 +388,25 @@ async function build(req: ExportRequest, signer?: SignSession): Promise<Uint8Arr
 	return sign(await toPdf(await inlineImages(page(renderCompareTable(rows, opts), req.title, style, true, prefs.typesetCss, lang), baseOf(req)), true, style))
 }
 
+async function leanZip(source: string, name: string, base?: DocBase): Promise<Uint8Array> {
+	const { files } = leanProject({
+		path: base?.docPath ?? `${name}.md`,
+		source,
+		ext: (await linkedExt(base, source)).ext,
+		norms: base ? await projectNorms(base.dir, base.docPath, source) : undefined,
+	})
+	return zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [`${name}/${path}`, strToU8(text)])))
+}
+
 const today = () => localYmd(new Date(), '')
 
 export async function exportFile(parent: BrowserWindow | null, req: ExportRequest): Promise<string | null> {
 	const { prefs } = await loadSettings()
-	const ext = req.format
+	const ext = req.format === 'lean' ? 'zip' : req.format
 	const name = prefs.exportDateSuffix ? `${req.name}_${today()}` : req.name
-	const filters = [{ name: { pdf: 'PDF', md: 'Markdown', html: 'HTML', docx: t().notify.dialogs.wordDoc }[ext], extensions: [ext] }]
+	const filters = [
+		{ name: { pdf: 'PDF', md: 'Markdown', html: 'HTML', docx: t().notify.dialogs.wordDoc, zip: t().notify.dialogs.leanProject }[ext], extensions: [ext] },
+	]
 	const opts = { defaultPath: prefs.exportDir ? join(prefs.exportDir, `${name}.${ext}`) : `${name}.${ext}`, filters }
 	const filePath = await saveAs(parent, opts)
 	if (!filePath) return null

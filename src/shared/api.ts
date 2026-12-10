@@ -2,6 +2,8 @@ import type { AiEvent, AiModel, AiRunInput, AiStatus, DocChangedEvent, Proofread
 import type { AiConfig, AiProvider } from './ai-providers'
 import type { AppSettings, DesktopStatus, LicenseList, McpConfig, OpenScheduleEvent, RepoState, UpdateState } from './dto/app'
 import type { LinkRepoChoice, LinkTargets, ResolvedLinks } from './dto/links'
+import type { LeanResult, LeanStatus } from './dto/lean'
+import type { Norm, NormBody } from './norms'
 import type { DeliverInput, DeliveryRecord, DocBase, ExportRequest } from './dto/delivery'
 import type { StyleLayers, StyleOverride } from './folder-style'
 import type { ForgeKind } from './forge'
@@ -90,6 +92,12 @@ export interface Api {
 	approveLinkRepo(url: string): Promise<void>
 	linkRepos(dir: string): Promise<LinkRepoChoice[]>
 	linkTargets(dir: string, repo?: string): Promise<LinkTargets>
+	readNorms(dir: string, docPath: string, at?: string): Promise<{ norms: Norm[]; errors: string[] }>
+	writeNorms(dir: string, docPath: string, norms: Norm[]): Promise<void>
+	linkedNorms(dir: string, docPath: string, source: string): Promise<Record<string, Norm[]>>
+	leanStatus(): Promise<LeanStatus>
+	leanCheck(dir: string, docPath: string, source: string): Promise<LeanResult>
+	leanCancel(dir: string, docPath: string): Promise<void>
 	saveVersion(dir: string, input: SaveVersionInput): Promise<string>
 	discardChanges(dir: string, path: string): Promise<void>
 
@@ -210,6 +218,7 @@ export interface Api {
 
 	aiStatus(): Promise<AiStatus>
 	suggestVersionMessage(dir: string): Promise<string>
+	suggestNorms(dir: string, docPath: string, source: string, line: number): Promise<NormBody[]>
 	setAiKey(provider: AiProvider, key: string, baseUrl?: string): Promise<AiStatus>
 	setAiConfig(config: AiConfig): Promise<AiStatus>
 	listAiModels(config: AiConfig): Promise<AiModel[]>

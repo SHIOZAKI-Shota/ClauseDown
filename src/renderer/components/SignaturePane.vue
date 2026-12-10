@@ -4,8 +4,6 @@ import { locale } from '@shared/i18n'
 import { overallStatus, type MdVerifyReport } from '@shared/mdsig'
 import { FINDING_ORDER, type Finding, type FindingKind } from '@shared/mdsig-layout'
 import { MD_SIG_ICON } from '~/utils/sig-icons'
-import { useVerticalResize } from '~/composables/useVerticalResize'
-import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
 
 const props = defineProps<{ report: MdVerifyReport | null; busy: boolean; embedded?: boolean }>()
@@ -13,8 +11,6 @@ const emit = defineEmits<{ line: [number]; trust: [string, string]; recheck: [];
 const t = useT()
 const p = computed(() => t.value.mdsig.pane)
 const lang = computed(() => (void t.value, locale()))
-
-const { height, dragging, down, move, up, reset } = useVerticalResize('clausedown.pane.signatures', 220, { min: 80, max: () => 600, grow: 'up' })
 
 const overall = computed(() => overallStatus(props.report))
 const STATUS_ICON: Record<BlockResult['status'], string> = {
@@ -56,22 +52,16 @@ const findings = computed(() => {
 </script>
 
 <template>
-	<section class="sigs" :class="{ embedded }" v-live-style="() => (embedded ? undefined : { height: `${height}px` })">
-		<div
-			v-if="!embedded"
-			class="grip"
-			:class="{ dragging }"
-			role="separator"
-			aria-orientation="horizontal"
-			:aria-label="p.resize"
-			@pointerdown="down"
-			@pointermove="move"
-			@pointerup="up"
-			@pointercancel="up"
-			@dblclick="reset"
-		/>
-		<div class="cd-pane-bar">
-			<span class="cd-pane-title">{{ p.title }}</span>
+	<DockPane
+		storage-key="clausedown.pane.signatures"
+		:initial="220"
+		:title="p.title"
+		:close-label="p.close"
+		:resize-label="p.resize"
+		:embedded="embedded"
+		@close="emit('close')"
+	>
+		<template #bar>
 			<span class="overall" :class="overall">
 				<UIcon :name="busy ? 'i-lucide-loader-circle' : MD_SIG_ICON[overall]" :class="{ 'cd-spin': busy }" />{{
 					busy ? t.mdsig.status.checking : p.overall[overall]
@@ -90,10 +80,7 @@ const findings = computed(() => {
 					@click="emit('recheck')"
 				/>
 			</UTooltip>
-			<UTooltip v-if="!embedded" :text="p.close">
-				<UButton icon="i-lucide-panel-bottom-close" size="xs" square color="neutral" variant="ghost" :aria-label="p.close" @click="emit('close')" />
-			</UTooltip>
-		</div>
+		</template>
 		<div class="list">
 			<p v-if="!report || (!report.result.signatures.length && !report.result.error)" class="cd-empty">{{ p.empty }}</p>
 			<template v-else>
@@ -158,40 +145,10 @@ const findings = computed(() => {
 				</template>
 			</div>
 		</div>
-	</section>
+	</DockPane>
 </template>
 
 <style scoped>
-.sigs {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	flex-shrink: 0;
-	min-height: 0;
-	border-top: 1px solid var(--ui-border);
-	background: var(--cd-sidebar);
-
-	&.embedded {
-		max-height: 340px;
-		border-top: 0;
-	}
-}
-
-.grip {
-	position: absolute;
-	top: -3px;
-	left: 0;
-	right: 0;
-	height: 6px;
-	z-index: 2;
-	cursor: row-resize;
-
-	&:hover,
-	&.dragging {
-		background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
-	}
-}
-
 .overall {
 	display: inline-flex;
 	align-items: center;
