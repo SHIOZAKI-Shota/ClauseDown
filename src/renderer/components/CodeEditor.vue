@@ -8,13 +8,23 @@ import { startCompletion } from '@codemirror/autocomplete'
 import { redo as cmRedo, redoDepth, undo as cmUndo, undoDepth } from '@codemirror/commands'
 import type { LegalDoc } from '@shared/legal-parser'
 import type { BackRef } from '@shared/doc-view'
-import { legalExtensions, legalScopeGuides, proofreadLinter, REGISTER_LINK_EVENT, setLegalDoc, type EditorIssue } from '~/utils/legal-editor'
+import {
+	legalExtensions,
+	legalScopeGuides,
+	proofreadLinter,
+	REGISTER_LINK_EVENT,
+	setLegalDoc,
+	setLineIssues,
+	type EditorIssue,
+	type LineIssue,
+} from '~/utils/legal-editor'
 import { ALL_GUIDES, type GuideOptions } from '~/utils/scope-guides'
 import { diffHighlight, setDiffBase } from '~/utils/diff-highlight'
 import { searchPanel } from '~/utils/search-panel'
 import { signatureLock } from '~/utils/signature-lock'
 import { halfwidthMarkdown } from '~/utils/halfwidth-input'
 import { useT } from '~/composables/useT'
+import { setNormMarks, type LineBox, type NormMark } from '~/utils/norm-marks'
 
 const props = withDefaults(
 	defineProps<{
@@ -29,8 +39,21 @@ const props = withDefaults(
 		spellLang?: string | null
 		guides?: GuideOptions
 		signLock?: boolean
+		lineIssues?: LineIssue[]
+		normMarks?: NormMark[]
 	}>(),
-	{ wrap: true, halfwidth: true, readonly: false, diffBase: null, proofread: true, spellLang: null, guides: () => ALL_GUIDES, signLock: false },
+	{
+		wrap: true,
+		halfwidth: true,
+		readonly: false,
+		diffBase: null,
+		proofread: true,
+		spellLang: null,
+		guides: () => ALL_GUIDES,
+		signLock: false,
+		lineIssues: () => [],
+		normMarks: () => [],
+	},
 )
 const guiding = new Compartment()
 const wrapping = new Compartment()
@@ -57,7 +80,7 @@ const emit = defineEmits<{
 	'update:modelValue': [string]
 	cursor: [number]
 	scroll: [number]
-	shortcut: ['article' | 'paragraph' | 'item']
+	shortcut: ['article' | 'paragraph' | 'item' | 'norm']
 	history: [{ undo: number; redo: number }]
 	images: [File[]]
 	issues: [EditorIssue[]]
@@ -99,6 +122,7 @@ onMounted(() => {
 					{ key: 'Mod-Alt-a', run: () => (emit('shortcut', 'article'), true) },
 					{ key: 'Mod-Alt-p', run: () => (emit('shortcut', 'paragraph'), true) },
 					{ key: 'Mod-Alt-i', run: () => (emit('shortcut', 'item'), true) },
+					{ key: 'Mod-Alt-n', run: () => (emit('shortcut', 'norm'), true) },
 				]),
 				EditorView.updateListener.of((u) => {
 					if (u.docChanged || u.transactions.some((tr) => tr.effects.length)) emitIssues(u.state)
@@ -136,7 +160,14 @@ onMounted(() => {
 			],
 		}),
 	})
-	view.dispatch({ effects: [setLegalDoc.of({ ld: props.legal, backs: props.backs }), setDiffBase.of(props.diffBase)] })
+	view.dispatch({
+		effects: [
+			setLegalDoc.of({ ld: props.legal, backs: props.backs }),
+			setDiffBase.of(props.diffBase),
+			setLineIssues.of(props.lineIssues),
+			setNormMarks.of(props.normMarks),
+		],
+	})
 })
 
 let scrollFrame = 0
@@ -202,6 +233,14 @@ watch(
 watch(
 	() => props.legal,
 	(ld) => view?.dispatch({ effects: setLegalDoc.of({ ld, backs: props.backs }) }),
+)
+watch(
+	() => props.lineIssues,
+	(list) => view?.dispatch({ effects: setLineIssues.of(list) }),
+)
+watch(
+	() => props.normMarks,
+	(list) => view?.dispatch({ effects: setNormMarks.of(list) }),
 )
 watch(
 	() => props.diffBase,
@@ -285,9 +324,9 @@ function selectIssue(it: { from: number; to: number }) {
 	view.focus()
 }
 
-function nextIssue(kind: 'error' | 'warning', dir: 1 | -1 = 1): EditorIssue | null {
+function nextIssue(match: (d: EditorIssue) => boolean, dir: 1 | -1 = 1): EditorIssue | null {
 	if (!view) return null
-	const found = collectIssues(view.state).filter((d) => d.severity === kind)
+	const found = collectIssues(view.state).filter(match)
 	if (!found.length) return null
 	const head = view.state.selection.main.from
 	const next = dir > 0 ? (found.find((d) => d.from > head) ?? found[0]) : (found.findLast((d) => d.from < head) ?? found[found.length - 1])
@@ -447,6 +486,15 @@ function goToLine(n: number) {
 	view.focus()
 }
 
+function lineBox(n: number): LineBox | null {
+	if (!view || n < 0 || n >= view.state.doc.lines) return null
+	const at = view.coordsAtPos(view.state.doc.line(n + 1).from)
+	const box = view.contentDOM.getBoundingClientRect()
+	return at ? { top: at.top, left: box.left, width: box.width } : null
+}
+
+const scroller = () => view?.scrollDOM ?? null
+
 function undo() {
 	if (view) cmUndo(view)
 	view?.focus()
@@ -485,6 +533,8 @@ defineExpose({
 	currentLine,
 	cursorLineIndex,
 	goToLine,
+	lineBox,
+	scroller,
 	undo,
 	redo,
 	selectedText,

@@ -227,6 +227,41 @@ const en = {
 		},
 		seal: { at: 'By: ____________', style: 'latin' as 'latin' | 'kanji', name: 'Alex Morgan', sub: 'ACME CORP.' },
 		received: 'Employee Handbook (signed by HR).pdf',
+		lean: {
+			at: 'Each Party shall keep confidential',
+			typing: 'allowed Provider dis',
+			norms: [
+				{
+					id: 'n1',
+					ref: '[[scope:1]]',
+					modality: 'allowed',
+					actor: 'Provider',
+					action: 'disclosure to third parties',
+					when: ['subcontracting'],
+					status: 'accepted',
+				},
+				{ id: 'n2', ref: '[[fees:1]]', modality: 'required', actor: 'Customer', action: 'payment of fees', when: [], status: 'accepted' },
+				{ id: 'n3', ref: '[[ip:2]]', modality: 'prohibited', actor: 'Provider', action: 'assertion of moral rights', when: [], status: 'draft' },
+				{
+					id: 'n4',
+					ref: '[[conf:1]]',
+					modality: 'prohibited',
+					actor: 'Provider',
+					action: 'disclosure to third parties',
+					when: ['!written consent'],
+					status: 'accepted',
+				},
+				{
+					id: 'n5',
+					ref: '[[conf:1]]',
+					modality: 'prohibited',
+					actor: 'Customer',
+					action: 'disclosure to third parties',
+					when: ['!written consent'],
+					status: 'accepted',
+				},
+			],
+		},
 	},
 }
 
@@ -447,6 +482,17 @@ const ja: typeof en = {
 		},
 		seal: { at: '甲　見本株式会社　代表取締役　見本 太郎', style: 'kanji', name: '見本', sub: '' },
 		received: '就業規則（人事部署名済み）.pdf',
+		lean: {
+			at: '甲及び乙は、秘密情報を',
+			typing: '許可 乙 第',
+			norms: [
+				{ id: 'n1', ref: '[[目的:1]]', modality: 'allowed', actor: '乙', action: '第三者への開示', when: ['再委託'], status: 'accepted' },
+				{ id: 'n2', ref: '[[委託料:1]]', modality: 'required', actor: '甲', action: '委託料の支払', when: [], status: 'accepted' },
+				{ id: 'n3', ref: '[[権利:2]]', modality: 'prohibited', actor: '乙', action: '著作者人格権の行使', when: [], status: 'draft' },
+				{ id: 'n4', ref: '[[秘密:1]]', modality: 'prohibited', actor: '乙', action: '第三者への開示', when: ['!相手方の承諾'], status: 'accepted' },
+				{ id: 'n5', ref: '[[秘密:1]]', modality: 'prohibited', actor: '甲', action: '第三者への開示', when: ['!相手方の承諾'], status: 'accepted' },
+			],
+		},
 	},
 }
 

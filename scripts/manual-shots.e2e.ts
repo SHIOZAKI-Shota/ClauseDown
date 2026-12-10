@@ -43,6 +43,7 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const head = (fn: (n: number) => string) => fn(987).split('987')[0]
 const git = await import('../src/main/git')
 const records = await import('../src/main/records')
+const { normsPath, writeNorms } = await import('../src/shared/norms')
 const issues = await import('../src/main/issues')
 const iso = (await import('../src/main/igit')).default
 
@@ -434,7 +435,11 @@ shot('repo-word.png', async () => {
 	fs.writeFileSync(docx, await docToDocx(parseLegal(fs.readFileSync(join(ROOT, 'example_repository/契約書/業務委託契約書.md'), 'utf8'))))
 	await store(`s.view = 'home'; s.openSettings('setup', 'repos')`)
 	await seen(L.settings.repos.addHeading)
-	await win.getByRole('button', { name: L.settings.repos.modes.word }).or(win.getByRole('radio', { name: L.settings.repos.modes.word })).first().click()
+	await win
+		.getByRole('button', { name: L.settings.repos.modes.word })
+		.or(win.getByRole('radio', { name: L.settings.repos.modes.word }))
+		.first()
+		.click()
 	await app.evaluate(({ dialog }, d) => {
 		dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] })
 	}, docx)
@@ -442,7 +447,11 @@ shot('repo-word.png', async () => {
 	await seen(docx.split('/').pop()!)
 	await wait(800)
 	await save('repo-word.png', { clip: { x: 0, y: 0, width: 1920, height: 760 } })
-	await win.getByRole('button', { name: L.settings.repos.modes.new }).or(win.getByRole('radio', { name: L.settings.repos.modes.new })).first().click()
+	await win
+		.getByRole('button', { name: L.settings.repos.modes.new })
+		.or(win.getByRole('radio', { name: L.settings.repos.modes.new }))
+		.first()
+		.click()
 })
 
 async function repoRowButton(repo: string, label: string) {
@@ -680,7 +689,10 @@ shot(['editor-links.png', 'link-edit.png', 'editor-ref-graph.png'], async () => 
 	await toggle()
 	await wait(1500)
 	await save('editor-links.png')
-	await win.getByRole('button', { name: L.editor.links.edit(S.links.alias) }).first().click()
+	await win
+		.getByRole('button', { name: L.editor.links.edit(S.links.alias) })
+		.first()
+		.click()
 	await wait(1500)
 	await save('link-edit.png')
 	await win.keyboard.press('Escape')
@@ -1446,6 +1458,46 @@ shot(['seal-modal.png', 'feature-signing.png'], async () => {
 	await wait(1200)
 	await save('feature-signing.png')
 	await discard()
+})
+
+shot(['lean-input.png', 'lean-pane.png'], async () => {
+	const N = L.editor.norms
+	const file = join(dirs.contracts, normsPath(MSA))
+	await setExperiment('leanExport', true)
+	fs.writeFileSync(file, writeNorms(S.lean.norms as Parameters<typeof writeNorms>[0]), 'utf8')
+	temps.push(file)
+	try {
+		await openDoc(dirs.contracts, MSA)
+		await cursorAt(S.lean.at)
+		await win.keyboard.press('Meta+Alt+KeyN')
+		const input = win.locator('.norm-input input').first()
+		await input.waitFor()
+		await wait(400)
+		await win.keyboard.type(S.lean.typing, { delay: 30 })
+		await wait(800)
+		const box = (await win.locator('.norm-input').first().boundingBox())!
+		await save('lean-input.png', { clip: { x: box.x - 70, y: box.y - 96, width: box.width + 140, height: box.height + 116 } })
+		await win.keyboard.press('Escape')
+		await wait(300)
+
+		await win
+			.getByRole('button', { name: new RegExp(`^${esc(head(N.pill))}`) })
+			.first()
+			.click()
+		await win.getByRole('button', { name: N.verify }).first().click()
+		await seen(new RegExp(esc(head((n) => N.proved(n, 0, 0, 0)))), 170000)
+		const grip = (await win.getByRole('separator', { name: N.resize }).first().boundingBox())!
+		await win.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+		await win.mouse.down()
+		await win.mouse.move(grip.x + grip.width / 2, grip.y - 300, { steps: 8 })
+		await win.mouse.up()
+		await wait(800)
+		await save('lean-pane.png', { clip: { x: 230, y: 560, width: 860, height: 640 } })
+		await win.getByRole('button', { name: N.close }).first().click()
+	} finally {
+		fs.rmSync(file, { force: true })
+		await setExperiment('leanExport', false)
+	}
 })
 
 shot('received-modal.png', async () => {

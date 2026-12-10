@@ -15,9 +15,14 @@ describe('更新のリリースノート', () => {
 	})
 
 	it('複数の版のノートは版ごとに並べる', () => {
-		expect(notesOf({ releaseNotes: [{ version: '0.13.1', note: '<ul>\n<li>A</li>\n<li>B</li>\n</ul>' }, { version: '0.13.0', note: '<p>C</p>' }] })).toBe(
-			'0.13.1\n・A\n・B\n\n0.13.0\nC',
-		)
+		expect(
+			notesOf({
+				releaseNotes: [
+					{ version: '0.13.1', note: '<ul>\n<li>A</li>\n<li>B</li>\n</ul>' },
+					{ version: '0.13.0', note: '<p>C</p>' },
+				],
+			}),
+		).toBe('0.13.1\n・A\n・B\n\n0.13.0\nC')
 		expect(notesOf({ releaseNotes: null })).toBe('')
 	})
 })

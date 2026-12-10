@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { app } from 'electron'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { ToolContext } from './ai-tools'
+import type { AiTool, ToolContext } from './ai-tools'
 import { aiMcpText, aiPresets, aiSystem } from '../shared/ai-presets'
 import { loadSecret, saveSecret } from './settings'
 import type { AiStatus, McpConfig } from '../shared/api'
@@ -45,14 +45,14 @@ const loadSdk = () =>
 		import('@modelcontextprotocol/sdk/server/mcp.js'),
 		import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
 		import('./ai-tools'),
-	]).then(([{ z }, { McpServer }, { StreamableHTTPServerTransport }, { TOOLS }]) => ({ z, McpServer, StreamableHTTPServerTransport, TOOLS }))
+	]).then(([{ z }, { McpServer }, { StreamableHTTPServerTransport }, { activeTools }]) => ({ z, McpServer, StreamableHTTPServerTransport, activeTools }))
 let sdk: ReturnType<typeof loadSdk> | null = null
 type Sdk = Awaited<ReturnType<typeof loadSdk>>
 
-function buildServer({ z, McpServer, TOOLS }: Sdk, changed: ToolContext['changed']): McpServer {
+function buildServer({ z, McpServer }: Sdk, tools: AiTool[], changed: ToolContext['changed']): McpServer {
 	const mcp = new McpServer({ name: 'clausedown', version: app.getVersion() }, { instructions: aiSystem() })
 	const ctx: ToolContext = { by: 'mcp', changed }
-	for (const t of TOOLS) {
+	for (const t of tools) {
 		mcp.registerTool(
 			t.name,
 			{
@@ -113,7 +113,7 @@ export async function stopMcp() {
 
 async function handleMcp(req: http.IncomingMessage, res: http.ServerResponse, changed: ToolContext['changed']) {
 	const loaded = await (sdk ??= loadSdk())
-	const mcp = buildServer(loaded, changed)
+	const mcp = buildServer(loaded, await loaded.activeTools(), changed)
 	const transport = new loaded.StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
 	res.on('close', () => {
 		void transport.close()

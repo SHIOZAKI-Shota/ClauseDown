@@ -19,6 +19,19 @@ const JA = {
 	toolError: (m: string) => `エラー：${m}`,
 	openDoc: (repo: string, path: string, branch: string) => `開いている文書：リポジトリ「${repo}」の ${path}（作業中：${branch}）`,
 	selection: (s: string) => `エディタで選んでいる部分：\n\`\`\`\n${s}\n\`\`\``,
+	normsSystem: `あなたは、契約書・規程の条文から規範（義務・禁止・許可）を書き出す担当者です。
+渡された条から、規範を 1 行に 1 件、次の形で書きます。説明や番号は付けません。
+様相 主体 行為 条件…
+- 様相は「義務」「禁止」「許可」のどれか
+- 主体は定義語（甲・乙・会社・従業員など）をそのまま使う
+- 行為は「第三者への開示」のような空白のない名詞句。既に使っている行為があれば、同じ書き方にそろえる
+- 条件は空白のない短い語。否定は先頭に「!」（例：!書面承諾）。条件がなければ書かない
+- 項目の区切りは半角空白。最大 5 件
+- 規範がなければ「なし」とだけ書く`,
+	normsPrompt: (article: string, terms: string[], actions: string[]) =>
+		[terms.length ? `定義語：${terms.join('、')}` : '', actions.length ? `既に使っている行為：${actions.join('、')}` : '', `条：\n${article}`]
+			.filter(Boolean)
+			.join('\n\n'),
 }
 
 const EN: typeof JA = {
@@ -40,6 +53,19 @@ From the given changes, write a one-line version message in English.
 	toolError: (m: string) => `Error: ${m}`,
 	openDoc: (repo: string, path: string, branch: string) => `Open document: ${path} in repository "${repo}" (working on: ${branch})`,
 	selection: (s: string) => `Selected in the editor:\n\`\`\`\n${s}\n\`\`\``,
+	normsSystem: `You extract norms (obligations, prohibitions and permissions) from articles of contracts and internal rules.
+From the given article, write one norm per line in this form, with no explanations or numbering:
+modality actor action conditions…
+- modality is one of "required", "prohibited" or "allowed"
+- actor is the defined term as written (e.g. Supplier, Company, Employee)
+- action is a short noun phrase with words joined by hyphens, e.g. disclosure-to-third-parties. Reuse the wording of existing actions
+- conditions are short hyphenated words. Prefix ! to negate (e.g. !written-consent). Omit when there are none
+- Separate fields with single spaces. At most 5 lines
+- If there are no norms, write just "none"`,
+	normsPrompt: (article: string, terms: string[], actions: string[]) =>
+		[terms.length ? `Defined terms: ${terms.join(', ')}` : '', actions.length ? `Existing actions: ${actions.join(', ')}` : '', `Article:\n${article}`]
+			.filter(Boolean)
+			.join('\n\n'),
 }
 
 export const aiPrompts = (l: Locale = locale()) => (l === 'en' ? EN : JA)

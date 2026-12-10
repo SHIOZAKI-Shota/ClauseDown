@@ -6,7 +6,7 @@ import { toPlain } from '~/utils/ipc'
 import { usePdfSign } from './usePdfSign'
 import { useT } from './useT'
 
-type ExportFormat = 'pdf' | 'docx' | 'html' | 'md'
+type ExportFormat = 'pdf' | 'docx' | 'html' | 'md' | 'lean'
 
 export function useDocExport(o: { doc: Ref<LegalDoc>; text: Ref<string>; path: string; cdsign: Ref<boolean>; writeNow: () => Promise<unknown> }) {
 	const app = useApp()
@@ -41,6 +41,7 @@ export function useDocExport(o: { doc: Ref<LegalDoc>; text: Ref<string>; path: s
 			{ label: m.exportWord, icon: 'i-lucide-file-type', onSelect: () => exportAs('docx') },
 			{ label: m.exportHtml, icon: 'i-lucide-file-code', onSelect: () => exportAs('html') },
 			...(app.experiment('houritsuExport') ? [{ label: m.exportMd, icon: 'i-lucide-file-code-2', onSelect: () => exportAs('md') }] : []),
+			...(app.experiment('leanExport') ? [{ label: m.exportLean, icon: 'i-lucide-sigma', onSelect: () => exportAs('lean') }] : []),
 			...(o.cdsign.value ? [{ label: t.value.mdsig.export.menu, icon: 'i-lucide-signature', onSelect: () => (cdsignOpen.value = true) }] : []),
 		]
 	})

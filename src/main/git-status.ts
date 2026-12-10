@@ -4,7 +4,7 @@ import { imageExt } from '../shared/images'
 import { t } from '../shared/i18n'
 import git from './igit'
 import { hasHead, tryResolve } from './git-base'
-import { isMdPath } from '../shared/doc-path'
+import { isMdPath, NORMS_EXT } from '../shared/doc-path'
 import { commitTree, type TreeChanges } from './git-objects'
 import { safeJoin, walkMd } from './git-paths'
 import { shared } from './memo'
@@ -22,7 +22,7 @@ async function sameIgnoringEol(dir: string, head: string, filepath: string): Pro
 	return norm(stored) === norm(work)
 }
 
-const versioned = (path: string, head: number) => head === 1 || isMdPath(path) || imageExt(path) !== null
+const versioned = (path: string, head: number) => head === 1 || isMdPath(path) || path.endsWith(NORMS_EXT) || imageExt(path) !== null
 
 export async function realStatus(dir: string) {
 	const [matrix, head] = await Promise.all([git.statusMatrix({ fs, dir }), tryResolve(dir, 'HEAD')])

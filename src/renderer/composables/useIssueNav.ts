@@ -5,8 +5,12 @@ import { useStoredRef } from './useStoredRef'
 
 export type IssueKind = 'error' | 'warning'
 
-export function useIssueNav(o: { editor: EditorRef; text: Ref<string> }) {
-	const issueList = shallowRef<EditorIssue[]>([])
+export function useIssueNav(o: { editor: EditorRef; text: Ref<string>; skip: (d: EditorIssue) => boolean }) {
+	const allIssues = shallowRef<EditorIssue[]>([])
+	const issueList = computed({
+		get: () => allIssues.value.filter((d) => !o.skip(d)),
+		set: (l: EditorIssue[]) => (allIssues.value = l),
+	})
 	const issues = computed(() => {
 		const errors = issueList.value.filter((i) => i.severity === 'error').length
 		return { errors, warnings: issueList.value.length - errors }
@@ -22,9 +26,10 @@ export function useIssueNav(o: { editor: EditorRef; text: Ref<string> }) {
 		issueNote.value = it ? { kind: it.severity, text: it.message } : null
 		if (it) timer = setTimeout(() => (issueNote.value = null), 10_000)
 	}
-	function goIssue(kind: IssueKind, dir: 1 | -1) {
-		noteIssue(o.editor.value?.nextIssue(kind, dir))
+	function goMatch(match: (d: EditorIssue) => boolean, dir: 1 | -1) {
+		noteIssue(o.editor.value?.nextIssue(match, dir))
 	}
+	const goIssue = (kind: IssueKind, dir: 1 | -1) => goMatch((d) => d.severity === kind && !o.skip(d), dir)
 	function pickIssue(it: EditorIssue) {
 		o.editor.value?.selectIssue(it)
 		noteIssue(it)
@@ -38,5 +43,5 @@ export function useIssueNav(o: { editor: EditorRef; text: Ref<string> }) {
 	}
 	watch(o.text, () => (issueNote.value = null))
 	onBeforeUnmount(() => clearTimeout(timer))
-	return { issueList, issues, issuesOpen, issueFilter, activeIssue, issueNote, goIssue, pickIssue, toggleIssues }
+	return { issueList, issues, issuesOpen, issueFilter, activeIssue, issueNote, goIssue, goMatch, pickIssue, toggleIssues }
 }

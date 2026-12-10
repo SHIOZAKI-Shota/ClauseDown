@@ -8,7 +8,7 @@ import { tryResolve } from './git-base'
 import { newDocText, type DocPreset } from '../shared/doc-preset'
 import { withRepoLock } from './repo-lock'
 import { writeAtomic } from './atomic'
-import { docTitleOf } from '../shared/doc-path'
+import { docTitleOf, normsPath } from '../shared/doc-path'
 import { safeJoin, walkMd } from './git-paths'
 import { changedPaths } from './git-status'
 
@@ -43,7 +43,7 @@ export async function listDocTitles(dir: string): Promise<{ path: string; title:
 
 export async function listDocs(dir: string): Promise<DocFile[]> {
 	const [docs, changed] = await Promise.all([listDocTitles(dir), changedPaths(dir)])
-	return docs.map((d) => ({ ...d, changed: changed.has(d.path) }))
+	return docs.map((d) => ({ ...d, changed: changed.has(d.path) || changed.has(normsPath(d.path)) }))
 }
 
 export async function readDoc(dir: string, path: string): Promise<string> {

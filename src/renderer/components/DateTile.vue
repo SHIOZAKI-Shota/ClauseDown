@@ -25,7 +25,7 @@ const n = computed(() => daysUntil(props.date, today))
 <style scoped>
 .tile {
 	flex-shrink: 0;
-	width: 46px;
+	width: 56px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -46,6 +46,7 @@ const n = computed(() => daysUntil(props.date, today))
 .md {
 	font-size: 14px;
 	font-weight: 700;
+	white-space: nowrap;
 }
 
 .near {

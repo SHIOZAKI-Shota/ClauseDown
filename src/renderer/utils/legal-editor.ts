@@ -1,4 +1,5 @@
 import { autocompletion, startCompletion, type Completion, type CompletionContext } from '@codemirror/autocomplete'
+import { normMarks } from './norm-marks'
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { linter, type Diagnostic } from '@codemirror/lint'
 import { EditorSelection, StateEffect, StateField, type Extension, RangeSetBuilder } from '@codemirror/state'
@@ -454,6 +455,31 @@ const legalLinter = linter(
 	{ delay: 400, needsRefresh: hasLegalEffect },
 )
 
+export interface LineIssue {
+	line: number
+	severity: 'error' | 'warning'
+	message: string
+	source?: string
+}
+
+export const setLineIssues = StateEffect.define<LineIssue[]>()
+const lineIssuesField = StateField.define<LineIssue[]>({
+	create: () => [],
+	update: (v, tr) => tr.effects.reduce((acc, e) => (e.is(setLineIssues) ? e.value : acc), v),
+})
+
+const lineIssuesLinter = linter(
+	(view) =>
+		view.state
+			.field(lineIssuesField)
+			.filter((i) => i.line >= 0 && i.line < view.state.doc.lines)
+			.map((i): Diagnostic => {
+				const l = view.state.doc.line(i.line + 1)
+				return { from: l.from, to: l.to, severity: i.severity, message: i.message, ...(i.source ? { source: i.source } : {}) }
+			}),
+	{ delay: 0, needsRefresh: (u) => u.transactions.some((tr) => tr.effects.some((e) => e.is(setLineIssues))) },
+)
+
 const PROOFREAD_MAX = 200_000
 
 export const proofreadLinter = (proofread: (text: string) => Promise<ProofreadIssue[]>) =>
@@ -515,6 +541,9 @@ export function legalExtensions(): Extension[] {
 		scopeTheme,
 		autocompletion({ override: [refCompletions], activateOnTyping: true, icons: false }),
 		legalLinter,
+		lineIssuesField,
+		lineIssuesLinter,
+		normMarks(),
 		keymap.of([
 			{ key: 'Tab', run: shiftList(1) },
 			{ key: 'Shift-Tab', run: shiftList(-1) },

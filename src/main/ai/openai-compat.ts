@@ -5,7 +5,7 @@ import { t } from '../../shared/i18n'
 import { z } from 'zod'
 import type { AiEvent } from '../../shared/api'
 import { aiSystem, aiToolUse } from '../../shared/ai-presets'
-import { TOOLS, runTool, toolLabel, type ToolContext } from '../ai-tools'
+import { activeTools, runTool, toolLabel, type AiTool, type ToolContext } from '../ai-tools'
 import type { ResolvedAi } from './provider'
 
 type Msg = OpenAI.Chat.Completions.ChatCompletionMessageParam
@@ -14,10 +14,10 @@ const MAX_TURNS = 40
 
 const sessions = new Map<string, Msg[]>()
 
-const TOOL_DEFS: OpenAI.Chat.Completions.ChatCompletionTool[] = TOOLS.map((t) => {
+const toolDef = (t: AiTool): OpenAI.Chat.Completions.ChatCompletionTool => {
 	const { $schema: _drop, ...parameters } = z.toJSONSchema(t.schema) as Record<string, unknown>
 	return { type: 'function', function: { name: t.name, description: t.description, parameters } }
-})
+}
 
 export function client(r: ResolvedAi): OpenAI {
 	return new OpenAI({
@@ -76,9 +76,10 @@ export async function runOpenAi(
 	sessions.set(session, history)
 	history.push({ role: 'user', content: userText })
 	const api = client(r)
+	const tools = (await activeTools()).map(toolDef)
 
 	for (let turn = 0; turn < MAX_TURNS; turn++) {
-		const stream = await api.chat.completions.create({ model: r.model, messages: history, tools: TOOL_DEFS, stream: true }, { signal })
+		const stream = await api.chat.completions.create({ model: r.model, messages: history, tools, stream: true }, { signal })
 		let text = ''
 		let finish: string | null = null
 		const calls: Call[] = []

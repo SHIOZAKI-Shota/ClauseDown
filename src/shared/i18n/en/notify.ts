@@ -63,6 +63,7 @@ export const notify: Messages['notify'] = {
 	},
 	dialogs: {
 		wordDoc: 'Word document',
+		leanProject: 'Lean 4 project (zip)',
 		deliveryFolder: 'Choose where to save the delivery',
 		exportIcs: 'Export due dates as a calendar',
 	},
@@ -82,6 +83,9 @@ export const notify: Messages['notify'] = {
 			listVersions: (path) => `Viewing the versions of ${path}`,
 			readVersion: (path, version) => `Reading version "${version}" of ${path}`,
 			compare: (path) => `Comparing versions of ${path}`,
+			readNorms: (path) => `Reading the norms of ${path}`,
+			writeNorms: (path) => `Writing the norms of ${path}`,
+			leanCheck: (path) => `Verifying ${path} with Lean`,
 		},
 		noRepos: 'No repositories are registered',
 		noFolder: 'folder missing',
@@ -105,5 +109,13 @@ export const notify: Messages['notify'] = {
 		before: 'Before:',
 		after: 'After:',
 		empty: '(none)',
+		noNorms: 'There are no norms',
+		whenSep: ', ',
+		normLine: (id, ref, modality, actor, action, when, draft) =>
+			`- ${id} ${ref} ${actor} / ${action}: ${modality}${when ? ` (when: ${when})` : ''}${draft ? ' [draft]' : ''}`,
+		conflictLine: (a, b) => `- Norms ${a} and ${b} conflict`,
+		neverLine: (id) => `- Norm ${id} never applies because its conditions contradict each other`,
+		badRefLine: (id) => `- The article of norm ${id} was not found`,
+		normsWritten: (n, branch) => `Wrote ${n} norm(s) (working folder of ${branch}; saved as drafts, no version saved)`,
 	},
 }

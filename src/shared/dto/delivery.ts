@@ -60,7 +60,7 @@ export interface ExportSign {
 }
 
 export type ExportRequest =
-	| ({ kind: 'doc'; format: 'pdf' | 'docx' | 'html' | 'md'; source: string; name: string; style?: DocStyle } & Partial<DocBase> & ExportSign)
+	| ({ kind: 'doc'; format: 'pdf' | 'docx' | 'html' | 'md' | 'lean'; source: string; name: string; style?: DocStyle } & Partial<DocBase> & ExportSign)
 	| ({
 			kind: 'compare'
 			format: 'pdf' | 'docx'

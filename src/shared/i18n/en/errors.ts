@@ -227,6 +227,8 @@ export const errors: Messages['errors'] = {
 		unknownTool: (name) => `There is no tool named "${name}"`,
 		badInput: (detail) => `Invalid input: ${detail}`,
 		openRepoOnly: 'In this conversation, only documents in the repository open on screen can be used',
+		badNorms: (detail) => `The norms are invalid: ${detail}`,
+		normRefMissing: (list) => `The articles of these norms were not found in the document. Check the article names ({#name}) with read_doc: ${list}`,
 	},
 	ai: {
 		busy: 'The AI is working. Wait for it to finish, or stop it before giving new instructions',

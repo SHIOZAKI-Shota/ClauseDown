@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { LegalDoc } from '@shared/legal-parser'
 import { positionLabel, type EditorIssue } from '~/utils/legal-editor'
-import { useVerticalResize } from '~/composables/useVerticalResize'
-import { vLiveStyle } from '~/utils/live-style'
 import { useT } from '~/composables/useT'
 
 const props = defineProps<{ items: EditorIssue[]; doc: LegalDoc; active: number | null }>()
@@ -10,7 +8,6 @@ const filter = defineModel<'all' | 'error' | 'warning'>('filter', { default: 'al
 const emit = defineEmits<{ pick: [EditorIssue]; close: [] }>()
 const t = useT()
 
-const { height, dragging, down, move, up, reset } = useVerticalResize('clausedown.pane.issues', 180, { min: 80, max: () => 600, grow: 'up' })
 const errors = computed(() => props.items.filter((i) => i.severity === 'error').length)
 const warnings = computed(() => props.items.length - errors.value)
 const shown = computed(() => (filter.value === 'all' ? props.items : props.items.filter((i) => i.severity === filter.value)))
@@ -31,34 +28,17 @@ watch(
 </script>
 
 <template>
-	<section class="issues" v-live-style="() => ({ height: `${height}px` })">
-		<div
-			class="grip"
-			:class="{ dragging }"
-			role="separator"
-			aria-orientation="horizontal"
-			:aria-label="t.editor.issues.resize"
-			@pointerdown="down"
-			@pointermove="move"
-			@pointerup="up"
-			@pointercancel="up"
-			@dblclick="reset"
-		/>
-		<div class="cd-pane-bar">
-			<span class="cd-pane-title">{{ t.editor.issues.title }}</span>
+	<DockPane
+		storage-key="clausedown.pane.issues"
+		:initial="180"
+		:title="t.editor.issues.title"
+		:close-label="t.editor.issues.close"
+		:resize-label="t.editor.issues.resize"
+		@close="emit('close')"
+	>
+		<template #bar>
 			<SegmentSwitch v-model="filter" size="xs" :aria-label="t.editor.issues.kind" :items="FILTERS" data-guide="proofread" />
-			<UTooltip :text="t.editor.issues.close">
-				<UButton
-					icon="i-lucide-panel-bottom-close"
-					size="xs"
-					square
-					color="neutral"
-					variant="ghost"
-					:aria-label="t.editor.issues.close"
-					@click="emit('close')"
-				/>
-			</UTooltip>
-		</div>
+		</template>
 		<div ref="list" class="list">
 			<button
 				v-for="(it, i) in shown"
@@ -75,35 +55,10 @@ watch(
 			</button>
 			<p v-if="!shown.length" class="empty">{{ t.editor.issues.empty }}</p>
 		</div>
-	</section>
+	</DockPane>
 </template>
 
 <style scoped>
-.issues {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	flex-shrink: 0;
-	min-height: 0;
-	border-top: 1px solid var(--ui-border);
-	background: var(--cd-sidebar);
-}
-
-.grip {
-	position: absolute;
-	top: -3px;
-	left: 0;
-	right: 0;
-	height: 6px;
-	z-index: 2;
-	cursor: row-resize;
-
-	&:hover,
-	&.dragging {
-		background: color-mix(in oklab, var(--ui-color-primary-500) 40%, transparent);
-	}
-}
-
 .list {
 	flex: 1;
 	min-height: 0;

@@ -1,13 +1,16 @@
-import { execFile, spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { errText } from './util'
-import { accessSync, constants, promises as fs, statSync } from 'node:fs'
+import { promises as fs } from 'node:fs'
 import os from 'node:os'
-import { delimiter, extname, isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { t } from '../shared/i18n'
+import { resolveTool, runTool, TOOL_CWD, toolEnv } from './tool'
 import { DEFAULT_SIGNING, type KeyStorage, type SigningSettings, type SshKeyInfo } from '../shared/signing'
 import { loadSecret, loadSettings, saveSecret, updateSigning } from './settings'
 import { chipSigner, createChipKey, parseChipKey, removeChipKey } from './keychip'
 import { fingerprintOf, generateSshKey, loadSshKey, NS_GIT, publicKeyLine, sshSign, type KeySigner } from './ssh-sig'
+
+export { resolveTool }
 
 export type SignPurpose = 'commit' | 'tag' | 'record'
 
@@ -15,36 +18,6 @@ export interface SignOpts {
 	signingKey?: string
 	onSign?: (args: { payload: string; secretKey: string }) => Promise<{ signature: string }>
 }
-
-const EXTRA_PATH =
-	process.platform === 'win32'
-		? ['C:\\Windows\\System32\\OpenSSH', 'C:\\Program Files\\Git\\usr\\bin', 'C:\\Program Files (x86)\\GnuPG\\bin', 'C:\\Program Files\\GnuPG\\bin']
-		: ['/opt/homebrew/bin', '/usr/local/bin', '/usr/local/MacGPG2/bin', '/usr/bin', '/bin']
-
-const toolEnv = () => ({ ...process.env, PATH: [process.env.PATH ?? '', ...EXTRA_PATH].filter(Boolean).join(delimiter) })
-
-// Windows は cwd を PATH より先に探すため、絶対パスで起動する
-const isRunnable = (file: string) => {
-	try {
-		if (!statSync(file).isFile()) return false
-		if (process.platform !== 'win32') accessSync(file, constants.X_OK)
-		return true
-	} catch {
-		return false
-	}
-}
-
-export function resolveTool(cmd: string): string {
-	const notFound = () => Object.assign(new Error(`${cmd}: not found`), { code: 'ENOENT' })
-	if (isAbsolute(cmd)) return cmd
-	if (/[\\/]/.test(cmd)) throw notFound()
-	const exts = process.platform === 'win32' && !extname(cmd) ? ['.exe', '.com'] : ['']
-	const dirs = [...(process.env.PATH ?? '').split(delimiter), ...EXTRA_PATH].filter((d) => d && isAbsolute(d))
-	for (const d of dirs) for (const ext of exts) if (isRunnable(join(d, cmd + ext))) return join(d, cmd + ext)
-	throw notFound()
-}
-
-const TOOL_CWD = os.homedir()
 
 let keyCache: { raw: string; signer: KeySigner } | null = null
 
@@ -101,26 +74,7 @@ export async function deleteSigningKey(): Promise<void> {
 	await updateSigning((signing) => ({ ...signing, commit: { ...signing.commit, key: undefined, registered: {} } }))
 }
 
-function run(cmd: string, args: string[], opts: { input?: string } = {}): Promise<{ stdout: string; stderr: string }> {
-	return new Promise((resolve, reject) => {
-		const p = spawn(resolveTool(cmd), args, { cwd: TOOL_CWD, env: toolEnv(), windowsHide: true })
-		let stdout = ''
-		let stderr = ''
-		const timer = setTimeout(() => p.kill(), 60_000)
-		p.stdout.on('data', (d) => (stdout += d))
-		p.stderr.on('data', (d) => (stderr += d))
-		p.on('error', (e) => {
-			clearTimeout(timer)
-			reject(e)
-		})
-		p.on('close', (code) => {
-			clearTimeout(timer)
-			if (code === 0) resolve({ stdout, stderr })
-			else reject(new Error(stderr.trim().split('\n').at(-1) || `${cmd} exited with ${code}`))
-		})
-		p.stdin.end(opts.input ?? '')
-	})
-}
+const run = (cmd: string, args: string[], opts: { input?: string } = {}) => runTool(cmd, args, opts)
 
 const configMemo = new Map<string, { at: number; value: Promise<Map<string, string>> }>()
 

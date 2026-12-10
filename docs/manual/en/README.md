@@ -102,6 +102,7 @@ This manual is also available in Japanese: [日本語版](../README.md)
     - [Clause library](#clause-library)
     - [Connecting to Ollama on the LAN](#connecting-to-ollama-on-the-lan)
     - [Exporting to Markdown (houritsu)](#exporting-to-markdown-houritsu)
+    - [Verifying with Lean 4](#verifying-with-lean-4)
     - [Getting signatures on Markdown (.cdsign)](#getting-signatures-on-markdown-cdsign)
 
 ---
@@ -735,6 +736,7 @@ Choose a format from **Export** to open a screen where you choose where to save 
 - **Export as PDF**, **Export as Word**: Exports the document as it will look when printed. Set the font, font size, margins and so on in **Print, PDF and Word formatting** in Settings ([chapter 17](#17-settings)).
 - **Export as HTML**: Creates an HTML file that looks the same as the preview. Images are embedded in the file, so the single file opens in a browser.
 - **Export as Markdown (houritsu)**: Creates Markdown with the article and paragraph numbers written into the text. This appears in the menu only when the experimental feature [![Experimental](images/flask.svg) Exporting to Markdown (houritsu)](#exporting-to-markdown-houritsu) is on ([chapter 15](#exporting)).
+- **Export as Lean 4 project**: Writes a zip of a Lean 4 project that turns article references and norms into theorems. This appears in the menu only when the experimental feature [![Experimental](images/flask.svg) Verifying with Lean 4](#verifying-with-lean-4) is on.
 
 When the export finishes, the file name appears at the bottom right with **Open** and **Show in Explorer** (**Show in Finder** on a Mac) buttons. **Open** opens the file in the app installed on your computer; **Show in Explorer** opens the folder and selects the file. The same applies to exporting comparison tables and exporting due dates to a calendar.
 
@@ -1351,6 +1353,7 @@ How updating works depends on how you installed the app.
 | Ctrl+Alt+A | Add an article |
 | Ctrl+Alt+P | Add a paragraph |
 | Ctrl+Alt+I | Add an item |
+| Ctrl+Alt+N | Open the norm input under the article ([![Experimental](images/flask.svg) Verifying with Lean 4](#adding-them-as-you-write)) |
 | Tab / Shift+Tab | Demote a paragraph to an item / promote an item to a paragraph (the same for items and sub-items) |
 | Enter | Add a line of the same kind after a paragraph or item line |
 | `[[` | Show cross-reference suggestions |
@@ -1581,6 +1584,110 @@ Allows LAN http addresses (such as `http://192.168.x.x:11434`) for Ollama and Op
 ### Exporting to Markdown (houritsu)
 
 Adds **Export as Markdown (houritsu)** to the editor's **Export** menu. It creates Markdown with article, paragraph and item numbers written into the text ([chapter 15](#exporting)). Because houritsu is a format meant to be used together with a Git version history, exporting a single document has limited use.
+
+### Verifying with Lean 4
+
+Turns article references and each article's obligations, prohibitions and permissions (norms) into theorems of the proof assistant [Lean 4](https://lean-lang.org/) and proves them mechanically. When it is on, a scales button (norms) appears in the status bar at the bottom of the editor, and **Export as Lean 4 project** appears in **Export**.
+
+ClauseDown does not read the natural-language text of the articles. It compares the norms that a person or the AI wrote down from the articles (who, what, under which conditions), and Lean proves that this comparison is correct. Whether a norm reflects the article correctly (whether the article really reads that way legally) is not proved.
+
+#### Writing norms
+
+A norm is one line of "modality actor action conditions…" separated by spaces.
+
+```text
+prohibited Contractor disclosure-to-third-parties !written-consent
+```
+
+| Field | What to write |
+|---|---|
+| Modality | `required`, `prohibited` or `allowed` (`義務`, `禁止` and `許可` also work) |
+| Actor | Who. Use defined terms ("Client", "Contractor") so it can be compared with other norms |
+| Action | What. Use a noun phrase ("disclosure-to-third-parties"). Words are separated by spaces, so join them with hyphens |
+| Conditions | Under which conditions. List as many as needed. Put `!` in front to negate (`!written-consent`). Leave out when there are none |
+
+Norms are attached to articles. The article needs a name (`{#name}`, see [cross-references](#cross-references-referring-to-other-articles)). In an article with two or more paragraphs, you can attach norms to each paragraph.
+
+ClauseDown shows two kinds of problems:
+
+- **Conflicting norms**: For the same actor and action, a requirement and a prohibition, or a permission and a prohibition, whose conditions can hold at the same time. If the conditions split on `written-consent` and `!written-consent`, they never apply together, so they do not conflict.
+- **Norms that never apply**: A norm whose conditions include both `p` and `!p`.
+
+If a linked document in the same repository ([Referring to articles in other documents](#referring-to-articles-in-other-documents)) has norms, they are compared too (for example, a permission in a master agreement and a prohibition in an individual contract). The other document's norms appear as `alias#n1`.
+
+#### Adding them as you write
+
+Press <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>N</kbd> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> on Windows) inside an article to open a one-line input under the article heading, so you can add norms without the mouse.
+
+| Key | Action |
+|---|---|
+| <kbd>Enter</kbd> | Save. If the line does not fit the format, the hint below the input turns red |
+| <kbd>Tab</kbd> | Complete with the selected candidate (modalities, defined terms, actors, actions and conditions already used) |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Choose a candidate |
+| <kbd>Esc</kbd> | Close and return to the editor |
+
+- **Editing and deleting**: When the input is empty, it lists the article's norms. Choose one with <kbd>↑</kbd><kbd>↓</kbd> and press <kbd>Tab</kbd> to load it, edit it and press <kbd>Enter</kbd>. Clear it while editing and press <kbd>Enter</kbd> to delete it.
+- **AI suggestions**: When you open it in an article without norms and AI is set up ([chapter 16](#16-asking-ai-to-check-or-rewrite)), the AI suggests norms for the article. <kbd>Tab</kbd> saves a suggestion as is; <kbd>→</kbd> puts it in the input so you can edit it first.
+- Norms appear in small type under the article heading. Conflicting norms are red, and drafts the AI wrote that you have not accepted have a dashed border.
+
+![The input for adding a norm inside an article, completing a half-typed action](images/lean-input.png)
+
+#### The norms pane
+
+The scales button in the status bar opens the norms pane under the editor. It does not open together with the Problems pane or the signature pane.
+
+- The number on the button is the count of norms with problems. The <kbd>↑</kbd><kbd>↓</kbd> next to it move to the article. They are not included in the error (✖) and warning (⚠) counts or their ↑↓.
+- The pane lists norms by article. Click a norm's number to move to the article. You can edit the modality, actor, action and conditions in place.
+- **+** at the top right adds a norm to the article at the cursor.
+- Conflicting norms and norms that never apply show the reason, and the article is underlined in the editor.
+
+![The norms pane showing the result of verifying with Lean and a pair of conflicting norms](images/lean-pane.png)
+
+#### Having AI extract them
+
+Ask in the AI panel, for example "Extract the obligations, prohibitions and permissions of each article as norms", and the AI writes draft norms. Drafts are marked **Draft**. Check them and press **Accept**. The same tools (`read_norms`, `write_norms`, `lean_check`) are available from Claude Desktop and Claude Code ([chapter 16](#using-claude-desktop-or-claude-code)).
+
+#### Where they are stored
+
+Norms are stored in `<document name>.norms.yml` in the same folder as the document and saved in versions together with it. They are not written into the text, so digital signatures and comparison tables are not affected. Moving, duplicating or deleting the document handles the norms file too.
+
+```yaml
+version: 1
+norms:
+  - id: n1
+    ref: "[[confidentiality:2]]"
+    modality: prohibited
+    actor: Contractor
+    action: disclosure-to-third-parties
+    when: ["!written-consent"]
+    status: accepted
+```
+
+#### Verifying with Lean
+
+If Lean 4 is installed, **Verify with Lean** in the norms pane runs `lake build` to prove:
+
+- whether each article reference resolves (for a reference that does not resolve, that it does not)
+- that article names are not duplicated
+- that the conflicting norms and norms that never apply are exactly the ones ClauseDown found
+
+Linked documents are verified together at the same version. The result appears at the top of the pane, for example "Lean proved 24 references, 1 norm conflict and 0 norms that never apply". If ClauseDown's check and Lean's proof disagree, a mismatch is reported and the line is underlined.
+
+- While verifying, the same button changes to **Cancel verification**.
+- If nothing has changed since the last run, the last result is shown without running Lean.
+- Large documents take longer (roughly a few seconds for 50 articles, about 20 seconds for 500).
+
+Install Lean with [elan](https://github.com/leanprover/elan):
+
+```sh
+curl https://elan.lean-lang.org/elan-init.sh -sSf | sh
+```
+
+If Lean is not found, **Verify with Lean** is disabled and shows why.
+
+#### Exporting a Lean 4 project
+
+**Export as Lean 4 project** in **Export** writes the open document and its linked documents as a Lean 4 project with no external dependencies, as a zip. Unzip it and run `lake build` to check the same proofs on another computer. README.md lists the source documents and the counts to be proved.
 
 ### Getting signatures on Markdown (.cdsign)
 

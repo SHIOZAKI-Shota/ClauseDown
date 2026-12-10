@@ -5,13 +5,13 @@ import { t } from '../../shared/i18n'
 import { z } from 'zod'
 import type { AiEvent } from '../../shared/api'
 import { aiSystem } from '../../shared/ai-presets'
-import { TOOLS, runTool, toolLabel, type ToolContext } from '../ai-tools'
+import { activeTools, runTool, toolLabel, type AiTool, type ToolContext } from '../ai-tools'
 
 const MAX_TURNS = 40
 
 const sessions = new Map<string, Anthropic.Beta.BetaMessageParam[]>()
 
-const TOOL_DEFS: Anthropic.Beta.BetaTool[] = TOOLS.map((t) => {
+const toolDef = (t: AiTool): Anthropic.Beta.BetaTool => {
 	const { $schema: _drop, ...schema } = z.toJSONSchema(t.schema) as Record<string, unknown>
 	return {
 		name: t.name,
@@ -19,7 +19,7 @@ const TOOL_DEFS: Anthropic.Beta.BetaTool[] = TOOLS.map((t) => {
 		input_schema: schema as Anthropic.Beta.BetaTool['input_schema'],
 		eager_input_streaming: true,
 	}
-})
+}
 
 export function explainAnthropic(e: unknown): string {
 	const m = t().errors.ai.anthropic
@@ -62,6 +62,7 @@ export async function runAnthropic(
 	history.push({ role: 'user', content: userText })
 
 	const client = new Anthropic({ apiKey: key })
+	const tools = (await activeTools()).map(toolDef)
 	let jsonRetries = 0
 	for (let turn = 0; turn < MAX_TURNS; turn++) {
 		const stream = client.beta.messages.stream(
@@ -74,7 +75,7 @@ export async function runAnthropic(
 				output_config: { effort: 'high' },
 				cache_control: { type: 'ephemeral' },
 				system: aiSystem(),
-				tools: TOOL_DEFS,
+				tools,
 				messages: history,
 			},
 			{ signal },
